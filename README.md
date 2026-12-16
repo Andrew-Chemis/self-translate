@@ -24,7 +24,7 @@ flowchart LR
 - **Transcription** runs in the browser: Web Audio captures the mic, downsamples to 16 kHz 16-bit mono, frames it with `@smithy/eventstream-codec` and streams it to a presigned Transcribe WebSocket (capped at 15 s). The server only signs the URL.
 - **Translation** is one Claude call that returns schema-validated JSON (`output_config.format`), then one Polly neural synthesis. Slow playback is `playbackRate = 0.7` in the browser, not a second synthesis.
 - **Data**: the server forwards the user's JWT, so row-level security decides what they can save or read. Usage counters live in `usage_daily` and are written only by the server with the runtime role's signed requests.
-- **Caps** (env, defaults): 30 phrases per user per day, 300 per day in total, 50 anonymous per day. Over a cap the API returns 429 with a plain-language message.
+- **Caps** (env, defaults): 30 sentences per user per day, 150 anonymous, 600 in total; Transcribe presigns are counted separately at about twice those. The three Try it examples are served from a server cache and have their own small budget. A failed translation gives its slot back. Over a cap the API returns 429 with a plain-language message.
 - **Languages**: Japanese (Polly Kazuha) and Spanish (Polly Lupe, es-US) share one code path; see `shared/languages.ts`.
 
 ## Local development
@@ -56,7 +56,25 @@ Scripts: `dev`, `dev:server`, `build`, `package` (the adapter build that produce
 
 ## Deploy your own
 
-1. Create the roles (one template, parameters only):
+Requires the AWS CLI v2.44 or later (the `amplifygen3` commands), `gh`, pnpm, and an AWS account you do not use for anything else.
+
+The main path is one script. It creates the roles, creates the Amplify app, attaches the runtime role to the `production` and `preview` environments, makes the first Claude call so model access is set up, and does the first production deploy:
+
+```bash
+scripts/first-deploy.sh --profile <aws-profile> --repo <github-org>/<github-repo> \
+  [--region us-west-2] [--budget-email <address> [--budget-usd 10]]
+```
+
+- `--budget-email` also creates a monthly cost budget for the whole account (default 10 USD) that emails at 80% spent and at a 100% forecast. Without it no budget is created.
+- Every Amplify app starts with two environments, `production` and `preview`. The script deploys `production`. The `backend user` commands work on `preview` unless you pass `--env production`.
+- **APP_URL**: the production URL is printed by the deploy. To read it again, run `aws amplifygen3 env get --app self-translate --env production`, which shows the environment's details.
+- The script ends by printing three `gh` commands: set the `AWS_DEPLOY_ROLE_ARN` secret and the `AWS_REGION` and `APP_URL` variables (the keep-alive workflow needs `APP_URL`). After that, every push to `main` runs `deploy.yml`, which downloads the variables, builds, runs `aws amplifygen3 deploy --env production --prebuilt` and tags the release.
+- Auth emails (verification, password reset, account deletion) are sent from Amplify's shared no-reply sender, which allows about 100 auth emails per AWS account, Region and UTC day across all its backends. Past that, sign-ups cannot verify until the next UTC day; for more, set up your own SMTP server in `amplify.jsonc` (see the Amplify auth email docs).
+
+<details>
+<summary>Manual fallback</summary>
+
+1. Create the roles (add `BudgetAlertEmail=<address>` and optionally `BudgetAmountUsd=<n>` for the budget):
 
    ```bash
    aws cloudformation deploy --stack-name self-translate-bootstrap \
@@ -75,10 +93,12 @@ Scripts: `dev`, `dev:server`, `build`, `package` (the adapter build that produce
    ```
 
 3. Open the Bedrock console once and invoke the chosen Claude model so the AWS Marketplace subscription is in place (the app's role cannot subscribe for itself).
-4. In the GitHub repository set the secret `AWS_DEPLOY_ROLE_ARN` (the `DeployRoleArn` output) and the variables `AWS_REGION` (default `us-west-2`) and `APP_URL` (the production URL, used by the keep-alive).
-5. Push to `main`. `deploy.yml` downloads the variables, builds, runs `aws amplifygen3 deploy --env production --prebuilt` and tags the release.
+4. In the GitHub repository set the secret `AWS_DEPLOY_ROLE_ARN` (the `DeployRoleArn` output) and the variables `AWS_REGION` (default `us-west-2`) and `APP_URL`.
+5. Push to `main`.
 
-Server configuration, all optional: `TRANSLATE_MODEL_ID` (default `anthropic.claude-haiku-5-5`), `BEDROCK_REGION` / `AWS_REGION` (default `us-west-2`), `CAP_PER_USER_DAILY`, `CAP_TOTAL_DAILY`, `CAP_ANONYMOUS_DAILY`, `PRESIGN_EXPIRY_SECONDS`.
+</details>
+
+Server configuration, all optional: `TRANSLATE_MODEL_ID` (default `anthropic.claude-haiku-5-5`), `BEDROCK_REGION` / `AWS_REGION` (default `us-west-2`), `CAP_PER_USER_DAILY`, `CAP_TOTAL_DAILY`, `CAP_ANONYMOUS_DAILY` (sentences), `CAP_PRESIGN_PER_USER_DAILY`, `CAP_PRESIGN_TOTAL_DAILY`, `CAP_PRESIGN_ANONYMOUS_DAILY` (Transcribe presigns), `CAP_EXAMPLE_DAILY` (uncached Try it examples), `PRESIGN_EXPIRY_SECONDS` (15 to 60). Build-time `VITE_ISSUES_URL` sets the link on the Privacy and help page.
 
 The deploy role can reach every backend in its account (Amplify's backend actions are not resource-scoped), so deploy into an account you do not use for anything else.
 
@@ -96,5 +116,5 @@ Measured costs: TBD
 ## Known limits
 
 - Anonymous callers are limited by a global daily cap, not per IP.
-- The 15 s recording limit is enforced in the browser; the presigned URL itself lives for 120 s.
+- The 15 s recording limit is enforced in the browser; the presigned URL itself lives for 60 s.
 - Unverified items are marked `TODO(verify-gen3)` in the code and listed in `docs/build-notes.md`.
