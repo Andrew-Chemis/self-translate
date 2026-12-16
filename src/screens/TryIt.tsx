@@ -1,0 +1,85 @@
+import { useState } from 'react'
+import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
+import type { PhraseResult } from '../../shared/types.ts'
+import { ApiRequestError, createPhrase } from '../lib/api.ts'
+import { PracticePanel } from '../components/PracticePanel.tsx'
+import { PhraseSession } from '../components/PhraseSession.tsx'
+import { resultTranslation } from '../lib/phrases.ts'
+
+const cache = new Map<string, PhraseResult>()
+
+export function TryIt({ targetLang }: { targetLang: LangCode }) {
+  const lang = LANGUAGES[targetLang]
+  const [active, setActive] = useState<PhraseResult | null>(null)
+  const [loading, setLoading] = useState<string | null>(null)
+  const [error, setError] = useState('')
+
+  const load = async (english: string) => {
+    setError('')
+    const key = `${targetLang}:${english}`
+    const hit = cache.get(key)
+    if (hit) {
+      setActive(hit)
+      return
+    }
+    setLoading(english)
+    try {
+      const result = await createPhrase(english, targetLang, { anonymous: true })
+      cache.set(key, result)
+      setActive(result)
+    } catch (err) {
+      setError(
+        err instanceof ApiRequestError ? err.message : 'Something went wrong. Please try again.',
+      )
+    }
+    setLoading(null)
+  }
+
+  return (
+    <div>
+      <section className="card">
+        <h2>Try it</h2>
+        <p className="muted">
+          No account needed. Pick an example to hear it in {lang.label}, or record your own below.
+          Audio is generated when you tap, and nothing is saved.
+        </p>
+        <ul className="examples">
+          {lang.examples.map((english) => (
+            <li key={english}>
+              <span lang="en">{english}</span>
+              <button
+                className="btn small"
+                disabled={loading !== null}
+                onClick={() => void load(english)}
+              >
+                {loading === english ? 'Working' : 'Show it'}
+              </button>
+            </li>
+          ))}
+        </ul>
+        {error && (
+          <p role="alert" className="error">
+            {error}
+          </p>
+        )}
+      </section>
+
+      {active && active.target_lang === targetLang && (
+        <>
+          <PhraseSession
+            key={active.audio_mp3}
+            english={active.english}
+            targetLang={active.target_lang}
+            translation={resultTranslation(active)}
+            getAudio={() => Promise.resolve(active.audio_mp3)}
+          />
+        </>
+      )}
+
+      <section className="card">
+        <h2>Say your own</h2>
+        <PracticePanel targetLang={targetLang} anonymous />
+      </section>
+    </div>
+  )
+}
