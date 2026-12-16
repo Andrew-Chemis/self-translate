@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
 import type { Translation } from '../../shared/types.ts'
+import { MachineNote } from './MachineNote.tsx'
 
 type Tab = 'natural' | 'literal' | 'gloss'
 export type PlayMode = 'normal' | 'slow'
@@ -82,6 +83,7 @@ export function ResultCard(props: ResultCardProps) {
           </ul>
         )}
       </div>
+      <MachineNote />
 
       <div className="row">
         <button

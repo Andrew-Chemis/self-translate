@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
 import type { PhraseRow } from '../../shared/types.ts'
+import { MachineNote } from '../components/MachineNote.tsx'
 import { PhraseAudio, SLOW_RATE, audioErrorMessage } from '../lib/audio.ts'
 import {
   deletePhrase,
@@ -59,6 +60,7 @@ function Row({
       <p className="target" lang={lang.bcp47}>
         {row.natural_text}
       </p>
+      <MachineNote />
       <div className="row">
         <button className="btn small primary" onClick={() => void play(1)}>
           Play
@@ -137,28 +139,62 @@ function Row({
 
 export function History() {
   const [rows, setRows] = useState<PhraseRow[] | null>(null)
+  const [hasMore, setHasMore] = useState(false)
+  const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState('')
   const [query, setQuery] = useState('')
   const [practiceAgainOnly, setPracticeAgainOnly] = useState(false)
   const [lang, setLang] = useState<LangCode | 'all'>('all')
 
+  // The filters change what the database returns, so a change starts the list over.
   useEffect(() => {
-    listPhrases()
-      .then(setRows)
+    let current = true
+    listPhrases({ offset: 0, practiceAgainOnly, lang })
+      .then((page) => {
+        if (!current) return
+        setError('')
+        setRows(page.rows)
+        setHasMore(page.hasMore)
+      })
+      .catch((err: unknown) => current && setError((err as Error).message))
+    return () => {
+      current = false
+    }
+  }, [practiceAgainOnly, lang])
+
+  const loadMore = () => {
+    if (!rows) return
+    setLoadingMore(true)
+    listPhrases({ offset: rows.length, practiceAgainOnly, lang })
+      .then((page) => {
+        setRows((all) => {
+          const seen = new Set((all ?? []).map((r) => r.id))
+          return [...(all ?? []), ...page.rows.filter((r) => !seen.has(r.id))]
+        })
+        setHasMore(page.hasMore)
+      })
       .catch((err: unknown) => setError((err as Error).message))
-  }, [])
+      .finally(() => setLoadingMore(false))
+  }
 
   const shown = useMemo(
-    () => filterPhrases(rows ?? [], { query, practiceAgainOnly, lang }),
-    [rows, query, practiceAgainOnly, lang],
+    () => filterPhrases(rows ?? [], { query, practiceAgainOnly: false, lang: 'all' }),
+    [rows, query],
   )
+
+  const changeFilter =
+    <T,>(set: (value: T) => void) =>
+    (value: T) => {
+      setRows(null)
+      set(value)
+    }
 
   return (
     <div>
       <section className="card">
         <h2>History</h2>
         <label className="field">
-          <span>Search</span>
+          <span>Search loaded phrases</span>
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
         </label>
         <div className="row">
@@ -166,13 +202,16 @@ export function History() {
             <input
               type="checkbox"
               checked={practiceAgainOnly}
-              onChange={(e) => setPracticeAgainOnly(e.target.checked)}
+              onChange={(e) => changeFilter(setPracticeAgainOnly)(e.target.checked)}
             />
             Practice again only
           </label>
           <label className="field inline">
             <span>Language</span>
-            <select value={lang} onChange={(e) => setLang(e.target.value as LangCode | 'all')}>
+            <select
+              value={lang}
+              onChange={(e) => changeFilter(setLang)(e.target.value as LangCode | 'all')}
+            >
               <option value="all">All</option>
               {Object.values(LANGUAGES).map((l) => (
                 <option key={l.code} value={l.code}>
@@ -193,8 +232,10 @@ export function History() {
       {rows !== null && shown.length === 0 && (
         <p className="muted center">
           {rows.length === 0
-            ? 'Nothing saved yet. Practice a phrase and it will show up here.'
-            : 'No phrases match.'}
+            ? practiceAgainOnly || lang !== 'all'
+              ? 'No phrases match these filters.'
+              : 'Nothing saved yet. Practice a phrase and it will show up here.'
+            : 'No loaded phrases match your search.'}
         </p>
       )}
       <ul className="list">
@@ -210,6 +251,13 @@ export function History() {
           />
         ))}
       </ul>
+      {hasMore && rows !== null && (
+        <p className="center">
+          <button className="btn" disabled={loadingMore} onClick={loadMore}>
+            {loadingMore ? 'Loading' : 'Load more'}
+          </button>
+        </p>
+      )}
     </div>
   )
 }

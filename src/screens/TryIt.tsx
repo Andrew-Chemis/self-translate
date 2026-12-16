@@ -1,22 +1,24 @@
 import { useState } from 'react'
 import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
 import type { PhraseResult } from '../../shared/types.ts'
-import { ApiRequestError, createPhrase } from '../lib/api.ts'
+import { ApiRequestError, getExample } from '../lib/api.ts'
 import { PracticePanel } from '../components/PracticePanel.tsx'
 import { PhraseSession } from '../components/PhraseSession.tsx'
+import { SignUpPrompt } from '../components/SignUpPrompt.tsx'
 import { resultTranslation } from '../lib/phrases.ts'
 
 const cache = new Map<string, PhraseResult>()
 
-export function TryIt({ targetLang }: { targetLang: LangCode }) {
+export function TryIt({ targetLang, onSignUp }: { targetLang: LangCode; onSignUp: () => void }) {
   const lang = LANGUAGES[targetLang]
   const [active, setActive] = useState<PhraseResult | null>(null)
   const [loading, setLoading] = useState<string | null>(null)
   const [error, setError] = useState('')
 
-  const load = async (english: string) => {
+  // The server serves examples from its own cache and does not spend the visitor cap.
+  const load = async (index: number, english: string) => {
     setError('')
-    const key = `${targetLang}:${english}`
+    const key = `${targetLang}:${index}`
     const hit = cache.get(key)
     if (hit) {
       setActive(hit)
@@ -24,7 +26,7 @@ export function TryIt({ targetLang }: { targetLang: LangCode }) {
     }
     setLoading(english)
     try {
-      const result = await createPhrase(english, targetLang, { anonymous: true })
+      const result = await getExample(index, targetLang)
       cache.set(key, result)
       setActive(result)
     } catch (err) {
@@ -43,14 +45,15 @@ export function TryIt({ targetLang }: { targetLang: LangCode }) {
           No account needed. Pick an example to hear it in {lang.label}, or record your own below.
           Audio is generated when you tap, and nothing is saved.
         </p>
+        <SignUpPrompt onSignUp={onSignUp} />
         <ul className="examples">
-          {lang.examples.map((english) => (
+          {lang.examples.map((english, index) => (
             <li key={english}>
               <span lang="en">{english}</span>
               <button
                 className="btn small"
                 disabled={loading !== null}
-                onClick={() => void load(english)}
+                onClick={() => void load(index, english)}
               >
                 {loading === english ? 'Working' : 'Show it'}
               </button>
@@ -78,7 +81,7 @@ export function TryIt({ targetLang }: { targetLang: LangCode }) {
 
       <section className="card">
         <h2>Say your own</h2>
-        <PracticePanel targetLang={targetLang} anonymous />
+        <PracticePanel targetLang={targetLang} anonymous onSignUp={onSignUp} />
       </section>
     </div>
   )

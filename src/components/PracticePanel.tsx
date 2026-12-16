@@ -7,9 +7,16 @@ import {
 } from '../../shared/languages.ts'
 import type { PhraseResult } from '../../shared/types.ts'
 import { ApiRequestError, createPhrase, getTranscribeUrl } from '../lib/api.ts'
-import { markPracticed, resultTranslation, setPracticeAgain } from '../lib/phrases.ts'
+import {
+  NO_SPEECH_MESSAGE,
+  markPracticed,
+  resultTranslation,
+  setPracticeAgain,
+  transcriptOutcome,
+} from '../lib/phrases.ts'
 import { RecorderError, TranscribeRecorder } from '../lib/recorder.ts'
 import { PhraseSession } from './PhraseSession.tsx'
+import { SignUpPrompt } from './SignUpPrompt.tsx'
 
 type Phase = 'idle' | 'connecting' | 'recording' | 'finishing' | 'working'
 
@@ -18,6 +25,10 @@ function messageFor(err: unknown): string {
   return err instanceof Error && err.message
     ? err.message
     : 'Something went wrong. Please try again.'
+}
+
+function codeOf(err: unknown): string {
+  return err instanceof ApiRequestError ? err.code : ''
 }
 
 function SavedControls({ id }: { id: string }) {
@@ -64,13 +75,18 @@ function SavedControls({ id }: { id: string }) {
 export function PracticePanel({
   targetLang,
   anonymous,
+  onSignUp,
 }: {
   targetLang: LangCode
   anonymous: boolean
+  onSignUp?: () => void
 }) {
   const [phase, setPhase] = useState<Phase>('idle')
   const [text, setText] = useState('')
   const [error, setError] = useState('')
+  const [errorCode, setErrorCode] = useState('')
+  const [transcriptTick, setTranscriptTick] = useState(0)
+  const translateButton = useRef<HTMLButtonElement | null>(null)
   const [result, setResult] = useState<PhraseResult | null>(null)
   const [secondsLeft, setSecondsLeft] = useState(MAX_RECORD_SECONDS)
   const recorder = useRef<TranscribeRecorder | null>(null)
@@ -81,23 +97,28 @@ export function PracticePanel({
     return () => clearInterval(id)
   }, [phase])
 
+  // A finished recording hands focus to Translate, so the next tap is the one that matters.
+  useEffect(() => {
+    if (transcriptTick > 0) translateButton.current?.focus()
+  }, [transcriptTick])
+
   const submit = useCallback(
     async (english: string) => {
       const trimmed = english.trim()
       if (!trimmed) {
         setPhase('idle')
-        setError(
-          "We didn't catch anything. Try again closer to the microphone, or type the sentence.",
-        )
+        setError(NO_SPEECH_MESSAGE)
         return
       }
       setPhase('working')
       setError('')
+      setErrorCode('')
       setResult(null)
       try {
         setResult(await createPhrase(trimmed, targetLang, { anonymous }))
       } catch (err) {
         setError(messageFor(err))
+        setErrorCode(codeOf(err))
       }
       setPhase('idle')
     },
@@ -106,6 +127,7 @@ export function PracticePanel({
 
   const startRecording = () => {
     setError('')
+    setErrorCode('')
     setResult(null)
     setText('')
     setPhase('connecting')
@@ -124,14 +146,19 @@ export function PracticePanel({
         return rec.done
       })
       .then((finalText) => {
+        // Stop at the transcript: the user fixes it, then taps Translate.
         recorder.current = null
-        setText(finalText)
-        return submit(finalText)
+        const outcome = transcriptOutcome(finalText)
+        setText(outcome.text)
+        setError(outcome.error)
+        setPhase('idle')
+        if (outcome.text) setTranscriptTick((n) => n + 1)
       })
       .catch((err: unknown) => {
         recorder.current = null
         setPhase('idle')
         setError(messageFor(err))
+        setErrorCode(codeOf(err))
       })
   }
 
@@ -189,6 +216,7 @@ export function PracticePanel({
         />
       </label>
       <button
+        ref={translateButton}
         className="btn primary wide"
         disabled={busy || !text.trim()}
         onClick={() => void submit(text)}
@@ -200,6 +228,9 @@ export function PracticePanel({
         <p role="alert" className="error">
           {error}
         </p>
+      )}
+      {anonymous && errorCode === 'cap_anonymous' && onSignUp && (
+        <SignUpPrompt onSignUp={onSignUp} />
       )}
 
       {result && (

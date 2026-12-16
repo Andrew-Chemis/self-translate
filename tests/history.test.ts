@@ -1,6 +1,9 @@
-import { describe, expect, it } from 'vitest'
-import { filterPhrases } from '../src/lib/phrases.ts'
+import { describe, expect, it, vi } from 'vitest'
+import { filterPhrases, listPhrases, splitPage } from '../src/lib/phrases.ts'
 import type { PhraseRow } from '../shared/types.ts'
+
+const mocks = vi.hoisted(() => ({ builder: {} as unknown }))
+vi.mock('../src/lib/backend.ts', () => ({ backend: () => ({ from: () => mocks.builder }) }))
 
 function row(over: Partial<PhraseRow>): PhraseRow {
   return {
@@ -53,5 +56,35 @@ describe('filterPhrases', () => {
       '2',
     ])
     expect(filterPhrases(rows, { ...base, lang: 'es' }).map((r) => r.id)).toEqual(['3'])
+  })
+})
+
+describe('listPhrases paging', () => {
+  it('splitPage trims the look-ahead row and reports more', () => {
+    const fetched = Array.from({ length: 51 }, (_, i) => row({ id: String(i) }))
+    const page = splitPage(fetched)
+    expect(page.rows).toHaveLength(50)
+    expect(page.hasMore).toBe(true)
+    expect(splitPage(fetched.slice(0, 50)).hasMore).toBe(false)
+  })
+
+  it('asks the database for the filter and the window, fifty at a time', async () => {
+    const calls: Array<[string, ...unknown[]]> = []
+    const builder: Record<string, unknown> = {}
+    for (const name of ['select', 'eq', 'order', 'range']) {
+      builder[name] = (...args: unknown[]) => {
+        calls.push([name, ...args])
+        return builder
+      }
+    }
+    builder.then = (resolve: (v: unknown) => void) =>
+      resolve({ data: Array.from({ length: 51 }, (_, i) => row({ id: String(i) })), error: null })
+    mocks.builder = builder
+    const page = await listPhrases({ offset: 100, practiceAgainOnly: true, lang: 'es' })
+    expect(page.rows).toHaveLength(50)
+    expect(page.hasMore).toBe(true)
+    expect(calls).toContainEqual(['eq', 'practice_again', true])
+    expect(calls).toContainEqual(['eq', 'target_lang', 'es'])
+    expect(calls).toContainEqual(['range', 100, 150])
   })
 })

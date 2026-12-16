@@ -1,5 +1,5 @@
 import type { LangCode } from '../../shared/languages.ts'
-import type { ApiErrorBody, ApiErrorCode, PhraseResult } from '../../shared/types.ts'
+import type { ApiErrorBody, ApiErrorCode, PhraseResult, UsageSummary } from '../../shared/types.ts'
 import { backend } from './backend.ts'
 
 export class ApiRequestError extends Error {
@@ -21,13 +21,21 @@ async function authHeaders(anonymous: boolean): Promise<Record<string, string>> 
   return token ? { Authorization: `Bearer ${token}` } : {}
 }
 
-async function post<T>(path: string, body: unknown, anonymous: boolean): Promise<T> {
+async function request<T>(
+  method: 'GET' | 'POST',
+  path: string,
+  body: unknown,
+  anonymous: boolean,
+): Promise<T> {
   let res: Response
   try {
     res = await fetch(path, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', ...(await authHeaders(anonymous)) },
-      body: JSON.stringify(body),
+      method,
+      headers: {
+        ...(method === 'POST' ? { 'content-type': 'application/json' } : {}),
+        ...(await authHeaders(anonymous)),
+      },
+      body: method === 'POST' ? JSON.stringify(body) : undefined,
     })
   } catch {
     throw new ApiRequestError('network', 0, 'Could not reach the server. Check your connection.')
@@ -43,6 +51,9 @@ async function post<T>(path: string, body: unknown, anonymous: boolean): Promise
   return (await res.json()) as T
 }
 
+const post = <T>(path: string, body: unknown, anonymous: boolean) =>
+  request<T>('POST', path, body, anonymous)
+
 export function createPhrase(
   english: string,
   targetLang: LangCode,
@@ -54,4 +65,12 @@ export function createPhrase(
 export async function getTranscribeUrl(anonymous: boolean): Promise<string> {
   const { url } = await post<{ url: string }>('/api/transcribe-url', {}, anonymous)
   return url
+}
+
+export function getExample(index: number, targetLang: LangCode): Promise<PhraseResult> {
+  return post<PhraseResult>('/api/examples', { index, targetLang }, true)
+}
+
+export function getUsage(): Promise<UsageSummary> {
+  return request<UsageSummary>('GET', '/api/usage', undefined, false)
 }

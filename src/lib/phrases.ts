@@ -9,14 +9,35 @@ function fail(what: string, error: { message?: string } | null): never {
   throw new Error(`${what}: ${error?.message ?? 'unknown error'}`)
 }
 
-export async function listPhrases(): Promise<PhraseRow[]> {
-  const { data, error } = await backend()
-    .from('phrases')
-    .select(LIST_COLUMNS)
+export const PAGE_SIZE = 50
+
+export interface ListOptions {
+  offset: number
+  practiceAgainOnly: boolean
+  lang: LangCode | 'all'
+}
+
+export interface PhrasePage {
+  rows: PhraseRow[]
+  hasMore: boolean
+}
+
+/** One extra row is requested to learn whether another page exists. */
+export function splitPage(fetched: PhraseRow[], limit: number = PAGE_SIZE): PhrasePage {
+  return { rows: fetched.slice(0, limit), hasMore: fetched.length > limit }
+}
+
+/** The practice-again and language filters run in the database so every page honours them. */
+export async function listPhrases(opts: ListOptions): Promise<PhrasePage> {
+  let query = backend().from('phrases').select(LIST_COLUMNS)
+  if (opts.practiceAgainOnly) query = query.eq('practice_again', true)
+  if (opts.lang !== 'all') query = query.eq('target_lang', opts.lang)
+  const { data, error } = await query
     .order('created_at', { ascending: false })
-    .limit(200)
+    .order('id', { ascending: false })
+    .range(opts.offset, opts.offset + PAGE_SIZE)
   if (error) fail('Could not load your history', error)
-  return (data ?? []) as unknown as PhraseRow[]
+  return splitPage((data ?? []) as unknown as PhraseRow[])
 }
 
 export async function fetchAudio(id: string): Promise<string> {
@@ -72,4 +93,13 @@ export function filterPhrases(rows: PhraseRow[], filter: HistoryFilter): PhraseR
       .toLowerCase()
       .includes(q)
   })
+}
+
+export const NO_SPEECH_MESSAGE =
+  "We didn't catch anything. Try again closer to the microphone, or type the sentence."
+
+/** What to show when a recording ends: the transcript to edit, or why there is none. */
+export function transcriptOutcome(finalText: string): { text: string; error: string } {
+  const text = finalText.trim()
+  return text ? { text, error: '' } : { text: '', error: NO_SPEECH_MESSAGE }
 }
