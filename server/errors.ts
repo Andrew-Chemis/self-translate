@@ -12,17 +12,21 @@ export class ApiError extends Error {
   }
 }
 
-/** Provider SDK errors carry a status and a body; log both, not only the message. */
+/**
+ * Status, error code and request id only. Provider messages and bodies can echo the
+ * user's sentence, so they are never logged.
+ */
 export function describeProviderError(err: unknown): Record<string, unknown> {
-  if (typeof err !== 'object' || err === null) return { error: String(err) }
+  if (typeof err !== 'object' || err === null) return { name: 'non-object error' }
   const e = err as Record<string, unknown>
   const meta = e.$metadata as { httpStatusCode?: number; requestId?: string } | undefined
+  const body = (e.error ?? {}) as { type?: unknown; error?: { type?: unknown } }
+  const code = [e.code, body.error?.type, body.type].find((v) => typeof v === 'string')
   return {
     name: e.name,
-    message: e.message,
+    code,
     status: e.status ?? meta?.httpStatusCode,
     requestId: meta?.requestId ?? e.requestID ?? e.request_id,
-    body: e.error ?? e.body ?? e.responseBody,
   }
 }
 

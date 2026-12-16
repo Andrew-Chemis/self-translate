@@ -2,6 +2,9 @@ import type { Caps } from '../config.ts'
 
 export type CapReason = 'user' | 'total' | 'anonymous'
 
+/** Each kind has its own counters and its own caps. */
+export type UsageKind = 'sentence' | 'presign' | 'example'
+
 export interface UsageDecision {
   allowed: boolean
   reason?: CapReason
@@ -10,7 +13,16 @@ export interface UsageDecision {
 /** owner is null for an anonymous caller. */
 export interface UsageStore {
   /** Checks the caps and, when `consume` is true and they allow, counts one use. */
-  check(owner: string | null, caps: Caps, consume: boolean): Promise<UsageDecision>
+  check(
+    owner: string | null,
+    caps: Caps,
+    consume: boolean,
+    kind?: UsageKind,
+  ): Promise<UsageDecision>
+  /** Gives one counted use back after the work it paid for failed. Never goes below zero. */
+  refund(owner: string | null, kind?: UsageKind): Promise<void>
+  /** Uses counted today for one owner. */
+  usedToday(owner: string | null, kind?: UsageKind): Promise<number>
 }
 
 interface Counters {
@@ -35,9 +47,13 @@ export function decide(counters: Counters, owner: string | null, caps: Caps): Us
     : { allowed: true }
 }
 
+function emptyCounters(): Counters {
+  return { total: 0, anonymous: 0, perUser: new Map() }
+}
+
 export class InMemoryUsageStore implements UsageStore {
   private day = ''
-  private counters: Counters = { total: 0, anonymous: 0, perUser: new Map() }
+  private byKind = new Map<UsageKind, Counters>()
 
   private readonly today: () => string
 
@@ -45,19 +61,48 @@ export class InMemoryUsageStore implements UsageStore {
     this.today = today
   }
 
-  async check(owner: string | null, caps: Caps, consume: boolean): Promise<UsageDecision> {
+  private counters(kind: UsageKind): Counters {
     const day = this.today()
     if (day !== this.day) {
       this.day = day
-      this.counters = { total: 0, anonymous: 0, perUser: new Map() }
+      this.byKind = new Map()
     }
-    const decision = decide(this.counters, owner, caps)
+    let c = this.byKind.get(kind)
+    if (!c) {
+      c = emptyCounters()
+      this.byKind.set(kind, c)
+    }
+    return c
+  }
+
+  async check(
+    owner: string | null,
+    caps: Caps,
+    consume: boolean,
+    kind: UsageKind = 'sentence',
+  ): Promise<UsageDecision> {
+    const counters = this.counters(kind)
+    const decision = decide(counters, owner, caps)
     if (decision.allowed && consume) {
-      this.counters.total += 1
-      if (owner === null) this.counters.anonymous += 1
-      else this.counters.perUser.set(owner, (this.counters.perUser.get(owner) ?? 0) + 1)
+      counters.total += 1
+      if (owner === null) counters.anonymous += 1
+      else counters.perUser.set(owner, (counters.perUser.get(owner) ?? 0) + 1)
     }
     return decision
+  }
+
+  async refund(owner: string | null, kind: UsageKind = 'sentence'): Promise<void> {
+    const counters = this.counters(kind)
+    const own = owner === null ? counters.anonymous : (counters.perUser.get(owner) ?? 0)
+    if (own <= 0) return
+    counters.total = Math.max(0, counters.total - 1)
+    if (owner === null) counters.anonymous = own - 1
+    else counters.perUser.set(owner, own - 1)
+  }
+
+  async usedToday(owner: string | null, kind: UsageKind = 'sentence'): Promise<number> {
+    const counters = this.counters(kind)
+    return owner === null ? counters.anonymous : (counters.perUser.get(owner) ?? 0)
   }
 }
 
@@ -66,5 +111,5 @@ export const CAP_MESSAGES: Record<CapReason, string> = {
   total:
     'The app has reached its daily limit for everyone. It resets at midnight UTC; please try again tomorrow.',
   anonymous:
-    'The free try-it limit for today has been used up. Sign in to keep practising, or come back tomorrow.',
+    'The free try-it limit for today has been used up. Create a free account to keep practising, or come back tomorrow.',
 }

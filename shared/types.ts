@@ -58,3 +58,9 @@ export interface BackendConfig {
   url: string
   publishableKey: string
 }
+
+export interface UsageSummary {
+  used: number
+  limit: number
+  remaining: number
+}

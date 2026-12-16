@@ -62,10 +62,45 @@ describe('InMemoryUsageStore', () => {
   })
 })
 
+describe('kinds, refunds and usedToday', () => {
+  it('keeps a separate count per kind', async () => {
+    const store = new InMemoryUsageStore(() => '2026-12-16')
+    await store.check('u1', caps, true, 'presign')
+    await store.check('u1', caps, true, 'presign')
+    expect((await store.check('u1', caps, true, 'presign')).allowed).toBe(false)
+    expect((await store.check('u1', caps, true)).allowed).toBe(true)
+    expect(await store.usedToday('u1', 'presign')).toBe(2)
+    expect(await store.usedToday('u1')).toBe(1)
+  })
+
+  it('refunds a slot and never goes below zero', async () => {
+    const store = new InMemoryUsageStore(() => '2026-12-16')
+    await store.check('u1', caps, true)
+    await store.check(null, caps, true)
+    await store.refund('u1')
+    await store.refund('u1')
+    expect(await store.usedToday('u1')).toBe(0)
+    expect(await store.usedToday(null)).toBe(1)
+    await store.refund(null)
+    expect(await store.usedToday(null)).toBe(0)
+  })
+
+  it('frees the global total when a slot is refunded', async () => {
+    const store = new InMemoryUsageStore(() => '2026-12-16')
+    const tiny = { perUser: 5, total: 1, anonymous: 5 }
+    await store.check('u1', tiny, true)
+    expect((await store.check('u2', tiny, true)).reason).toBe('total')
+    await store.refund('u1')
+    expect((await store.check('u2', tiny, true)).allowed).toBe(true)
+  })
+})
+
 describe('loadConfig', () => {
   it('uses the documented defaults', () => {
     const c = loadConfig({})
-    expect(c.caps).toEqual({ perUser: 30, total: 300, anonymous: 50 })
+    expect(c.caps).toEqual({ perUser: 30, total: 600, anonymous: 150 })
+    expect(c.presignCaps).toEqual({ perUser: 60, total: 1200, anonymous: 300 })
+    expect(c.presignExpirySeconds).toBe(60)
     expect(c.modelId).toBe('anthropic.claude-haiku-5-5')
     expect(c.region).toBe('us-west-2')
   })
@@ -79,9 +114,9 @@ describe('loadConfig', () => {
       AWS_REGION: 'us-east-2',
       PRESIGN_EXPIRY_SECONDS: '9999',
     })
-    expect(c.caps).toEqual({ perUser: 5, total: 300, anonymous: 50 })
+    expect(c.caps).toEqual({ perUser: 5, total: 600, anonymous: 150 })
     expect(c.modelId).toBe('anthropic.other')
     expect(c.region).toBe('us-east-2')
-    expect(c.presignExpirySeconds).toBe(300)
+    expect(c.presignExpirySeconds).toBe(60)
   })
 })

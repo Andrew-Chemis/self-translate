@@ -7,7 +7,12 @@ export interface Caps {
 export interface ServerConfig {
   region: string
   modelId: string
+  /** Sentences (translate and speak). */
   caps: Caps
+  /** Transcribe presigns. */
+  presignCaps: Caps
+  /** Server-cached example phrases; separate from the anonymous sentence cap. */
+  exampleCaps: Caps
   backendUrl: string
   publishableKey: string
   presignExpirySeconds: number
@@ -29,12 +34,22 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     modelId: env.TRANSLATE_MODEL_ID || DEFAULT_MODEL_ID,
     caps: {
       perUser: intFromEnv(env.CAP_PER_USER_DAILY, 30),
-      total: intFromEnv(env.CAP_TOTAL_DAILY, 300),
-      anonymous: intFromEnv(env.CAP_ANONYMOUS_DAILY, 50),
+      total: intFromEnv(env.CAP_TOTAL_DAILY, 600),
+      anonymous: intFromEnv(env.CAP_ANONYMOUS_DAILY, 150),
+    },
+    presignCaps: {
+      perUser: intFromEnv(env.CAP_PRESIGN_PER_USER_DAILY, 60),
+      total: intFromEnv(env.CAP_PRESIGN_TOTAL_DAILY, 1200),
+      anonymous: intFromEnv(env.CAP_PRESIGN_ANONYMOUS_DAILY, 300),
+    },
+    exampleCaps: {
+      perUser: intFromEnv(env.CAP_EXAMPLE_DAILY, 30),
+      total: intFromEnv(env.CAP_EXAMPLE_DAILY, 30),
+      anonymous: intFromEnv(env.CAP_EXAMPLE_DAILY, 30),
     },
     backendUrl: env.AMPLIFY_BACKEND_URL ?? '',
     publishableKey: env.AMPLIFY_BACKEND_PUBLISHABLE_KEY ?? '',
-    presignExpirySeconds: Math.min(300, Math.max(60, intFromEnv(env.PRESIGN_EXPIRY_SECONDS, 120))),
+    presignExpirySeconds: Math.min(60, Math.max(15, intFromEnv(env.PRESIGN_EXPIRY_SECONDS, 60))),
   }
 }
 

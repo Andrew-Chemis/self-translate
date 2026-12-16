@@ -25,6 +25,8 @@ function setup(overrides: Partial<AppDeps> = {}) {
         AMPLIFY_BACKEND_PUBLISHABLE_KEY: 'pk',
       }),
       caps: { perUser: 2, total: 10, anonymous: 1 },
+      presignCaps: { perUser: 3, total: 20, anonymous: 2 },
+      exampleCaps: { perUser: 4, total: 4, anonymous: 4 },
     },
     translate: vi.fn(async () => translation),
     speak: vi.fn(async () => ({ audioBase64: 'QUJD', voiceId: 'Kazuha' })),
@@ -60,11 +62,16 @@ describe('GET /api/health and /api/config', () => {
     expect(await res.json()).toEqual({ ok: true, backend: 'ok' })
   })
 
-  it('reports the backend status without failing the health check', async () => {
+  it('fails with 503 when the backend ping fails', async () => {
     const { app } = setup({ pingBackend: vi.fn(async () => 'down' as const) })
     const res = await app.request('/api/health')
-    expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ ok: true, backend: 'down' })
+    expect(res.status).toBe(503)
+    expect(await res.json()).toEqual({ ok: false, backend: 'down' })
+  })
+
+  it('stays healthy when no backend is configured (local development)', async () => {
+    const { app } = setup({ pingBackend: vi.fn(async () => 'unconfigured' as const) })
+    expect((await app.request('/api/health')).status).toBe(200)
   })
 
   it('exposes the backend URL and publishable key only', async () => {
@@ -200,38 +207,177 @@ describe('POST /api/phrases', () => {
 })
 
 describe('POST /api/transcribe-url', () => {
-  it('returns a presigned URL without consuming quota', async () => {
+  it('returns a short-lived presigned URL without consuming sentence quota', async () => {
     const { app } = setup()
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 2; i++) {
       const res = await post(app, '/api/transcribe-url', {})
       expect(res.status).toBe(200)
       expect(res.headers.get('cache-control')).toBe('no-store')
-      expect((await res.json()).url).toMatch(/^wss:\/\/transcribestreaming\./)
+      const body = await res.json()
+      expect(body.url).toMatch(/^wss:\/\/transcribestreaming\./)
+      expect(body.expiresInSeconds).toBeLessThanOrEqual(60)
     }
     expect((await post(app, '/api/phrases', { english: 'Hi', targetLang: 'ja' })).status).toBe(200)
   })
 
-  it('refuses once the caller is already over their cap', async () => {
+  it('counts presigns against their own anonymous cap', async () => {
+    const { app } = setup()
+    expect((await post(app, '/api/transcribe-url', {})).status).toBe(200)
+    expect((await post(app, '/api/transcribe-url', {})).status).toBe(200)
+    const res = await post(app, '/api/transcribe-url', {})
+    expect(res.status).toBe(429)
+    expect((await res.json()).error.code).toBe('cap_anonymous')
+  })
+
+  it('counts presigns per signed-in user and total', async () => {
+    const { app } = setup()
+    for (let i = 0; i < 3; i++) {
+      expect((await post(app, '/api/transcribe-url', {}, 'good-jwt')).status).toBe(200)
+    }
+    const res = await post(app, '/api/transcribe-url', {}, 'good-jwt')
+    expect(res.status).toBe(429)
+    expect((await res.json()).error.code).toBe('cap_user')
+  })
+
+  it('refuses once the caller is already over their sentence cap', async () => {
     const { app } = setup()
     await post(app, '/api/phrases', { english: 'Hi', targetLang: 'ja' })
     const res = await post(app, '/api/transcribe-url', {})
     expect(res.status).toBe(429)
   })
 
-  it('reports presign failures as transcribe_unavailable', async () => {
+  it('gives the presign slot back when signing fails', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    const { app } = setup({
-      presignTranscribe: vi.fn(async () => {
-        throw new Error('no credentials')
-      }),
-    })
-    const res = await post(app, '/api/transcribe-url', {})
-    expect(res.status).toBe(502)
-    expect((await res.json()).error.code).toBe('transcribe_unavailable')
+    const presignTranscribe = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('no credentials'))
+      .mockResolvedValue('wss://transcribestreaming.us-west-2.amazonaws.com:8443/x')
+    const { app } = setup({ presignTranscribe })
+    const first = await post(app, '/api/transcribe-url', {})
+    expect(first.status).toBe(502)
+    expect((await first.json()).error.code).toBe('transcribe_unavailable')
+    expect((await post(app, '/api/transcribe-url', {})).status).toBe(200)
+    expect((await post(app, '/api/transcribe-url', {})).status).toBe(200)
   })
 
   it('rejects an invalid JWT', async () => {
     const { app } = setup()
     expect((await post(app, '/api/transcribe-url', {}, 'nope')).status).toBe(401)
+  })
+})
+
+describe('refunds after a failed phrase', () => {
+  it('gives the slot back when translation fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const translate = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError('translate_failed', 502, 'down'))
+      .mockResolvedValue(translation)
+    const { app } = setup({ translate })
+    const payload = { english: 'Hi', targetLang: 'ja' }
+    expect((await post(app, '/api/phrases', payload)).status).toBe(502)
+    // The anonymous cap is 1: this passes only because the failed call was refunded.
+    expect((await post(app, '/api/phrases', payload)).status).toBe(200)
+  })
+
+  it('gives the slot back when speech fails', async () => {
+    const speak = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError('speech_failed', 502, 'down'))
+      .mockResolvedValue({ audioBase64: 'QUJD', voiceId: 'Kazuha' })
+    const { app } = setup({ speak })
+    const payload = { english: 'Hi', targetLang: 'ja' }
+    expect((await post(app, '/api/phrases', payload, 'good-jwt')).status).toBe(502)
+    expect((await post(app, '/api/phrases', payload, 'good-jwt')).status).toBe(200)
+    expect((await post(app, '/api/phrases', payload, 'good-jwt')).status).toBe(200)
+    expect((await post(app, '/api/phrases', payload, 'good-jwt')).status).toBe(429)
+  })
+
+  it('keeps the slot for a refusal', async () => {
+    const translate = vi.fn(async () => {
+      throw new ApiError('refused', 422, 'declined')
+    })
+    const { app } = setup({ translate })
+    const payload = { english: 'Hi', targetLang: 'ja' }
+    expect((await post(app, '/api/phrases', payload)).status).toBe(422)
+    expect((await post(app, '/api/phrases', payload)).status).toBe(429)
+  })
+})
+
+describe('POST /api/examples', () => {
+  it('serves a listed example and does not spend the anonymous sentence cap', async () => {
+    const { app } = setup()
+    for (const index of [0, 1, 2]) {
+      const res = await post(app, '/api/examples', { index, targetLang: 'ja' })
+      expect(res.status).toBe(200)
+      expect(await res.json()).toMatchObject({ id: null, saved: false, target_lang: 'ja' })
+    }
+    expect((await post(app, '/api/phrases', { english: 'Hi', targetLang: 'ja' })).status).toBe(200)
+  })
+
+  it('uses the fixed English text, not anything the client sends', async () => {
+    const { app, deps } = setup()
+    const res = await post(app, '/api/examples', { index: 0, targetLang: 'es', english: 'evil' })
+    expect(res.status).toBe(200)
+    expect(deps.translate).toHaveBeenCalledWith(expect.not.stringContaining('evil'), 'es')
+  })
+
+  it('caches per instance: a repeat makes no model call', async () => {
+    const { app, deps } = setup()
+    await post(app, '/api/examples', { index: 1, targetLang: 'ja' })
+    await post(app, '/api/examples', { index: 1, targetLang: 'ja' })
+    await post(app, '/api/examples', { index: 1, targetLang: 'ja' })
+    expect(deps.translate).toHaveBeenCalledOnce()
+    expect(deps.speak).toHaveBeenCalledOnce()
+  })
+
+  it('serves cached examples after the example budget is spent', async () => {
+    const { app } = setup()
+    for (const index of [0, 1, 2]) await post(app, '/api/examples', { index, targetLang: 'ja' })
+    await post(app, '/api/examples', { index: 0, targetLang: 'es' })
+    expect((await post(app, '/api/examples', { index: 1, targetLang: 'es' })).status).toBe(429)
+    expect((await post(app, '/api/examples', { index: 0, targetLang: 'ja' })).status).toBe(200)
+  })
+
+  it.each([
+    [{ index: 3, targetLang: 'ja' }],
+    [{ index: -1, targetLang: 'ja' }],
+    [{ index: 0.5, targetLang: 'ja' }],
+    [{ index: '0', targetLang: 'ja' }],
+    [{ index: 0, targetLang: 'fr' }],
+    [{}],
+  ])('rejects %j', async (payload) => {
+    const { app, deps } = setup()
+    expect((await post(app, '/api/examples', payload)).status).toBe(400)
+    expect(deps.translate).not.toHaveBeenCalled()
+  })
+
+  it('does not cache a failure and refunds its slot', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const translate = vi
+      .fn()
+      .mockRejectedValueOnce(new ApiError('translate_failed', 502, 'down'))
+      .mockResolvedValue(translation)
+    const { app } = setup({ translate })
+    expect((await post(app, '/api/examples', { index: 0, targetLang: 'ja' })).status).toBe(502)
+    expect((await post(app, '/api/examples', { index: 0, targetLang: 'ja' })).status).toBe(200)
+  })
+})
+
+describe('GET /api/usage', () => {
+  const get = (app: ReturnType<typeof setup>['app'], jwt?: string) =>
+    app.request('/api/usage', { headers: jwt ? { authorization: `Bearer ${jwt}` } : {} })
+
+  it('reports sentences used and left for the signed-in user', async () => {
+    const { app } = setup()
+    expect(await (await get(app, 'good-jwt')).json()).toEqual({ used: 0, limit: 2, remaining: 2 })
+    await post(app, '/api/phrases', { english: 'Hi', targetLang: 'ja' }, 'good-jwt')
+    expect(await (await get(app, 'good-jwt')).json()).toEqual({ used: 1, limit: 2, remaining: 1 })
+  })
+
+  it('requires a valid session', async () => {
+    const { app } = setup()
+    expect((await get(app)).status).toBe(401)
+    expect((await get(app, 'bad')).status).toBe(401)
   })
 })

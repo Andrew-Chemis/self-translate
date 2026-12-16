@@ -103,54 +103,63 @@ export function parseTranslation(text: string): Translation {
   return { natural: o.natural.trim(), literal: o.literal.trim(), gloss }
 }
 
+const MAX_ATTEMPTS = 2
+
+/** One retry when the model's output cannot be parsed; provider errors and refusals are final. */
 export async function translate(
   client: MessagesClient,
   modelId: string,
   english: string,
   lang: LangCode,
 ): Promise<Translation> {
-  let message: MessageLike
-  try {
-    message = await client.messages.create(buildRequest(modelId, english, lang))
-  } catch (err) {
-    logProviderError('translate', err)
-    throw new ApiError(
-      'translate_failed',
-      502,
-      'The translation service did not answer. Please try again in a moment.',
-    )
-  }
+  for (let attempt = 1; ; attempt++) {
+    let message: MessageLike
+    try {
+      message = await client.messages.create(buildRequest(modelId, english, lang))
+    } catch (err) {
+      logProviderError('translate', err)
+      throw new ApiError(
+        'translate_failed',
+        502,
+        'The translation service did not answer. Please try again in a moment.',
+      )
+    }
 
-  if (message.stop_reason === 'refusal') {
-    console.error('[translate] refusal', JSON.stringify(message.stop_details ?? null))
-    throw new ApiError(
-      'refused',
-      422,
-      'The model declined to translate that sentence. Try rewording it.',
-    )
-  }
-  if (message.stop_reason === 'max_tokens') {
-    console.error('[translate] stopped at max_tokens')
-    throw new ApiError(
-      'translate_failed',
-      502,
-      'The translation came back incomplete. Try a shorter sentence.',
-    )
-  }
+    if (message.stop_reason === 'refusal') {
+      console.error('[translate] refusal', JSON.stringify(message.stop_details?.category ?? null))
+      throw new ApiError(
+        'refused',
+        422,
+        'The model declined to translate that sentence. Try rewording it.',
+      )
+    }
+    if (message.stop_reason === 'max_tokens') {
+      console.error('[translate] stopped at max_tokens')
+      throw new ApiError(
+        'translate_failed',
+        502,
+        'The translation came back incomplete. Try a shorter sentence.',
+      )
+    }
 
-  const block = message.content.find((b) => b.type === 'text' && isString(b.text))
-  if (!block?.text) {
-    console.error('[translate] no text block', JSON.stringify(message.content.map((b) => b.type)))
-    throw new ApiError('translate_failed', 502, 'The translation service returned an empty answer.')
-  }
-  try {
-    return parseTranslation(block.text)
-  } catch (err) {
-    console.error('[translate] unparseable output', (err as Error).message)
-    throw new ApiError(
-      'translate_failed',
-      502,
-      'The translation service returned an unreadable answer.',
-    )
+    const block = message.content.find((b) => b.type === 'text' && isString(b.text))
+    let problem = ''
+    if (!block?.text) {
+      problem = `no text block (${message.content.map((b) => b.type).join(',')})`
+    } else {
+      try {
+        return parseTranslation(block.text)
+      } catch (err) {
+        problem = (err as Error).message
+      }
+    }
+    console.error(`[translate] unusable output on attempt ${attempt}: ${problem}`)
+    if (attempt >= MAX_ATTEMPTS) {
+      throw new ApiError(
+        'translate_failed',
+        502,
+        'The translation service returned an unreadable answer. Please try again.',
+      )
+    }
   }
 }

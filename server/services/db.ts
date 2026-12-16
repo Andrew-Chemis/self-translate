@@ -3,9 +3,15 @@ import { fromNodeProviderChain } from '@aws-sdk/credential-providers'
 import type { Caps, ServerConfig } from '../config.ts'
 import { ApiError, logProviderError } from '../errors.ts'
 import type { PhraseResult } from '../../shared/types.ts'
-import type { UsageDecision, UsageStore } from './usage.ts'
+import type { UsageDecision, UsageKind, UsageStore } from './usage.ts'
 
 type Db = BackendClient
+
+/** Status and error code only: a database message can quote the row that failed. */
+function dbErrorSummary(res: { status?: number; error?: unknown }): Record<string, unknown> {
+  const e = (res.error ?? {}) as { code?: unknown }
+  return { status: res.status, code: typeof e.code === 'string' ? e.code : undefined }
+}
 
 export interface UserSession {
   userId: string
@@ -37,11 +43,7 @@ export function createUserDbFactory(config: ServerConfig): UserDbFactory {
       // TODO(verify-gen3): the error status shape for a refused bearer token is untested against a deployed backend.
       const who = await db.rpc('whoami')
       if (who.error || typeof who.data !== 'string' || who.data === '') {
-        if (who.error)
-          console.error(
-            '[db] whoami failed',
-            JSON.stringify({ status: who.status, error: who.error }),
-          )
+        if (who.error) console.error('[db] whoami failed', JSON.stringify(dbErrorSummary(who)))
         throw new ApiError('unauthorized', 401, 'Your session has expired. Please sign in again.')
       }
       return {
@@ -49,10 +51,7 @@ export function createUserDbFactory(config: ServerConfig): UserDbFactory {
         async insertPhrase(row) {
           const res = await db.from('phrases').insert(row).select('id, created_at').single()
           if (res.error) {
-            console.error(
-              '[db] insert failed',
-              JSON.stringify({ status: res.status, error: res.error }),
-            )
+            console.error('[db] insert failed', JSON.stringify(dbErrorSummary(res)))
             return null
           }
           return res.data as { id: string; created_at: string }
@@ -71,11 +70,24 @@ export function createSqlUsageStore(config: ServerConfig): UsageStore {
   const getAdmin = () =>
     (admin ??= createClient(config.backendUrl, { awsCredentialsProvider: fromNodeProviderChain() }))
 
+  const unavailable = () =>
+    new ApiError(
+      'internal',
+      503,
+      'Usage limits are temporarily unavailable. Please try again shortly.',
+    )
+
   return {
-    async check(owner: string | null, caps: Caps, consume: boolean): Promise<UsageDecision> {
+    async check(
+      owner: string | null,
+      caps: Caps,
+      consume: boolean,
+      kind: UsageKind = 'sentence',
+    ): Promise<UsageDecision> {
       try {
         const res = await getAdmin().rpc('consume_usage', {
           p_owner: owner,
+          p_kind: kind,
           p_limit_user: caps.perUser,
           p_limit_total: caps.total,
           p_limit_anon: caps.anonymous,
@@ -86,11 +98,28 @@ export function createSqlUsageStore(config: ServerConfig): UsageStore {
         return { allowed: d.allowed, reason: d.reason }
       } catch (err) {
         logProviderError('usage', err)
-        throw new ApiError(
-          'internal',
-          503,
-          'Usage limits are temporarily unavailable. Please try again shortly.',
-        )
+        throw unavailable()
+      }
+    },
+
+    async refund(owner: string | null, kind: UsageKind = 'sentence'): Promise<void> {
+      try {
+        const res = await getAdmin().rpc('refund_usage', { p_owner: owner, p_kind: kind })
+        if (res.error) throw res.error
+      } catch (err) {
+        // A failed refund must not hide the original failure from the caller.
+        logProviderError('usage-refund', err)
+      }
+    },
+
+    async usedToday(owner: string | null, kind: UsageKind = 'sentence'): Promise<number> {
+      try {
+        const res = await getAdmin().rpc('usage_today', { p_owner: owner, p_kind: kind })
+        if (res.error) throw res.error
+        return typeof res.data === 'number' ? res.data : Number(res.data ?? 0)
+      } catch (err) {
+        logProviderError('usage', err)
+        throw unavailable()
       }
     },
   }

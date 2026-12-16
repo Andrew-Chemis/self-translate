@@ -117,11 +117,52 @@ describe('translate', () => {
     }
   })
 
-  it('logs the provider status and body, and hides them from the caller', async () => {
+  it('retries once when the output cannot be parsed', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const create = vi
+      .fn()
+      .mockResolvedValueOnce({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'oops' }] })
+      .mockResolvedValueOnce({
+        stop_reason: 'end_turn',
+        content: [{ type: 'text', text: JSON.stringify(good) }],
+      })
+    const client = { messages: { create } } as MessagesClient
+    await expect(translate(client, 'm', 'x', 'ja')).resolves.toEqual(good)
+    expect(create).toHaveBeenCalledTimes(2)
+  })
+
+  it('gives up after the second unparseable answer', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { client, create } = clientReturning({
+      stop_reason: 'end_turn',
+      content: [{ type: 'text', text: 'not json' }],
+    })
+    await expect(translate(client, 'm', 'x', 'ja')).rejects.toMatchObject({
+      code: 'translate_failed',
+    })
+    expect(create).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not retry provider errors or refusals', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const failing = clientReturning(new Error('down'))
+    await translate(failing.client, 'm', 'x', 'ja').catch(() => {})
+    expect(failing.create).toHaveBeenCalledOnce()
+    const refused = clientReturning({ stop_reason: 'refusal', content: [] })
+    await translate(refused.client, 'm', 'x', 'ja').catch(() => {})
+    expect(refused.create).toHaveBeenCalledOnce()
+  })
+
+  it('logs status, code and request id only, never messages, bodies or model text', async () => {
     const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
-    const provider = Object.assign(new Error('403 Forbidden'), {
+    const provider = Object.assign(new Error('echo: my secret sentence'), {
       status: 403,
-      error: { type: 'permission_error', message: 'not subscribed' },
+      request_id: 'req-123',
+      error: {
+        type: 'permission_error',
+        error: { type: 'permission_error' },
+        message: 'not subscribed',
+      },
     })
     const { client } = clientReturning(provider)
     const err = await translate(client, 'm', 'x', 'ja').catch((e: unknown) => e)
@@ -129,6 +170,27 @@ describe('translate', () => {
     expect((err as ApiError).message).not.toContain('403')
     const logged = spy.mock.calls.map((c) => c.join(' ')).join('\n')
     expect(logged).toContain('"status":403')
-    expect(logged).toContain('not subscribed')
+    expect(logged).toContain('req-123')
+    expect(logged).toContain('permission_error')
+    expect(logged).not.toContain('secret sentence')
+    expect(logged).not.toContain('not subscribed')
+  })
+
+  it('does not log model text from an unusable answer or a refusal explanation', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const bad = clientReturning({
+      stop_reason: 'end_turn',
+      content: [{ type: 'text', text: 'MODEL ECHO of the sentence' }],
+    })
+    await translate(bad.client, 'm', 'x', 'ja').catch(() => {})
+    const refused = clientReturning({
+      stop_reason: 'refusal',
+      stop_details: { category: 'cyber', explanation: 'EXPLANATION echoing input' },
+      content: [],
+    })
+    await translate(refused.client, 'm', 'x', 'ja').catch(() => {})
+    const logged = spy.mock.calls.map((c) => c.join(' ')).join('\n')
+    expect(logged).not.toContain('MODEL ECHO')
+    expect(logged).not.toContain('EXPLANATION')
   })
 })
