@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import { authErrorMessage, resetPassword, type AuthError } from '../lib/account.ts'
 
-/** The page the reset link lands on: the backend sends the user here with ?token= added. */
+/**
+ * The page the reset link lands on: the backend sends the user here with ?token= added.
+ * TODO(verify-gen3): the static host must serve index.html for /reset-password.
+ */
 export function ResetPassword({ onDone }: { onDone: () => void }) {
   const token = new URLSearchParams(window.location.search).get('token') ?? ''
   const [password, setPassword] = useState('')

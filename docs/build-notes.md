@@ -34,6 +34,25 @@ Append-only. Facts only. Dates are 2026-12-16 unless stated.
 6. `infra/bootstrap.yaml`: exact deploy-role action list (currently `amplifygen3:*`), `bedrock-mantle` IAM actions, log group naming for the runtime role.
 7. Not marked in code: how `aws amplifygen3 local run` starts a second (API) server; the README tells the developer to run `pnpm run dev:server` themselves.
 
+## Launch waves 1 and 2 (2026-12-16)
+
+- Usage counters are now per kind (`sentence`, `presign`, `example`) in `usage_daily`; migration `20261217000000_usage_kinds_and_refund.sql` adds the column, rebuilds the unique index, replaces `consume_usage` (new `p_kind` argument) and adds `refund_usage` and `usage_today`. It was not run on PGlite or a real backend.
+- Default caps: 30 sentences per user, 150 anonymous, 600 total per day; presigns 60, 300 and 1200; examples 30 per day in their own counter. Presign expiry defaults to 60 s and is clamped to 15 to 60 s.
+- Examples: `POST /api/examples {index, targetLang}` serves only `shared/languages.ts` examples, caches per server instance (in-flight promise, dropped on failure) and a miss spends the `example` counter, never the anonymous sentence cap. The cache is lost on every cold start.
+- A failed translate or speak refunds its slot (not for a model refusal). A failed presign refunds its presign slot. A failed refund is logged and swallowed.
+- Provider failures log name, code, HTTP status and request id only. Model text, refusal explanations and database error messages are never logged. The translate call retries once when the output does not parse, and not on provider errors or refusals.
+- `/api/health` answers 503 with `ok: false` when the backend ping reports `down`; `unconfigured` (local development) stays 200. `keep-alive.yml` tries five times with growing sleeps.
+- History fetches 51 rows per request (`range`) to learn whether more exist; "practice again" and language filters are applied in the database. The search box filters only the rows already loaded.
+- `phrases.owner_id` and `usage_daily.owner_id` reference `auth."user"(id)` with `on delete cascade`, so deleting a user removes both; `tests/migrations.test.ts` checks this statically.
+- `VITE_ISSUES_URL` (build-time) is the Privacy and help page's issues link; unset, the page names the repository without a link, so no owner name is committed.
+- Password reset redirects to `<origin>/reset-password`; the app reads `?token=` there. The static host's fallback to `index.html` for that path is unverified.
+- `infra/bootstrap.yaml` passes `cfn-lint`; the budget resource exists only when `BudgetAlertEmail` is set.
+
+## TODO(verify-gen3) added
+
+8. `src/lib/account.ts`: body (`callbackURL`) and bearer authentication of `POST /auth/delete-user`.
+9. Static hosting must serve `index.html` for `/reset-password` (the reset link's landing route); not covered by the docs read.
+
 ## Check timings (clean install, local sandbox)
 
 | Command                                       | Time  |

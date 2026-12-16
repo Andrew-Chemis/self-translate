@@ -6,30 +6,30 @@ Tracks launch work; it designs nothing. Inputs: [intent](../self-translate-prfaq
 
 ## Wave 1: before the first deploy
 
-- [ ] 1. Stop at the transcript; Translate is a separate tap (F-03)
+- [x] 1. Stop at the transcript; Translate is a separate tap (F-03)
   - direct
-- [ ] 2. Examples served from a server cache outside the anonymous cap (F-26, F-28)
+- [x] 2. Examples served from a server cache outside the anonymous cap (F-26, F-28)
   - direct
-- [ ] 3. Count Transcribe presigns against a daily cap; raise default caps (F-27, F-53, F-06)
+- [x] 3. Count Transcribe presigns against a daily cap; raise default caps (F-27, F-53, F-06)
   - direct
-- [ ] 4. Health fails when the backend is down (F-64)
+- [x] 4. Health fails when the backend is down (F-64)
   - direct
-- [ ] 5. Log provider status and code only; retry malformed output once; refund failed slots (F-47, F-14, F-52)
+- [x] 5. Log provider status and code only; retry malformed output once; refund failed slots (F-47, F-14, F-52)
   - direct
-- [ ] 6. Machine-translation notice (F-13)
+- [x] 6. Machine-translation notice (F-13)
   - direct
 
 ## Wave 2: account lifecycle and trust
 
-- [ ] 7. Delete account, password reset, change password (F-35, F-33, F-36)
+- [x] 7. Delete account, password reset, change password (F-35, F-33, F-36)
   - direct
-- [ ] 8. Account screen: sentences left today; sign-up prompt on Try it (F-34, F-54, F-29)
+- [x] 8. Account screen: sentences left today; sign-up prompt on Try it (F-34, F-54, F-29)
   - direct
-- [ ] 9. Privacy notice and help page (F-48, F-66)
+- [x] 9. Privacy notice and help page (F-48, F-66)
   - direct
-- [ ] 10. Budget alert in the bootstrap template; README uses first-deploy.sh (F-56, F-70)
+- [x] 10. Budget alert in the bootstrap template; README uses first-deploy.sh (F-56, F-70)
   - direct
-- [ ] 11. Load more history past 200 (F-39)
+- [x] 11. Load more history past 200 (F-39)
   - direct
 
 ## Wave 3: after the first deploy
