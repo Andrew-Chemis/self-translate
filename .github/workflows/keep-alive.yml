@@ -22,7 +22,15 @@ jobs:
             echo "Repository variable APP_URL is not set." >&2
             exit 1
           fi
-          curl --fail --silent --show-error \
-            --retry 5 --retry-delay 20 --retry-all-errors --max-time 30 \
-            "${APP_URL%/}/api/health"
-          echo
+          # A sleeping backend wakes on the first request, so early attempts may fail.
+          # /api/health answers 503 while the backend is down.
+          for attempt in 1 2 3 4 5; do
+            if curl --fail --silent --show-error --max-time 30 "${APP_URL%/}/api/health"; then
+              echo
+              exit 0
+            fi
+            echo "Attempt ${attempt} failed." >&2
+            [ "${attempt}" -lt 5 ] && sleep $((attempt * 20))
+          done
+          echo "The app did not report healthy after 5 attempts." >&2
+          exit 1
