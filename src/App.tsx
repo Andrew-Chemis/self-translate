@@ -2,11 +2,15 @@ import { useCallback, useEffect, useState } from 'react'
 import { LANGUAGES, LANG_CODES, isLangCode, type LangCode } from '../shared/languages.ts'
 import { PracticePanel } from './components/PracticePanel.tsx'
 import { backend, initBackend } from './lib/backend.ts'
-import { Auth } from './screens/Auth.tsx'
+import { isResetPath } from './lib/account.ts'
+import { Account } from './screens/Account.tsx'
+import { Auth, type AuthMode } from './screens/Auth.tsx'
+import { Privacy } from './screens/Privacy.tsx'
+import { ResetPassword } from './screens/ResetPassword.tsx'
 import { History } from './screens/History.tsx'
 import { TryIt } from './screens/TryIt.tsx'
 
-type Tab = 'practice' | 'history' | 'try' | 'account'
+type Tab = 'practice' | 'history' | 'try' | 'account' | 'privacy'
 type Session = { status: 'loading' } | { status: 'out' } | { status: 'in'; email: string }
 
 const LANG_KEY = 'self-translate.lang'
@@ -25,6 +29,9 @@ export function App() {
   const [session, setSession] = useState<Session>({ status: 'loading' })
   const [tab, setTab] = useState<Tab>('try')
   const [lang, setLang] = useState<LangCode>(loadLang)
+  const [authMode, setAuthMode] = useState<AuthMode>('sign-in')
+  const [resetting, setResetting] = useState(() => isResetPath(window.location.pathname))
+  const [privacyFrom, setPrivacyFrom] = useState<Tab>('try')
 
   const refreshSession = useCallback(async () => {
     const { data } = await backend().auth.getSession()
@@ -68,6 +75,23 @@ export function App() {
   }
 
   const signedIn = session.status === 'in'
+
+  const openPrivacy = () => {
+    setPrivacyFrom(tab === 'privacy' ? privacyFrom : tab)
+    setTab('privacy')
+  }
+  const goSignUp = () => {
+    setAuthMode('sign-up')
+    setTab('account')
+  }
+  const finishReset = () => {
+    window.history.replaceState(null, '', '/')
+    setResetting(false)
+    setAuthMode('sign-in')
+    setTab('account')
+    void refreshSession()
+  }
+
   const tabs: Array<[Tab, string]> = signedIn
     ? [
         ['practice', 'Practice'],
@@ -97,34 +121,32 @@ export function App() {
       </header>
 
       <main>
-        {tab === 'practice' && signedIn && (
+        {resetting && <ResetPassword onDone={finishReset} />}
+        {!resetting && tab === 'practice' && signedIn && (
           <section className="card">
             <PracticePanel targetLang={lang} anonymous={false} />
           </section>
         )}
-        {tab === 'history' && signedIn && <History />}
-        {tab === 'try' && <TryIt targetLang={lang} />}
-        {tab === 'account' &&
+        {!resetting && tab === 'history' && signedIn && <History />}
+        {!resetting && tab === 'try' && <TryIt targetLang={lang} onSignUp={goSignUp} />}
+        {!resetting && tab === 'privacy' && <Privacy onBack={() => setTab(privacyFrom)} />}
+        {!resetting &&
+          tab === 'account' &&
           (signedIn ? (
-            <section className="card">
-              <h2>Account</h2>
-              <p>
-                Signed in as <strong>{session.email}</strong>
-              </p>
-              <button
-                className="btn"
-                onClick={() => {
-                  void backend()
-                    .auth.signOut()
-                    .then(refreshSession)
-                    .then(() => setTab('try'))
-                }}
-              >
-                Sign out
-              </button>
-            </section>
+            <Account
+              email={session.email}
+              onOpenPrivacy={openPrivacy}
+              onSignOut={() => {
+                void backend()
+                  .auth.signOut()
+                  .then(refreshSession)
+                  .then(() => setTab('try'))
+              }}
+            />
           ) : (
             <Auth
+              key={authMode}
+              initialMode={authMode}
               onSignedIn={() => {
                 void refreshSession().then(() => setTab('practice'))
               }}
@@ -132,13 +154,22 @@ export function App() {
           ))}
       </main>
 
+      <footer className="foot">
+        <button className="link" onClick={openPrivacy}>
+          Privacy and help
+        </button>
+      </footer>
+
       <nav className="tabbar" aria-label="Main">
         {tabs.map(([id, label]) => (
           <button
             key={id}
             className={tab === id ? 'nav active' : 'nav'}
             aria-current={tab === id ? 'page' : undefined}
-            onClick={() => setTab(id)}
+            onClick={() => {
+              if (id === 'account' && !signedIn) setAuthMode('sign-in')
+              setTab(id)
+            }}
           >
             {label}
           </button>

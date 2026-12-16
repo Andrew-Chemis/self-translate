@@ -1,32 +1,17 @@
 import { useState } from 'react'
+import { authErrorMessage, requestPasswordReset, type AuthError } from '../lib/account.ts'
 import { backend } from '../lib/backend.ts'
 
-type Mode = 'sign-in' | 'sign-up'
+export type AuthMode = 'sign-in' | 'sign-up' | 'forgot'
 
-interface AuthError {
-  code?: string
-  message?: string
-  retryAfter?: number
-}
-
-function friendly(error: AuthError, mode: Mode): string {
-  switch (error.code) {
-    case 'EMAIL_NOT_VERIFIED':
-      return 'Verify your email first. We just sent a new link; check your inbox.'
-    case 'INVALID_EMAIL_OR_PASSWORD':
-      return 'Wrong email or password.'
-    case 'over_request_rate_limit':
-      return `Too many attempts. Wait ${error.retryAfter ?? 60} seconds and try again.`
-    default:
-      return (
-        error.message ||
-        (mode === 'sign-in' ? 'Could not sign in.' : 'Could not create the account.')
-      )
-  }
-}
-
-export function Auth({ onSignedIn }: { onSignedIn: () => void }) {
-  const [mode, setMode] = useState<Mode>('sign-in')
+export function Auth({
+  onSignedIn,
+  initialMode = 'sign-in',
+}: {
+  onSignedIn: () => void
+  initialMode?: AuthMode
+}) {
+  const [mode, setMode] = useState<AuthMode>(initialMode)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
@@ -39,7 +24,10 @@ export function Auth({ onSignedIn }: { onSignedIn: () => void }) {
     setError('')
     setNotice('')
     try {
-      if (mode === 'sign-up') {
+      if (mode === 'forgot') {
+        await requestPasswordReset(email)
+        setNotice('If that address has an account, we emailed a link to reset the password.')
+      } else if (mode === 'sign-up') {
         const { error: err } = await backend().auth.signUp.email({
           email,
           password,
@@ -56,15 +44,36 @@ export function Auth({ onSignedIn }: { onSignedIn: () => void }) {
         onSignedIn()
       }
     } catch (err) {
-      setError(friendly(err as AuthError, mode))
+      setError(
+        authErrorMessage(
+          err as AuthError,
+          mode === 'sign-up' ? 'Could not create the account.' : 'Could not sign in.',
+        ),
+      )
     }
     setBusy(false)
   }
 
+  const go = (next: AuthMode) => {
+    setMode(next)
+    setError('')
+    setNotice('')
+  }
+
   return (
     <section className="card">
-      <h2>{mode === 'sign-in' ? 'Sign in' : 'Create an account'}</h2>
-      <p className="muted">Sign in to save phrases and practice them again later.</p>
+      <h2>
+        {mode === 'sign-in'
+          ? 'Sign in'
+          : mode === 'sign-up'
+            ? 'Create an account'
+            : 'Reset your password'}
+      </h2>
+      <p className="muted">
+        {mode === 'forgot'
+          ? 'Enter your email and we will send you a link to choose a new password.'
+          : 'Sign in to save phrases and practice them again later.'}
+      </p>
       <form onSubmit={(e) => void submit(e)}>
         <label className="field">
           <span>Email</span>
@@ -76,19 +85,27 @@ export function Auth({ onSignedIn }: { onSignedIn: () => void }) {
             onChange={(e) => setEmail(e.target.value)}
           />
         </label>
-        <label className="field">
-          <span>Password</span>
-          <input
-            type="password"
-            autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'}
-            required
-            minLength={8}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </label>
+        {mode !== 'forgot' && (
+          <label className="field">
+            <span>Password</span>
+            <input
+              type="password"
+              autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'}
+              required
+              minLength={8}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </label>
+        )}
         <button className="btn primary wide" type="submit" disabled={busy}>
-          {busy ? 'Please wait' : mode === 'sign-in' ? 'Sign in' : 'Create account'}
+          {busy
+            ? 'Please wait'
+            : mode === 'sign-in'
+              ? 'Sign in'
+              : mode === 'sign-up'
+                ? 'Create account'
+                : 'Send reset link'}
         </button>
       </form>
       {notice && (
@@ -102,15 +119,25 @@ export function Auth({ onSignedIn }: { onSignedIn: () => void }) {
         </p>
       )}
       <p className="center">
+        {mode === 'sign-in' && (
+          <>
+            <button className="link" onClick={() => go('forgot')}>
+              Forgot password?
+            </button>
+            <br />
+          </>
+        )}
         <button
           className="link"
-          onClick={() => {
-            setMode(mode === 'sign-in' ? 'sign-up' : 'sign-in')
-            setError('')
-            setNotice('')
-          }}
+          onClick={() =>
+            go(mode === 'sign-up' ? 'sign-in' : mode === 'sign-in' ? 'sign-up' : 'sign-in')
+          }
         >
-          {mode === 'sign-in' ? 'New here? Create an account' : 'Already have an account? Sign in'}
+          {mode === 'sign-in'
+            ? 'New here? Create an account'
+            : mode === 'sign-up'
+              ? 'Already have an account? Sign in'
+              : 'Back to sign in'}
         </button>
       </p>
     </section>

@@ -2,6 +2,7 @@ import { createClient, type BackendClient } from '@aws-amplifygen3/backend-clien
 import type { BackendConfig } from '../../shared/types.ts'
 
 let client: BackendClient | undefined
+let baseUrl = ''
 
 async function resolveConfig(): Promise<BackendConfig> {
   const url = import.meta.env.AMPLIFY_BACKEND_URL ?? ''
@@ -21,6 +22,7 @@ export async function initBackend(): Promise<BackendClient> {
   if (!config.url || !config.publishableKey) {
     throw new Error('The backend is not configured for this environment.')
   }
+  baseUrl = config.url
   client = createClient(config.url, config.publishableKey)
   return client
 }
@@ -28,4 +30,8 @@ export async function initBackend(): Promise<BackendClient> {
 export function backend(): BackendClient {
   if (!client) throw new Error('Backend not initialised.')
   return client
+}
+
+export function backendUrl(): string {
+  return baseUrl
 }

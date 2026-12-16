@@ -14,6 +14,7 @@
         "requireEmailVerification": true
       },
       "emailVerification": { "sendOnSignUp": true, "sendOnSignIn": true },
+      "user": { "deleteUser": { "enabled": true } },
       // TODO(verify-gen3): add the deployed app URL here (trustedOrigins) only if the
       // environment URL is not trusted by default for a custom domain.
       "trustedOrigins": ["http://localhost:5173"]

@@ -357,3 +357,18 @@ textarea {
   color: var(--text);
   font-weight: 600;
 }
+
+.foot {
+  text-align: center;
+  padding: 16px 0;
+}
+.prose h3 {
+  margin: 20px 0 4px;
+  font-size: 1rem;
+}
+.prose ul {
+  padding-left: 20px;
+}
+.machine-note {
+  margin: 4px 0 8px;
+}
