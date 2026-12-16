@@ -12,10 +12,15 @@ export interface UserSession {
   insertPhrase(row: PhraseInsert): Promise<{ id: string; created_at: string } | null>
 }
 
-export type PhraseInsert = Pick<
-  PhraseResult,
-  'target_lang' | 'english' | 'natural' | 'literal' | 'gloss' | 'voice_id' | 'audio_mp3'
->
+export interface PhraseInsert {
+  target_lang: PhraseResult['target_lang']
+  english: string
+  natural_text: string
+  literal_text: string
+  gloss: PhraseResult['gloss']
+  voice_id: string
+  audio_mp3: string
+}
 
 /** Acts as the signed-in user by forwarding their JWT, so RLS decides what they may do. */
 export interface UserDbFactory {

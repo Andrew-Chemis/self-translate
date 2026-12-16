@@ -25,8 +25,11 @@ export interface PhraseResult extends Translation {
   audio_mp3: string
 }
 
-export interface PhraseRow extends Translation {
+export interface PhraseRow {
   id: string
+  natural_text: string
+  literal_text: string
+  gloss: GlossEntry[]
   target_lang: LangCode
   english: string
   voice_id: string

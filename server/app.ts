@@ -96,8 +96,8 @@ export function createApp(deps: AppDeps): Hono {
       const row: PhraseInsert = {
         target_lang: result.target_lang,
         english: result.english,
-        natural: result.natural,
-        literal: result.literal,
+        natural_text: result.natural,
+        literal_text: result.literal,
         gloss: result.gloss,
         voice_id: result.voice_id,
         audio_mp3: result.audio_mp3,

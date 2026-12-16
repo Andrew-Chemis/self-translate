@@ -3,8 +3,9 @@ create table public.phrases (
   owner_id text not null default auth.uid() references auth."user"(id) on delete cascade,
   target_lang text not null check (target_lang in ('ja', 'es')),
   english text not null check (char_length(english) between 1 and 300),
-  natural text not null,
-  literal text not null,
+  -- "natural" is a reserved word in PostgreSQL, hence the suffix
+  natural_text text not null,
+  literal_text text not null,
   gloss jsonb not null default '[]'::jsonb,
   voice_id text not null,
   -- base64 MP3, roughly 30 KB; the history list never selects it
