@@ -30,6 +30,15 @@ Parameters:
     Type: String
     Default: us-west-2
     Description: Region of the Amplify app and of the Bedrock, Polly and Transcribe calls.
+  BudgetAmountUsd:
+    Type: Number
+    Default: 10
+    MinValue: 1
+    Description: Monthly cost budget in USD for the whole account. Used only when BudgetAlertEmail is set.
+  BudgetAlertEmail:
+    Type: String
+    Default: ''
+    Description: Address that receives budget alerts. Leave empty to create no budget.
 
 Rules:
   ExistingProviderRequired:
@@ -40,6 +49,7 @@ Rules:
 
 Conditions:
   CreateProvider: !Equals [!Ref CreateOidcProvider, 'true']
+  CreateBudget: !Not [!Equals [!Ref BudgetAlertEmail, '']]
 
 Resources:
   GitHubOidcProvider:
@@ -159,6 +169,37 @@ Resources:
                   - logs:CreateLogStream
                   - logs:PutLogEvents
                 Resource: !Sub arn:${AWS::Partition}:logs:${Region}:${AWS::AccountId}:log-group:*
+
+  # Covers all spend in the account, not only this app. Alerts at 80% of the amount spent
+  # and when the month is forecast to reach 100%.
+  MonthlyBudget:
+    Type: AWS::Budgets::Budget
+    Condition: CreateBudget
+    Properties:
+      Budget:
+        BudgetName: !Sub ${AppName}-monthly-cost
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: !Ref BudgetAmountUsd
+          Unit: USD
+      NotificationsWithSubscribers:
+        - Notification:
+            NotificationType: ACTUAL
+            ComparisonOperator: GREATER_THAN
+            Threshold: 80
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref BudgetAlertEmail
+        - Notification:
+            NotificationType: FORECASTED
+            ComparisonOperator: GREATER_THAN
+            Threshold: 100
+            ThresholdType: PERCENTAGE
+          Subscribers:
+            - SubscriptionType: EMAIL
+              Address: !Ref BudgetAlertEmail
 
 Outputs:
   DeployRoleArn:

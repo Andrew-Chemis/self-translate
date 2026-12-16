@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # One-time setup of a fresh AWS account, then the first deploy. Safe to re-run.
 # Usage: scripts/first-deploy.sh --profile <aws-profile> --repo <github-org>/<github-repo> [--region us-west-2]
+#        [--budget-email <address> [--budget-usd 10]]
 set -euo pipefail
 
 APP_NAME=self-translate
@@ -9,12 +10,16 @@ REGION=us-west-2
 MODEL_PROFILE=us.anthropic.claude-haiku-5-5
 PROFILE=""
 REPO=""
+BUDGET_EMAIL=""
+BUDGET_USD=10
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --profile) PROFILE="$2"; shift 2 ;;
     --repo) REPO="$2"; shift 2 ;;
     --region) REGION="$2"; shift 2 ;;
+    --budget-email) BUDGET_EMAIL="$2"; shift 2 ;;
+    --budget-usd) BUDGET_USD="$2"; shift 2 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
 done
@@ -36,7 +41,7 @@ fi
 aws cloudformation deploy --stack-name "$STACK_NAME" --template-file infra/bootstrap.yaml \
   --capabilities CAPABILITY_NAMED_IAM --no-fail-on-empty-changeset \
   --parameter-overrides "GitHubOrg=${REPO%%/*}" "GitHubRepo=${REPO##*/}" "AppName=$APP_NAME" \
-  "Region=$REGION" "${oidc_params[@]}"
+  "Region=$REGION" "BudgetAmountUsd=$BUDGET_USD" "BudgetAlertEmail=$BUDGET_EMAIL" "${oidc_params[@]}"
 output() {
   aws cloudformation describe-stacks --stack-name "$STACK_NAME" \
     --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text
