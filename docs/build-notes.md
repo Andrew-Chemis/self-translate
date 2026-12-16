@@ -1,0 +1,47 @@
+# Build notes
+
+Append-only. Facts only. Dates are 2026-12-16 unless stated.
+
+## What broke or surprised
+
+- `natural` is a reserved word in PostgreSQL. `create table ... natural text` fails with a syntax error at "natural". The migration was run on PGlite (PostgreSQL 17) in a scratch directory outside the repo, which caught it. Columns are `natural_text` and `literal_text`; the API still returns `natural` and `literal`.
+- The first `PcmDownsampler` tracked its read position as a running float. A test that feeds the same audio whole and in odd-sized chunks produced different samples at about output index 159, because rebasing the float position moved a window edge by one sample. It now derives window edges from integer arithmetic on the rates and the count of emitted samples.
+- `node server/index.ts` (Node type stripping) fails: `@aws-crypto/sha256-js` resolves to an ESM build with extensionless internal imports (`ERR_MODULE_NOT_FOUND`). The server is therefore always run from the esbuild bundle; `dev:server` builds it first and has no watch mode.
+- The adapter runs the package.json `build` script before packaging, and rejects a TypeScript entrypoint when tracing is on. `build` is therefore `vite build && node scripts/build-server.mjs` (esbuild bundles `server/index.ts` into `build/server/index.mjs`), and `package` is the adapter command. The brief's "build (the adapter build command)" maps to `package`; `amplify.jsonc` `deploy.build` holds the same adapter command.
+- pnpm 12 refuses to finish an install while esbuild's build script is unapproved (`ERR_PNPM_IGNORED_BUILDS`). `pnpm-workspace.yaml` sets `allowBuilds: esbuild: false`; esbuild works without its postinstall.
+- oxlint's React rules (`react/refs`, `react/immutability`, `react/set-state-in-effect`) rejected the first component structure (audio player created during render, setState inside effects). Audio is now created lazily inside click handlers in `PhraseSession`.
+- `gh api` was refused for the third-party action repositories in this session. Action commit SHAs were read with `git ls-remote --tags` against the public repositories instead.
+- The `claude-api` reference has no Bedrock section in the TypeScript README. Client choice came from `shared/model-migration.md` (Bedrock section): `AnthropicBedrockMantle` from `@anthropic-ai/bedrock-sdk` with `anthropic.`-prefixed ids. It signs for the `bedrock-mantle` service, which may need IAM actions beyond `bedrock:InvokeModel*`.
+- Gen 3 has no secret key: server code reaches the Data API as `service_role` by SigV4-signing with the runtime role's credentials (backend-keys.txt). The brief's "backend secret key" is implemented that way.
+- The publishable key only exists after the first deploy, so a prebuilt first deploy cannot inline it. The browser falls back to `GET /api/config`, which returns the URL and key from the server's environment.
+
+## Not verified (no AWS calls were made, no browser or device was available)
+
+- No AWS API was called. Bedrock, Polly, Transcribe, the Gen 3 backend and the deploy pipeline were not exercised.
+- The UI was type-checked, linted and bundled but not rendered in a browser. iOS Safari behaviour (AudioContext unlock, AudioWorklet, MediaRecorder `audio/mp4`, play-after-fetch in History) is implemented from known constraints and untested.
+- The SQL migrations ran on PGlite with stub `auth` schema, roles and `auth.uid()`; `consume_usage` caps and `whoami()` were exercised there. RLS policies were not exercised against the real backend.
+- `infra/bootstrap.yaml` passes `cfn-lint`; it was not deployed.
+- `.github/workflows/*.yml` parse as YAML; the tag-bump script was run against a scratch git repository for first tag, patch, minor, `!:` and `BREAKING CHANGE` cases. Workflows were not run on GitHub.
+- A failed translation or synthesis still counts against the caps (the count is taken before the model call).
+
+## TODO(verify-gen3)
+
+1. `amplify.jsonc`: whether `trustedOrigins` needs the deployed URL for sign-up verification links.
+2. `migrations/..._create_usage_daily.sql`: whether `service_role` needs explicit table grants.
+3. `server/services/db.ts`: error shape for a refused bearer token in `whoami`; `rpc()` via the signed client runs functions as `service_role`; `/health` on the backend URL as the keep-alive touch.
+4. `server/config.ts`: whether `AWS_REGION` is set in the Amplify runtime.
+5. `src/lib/backend.ts`: whether `var download` provides `AMPLIFY_BACKEND_URL` and the publishable key at build time.
+6. `infra/bootstrap.yaml`: exact deploy-role action list (currently `amplifygen3:*`), `bedrock-mantle` IAM actions, log group naming for the runtime role.
+7. Not marked in code: how `aws amplifygen3 local run` starts a second (API) server; the README tells the developer to run `pnpm run dev:server` themselves.
+
+## Check timings (clean install, local sandbox)
+
+| Command                                       | Time  |
+| --------------------------------------------- | ----- |
+| `pnpm install --frozen-lockfile` (warm store) | 2.4 s |
+| `pnpm run typecheck`                          | 0.6 s |
+| `pnpm run lint`                               | 0.1 s |
+| `pnpm run format:check`                       | 0.1 s |
+| `pnpm run test` (9 files, 71 tests)           | 1.1 s |
+| `pnpm run build`                              | 0.8 s |
+| `pnpm run package` (build + adapter, offline) | 5.3 s |
