@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { escapeUri, presignTranscribeUrl } from '../server/services/transcribeUrl.ts'
 
 const credentials = {
-  accessKeyId: 'AKIAEXAMPLEEXAMPLE0',
+  accessKeyId: 'TESTACCESSKEYID0000',
   secretAccessKey: 'example/secret+key/EXAMPLEEXAMPLEEXAMPLE000000000',
   sessionToken: 'example/session+token==',
 }
@@ -32,7 +32,7 @@ describe('presignTranscribeUrl', async () => {
   it('carries the SigV4 query parameters', () => {
     expect(url.searchParams.get('X-Amz-Algorithm')).toBe('AWS4-HMAC-SHA256')
     expect(url.searchParams.get('X-Amz-Credential')).toBe(
-      'AKIAEXAMPLEEXAMPLE0/20261216/us-west-2/transcribe/aws4_request',
+      'TESTACCESSKEYID0000/20261216/us-west-2/transcribe/aws4_request',
     )
     expect(url.searchParams.get('X-Amz-Date')).toBe('20261216T100000Z')
     expect(url.searchParams.get('X-Amz-Expires')).toBe('120')
