@@ -33,6 +33,7 @@ function setup(overrides: Partial<AppDeps> = {}) {
     ),
     usage: new InMemoryUsageStore(() => '2026-12-16'),
     users: { open },
+    pingBackend: vi.fn(async () => 'ok' as const),
     ...overrides,
   }
   return { app: createApp(deps), deps, insertPhrase, open }
@@ -56,7 +57,14 @@ describe('GET /api/health and /api/config', () => {
     const { app } = setup()
     const res = await app.request('/api/health')
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ ok: true })
+    expect(await res.json()).toEqual({ ok: true, backend: 'ok' })
+  })
+
+  it('reports the backend status without failing the health check', async () => {
+    const { app } = setup({ pingBackend: vi.fn(async () => 'down' as const) })
+    const res = await app.request('/api/health')
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ ok: true, backend: 'down' })
   })
 
   it('exposes the backend URL and publishable key only', async () => {

@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import type { ServerConfig } from './config.ts'
 import { ApiError } from './errors.ts'
-import type { PhraseInsert, UserDbFactory, UserSession } from './services/db.ts'
+import type { BackendStatus, PhraseInsert, UserDbFactory, UserSession } from './services/db.ts'
 import type { SpeechResult } from './services/speak.ts'
 import { CAP_MESSAGES, type UsageStore } from './services/usage.ts'
 import { isLangCode, LANGUAGES, MAX_ENGLISH_CHARS, type LangCode } from '../shared/languages.ts'
@@ -14,6 +14,7 @@ export interface AppDeps {
   presignTranscribe(): Promise<string>
   usage: UsageStore
   users: UserDbFactory
+  pingBackend(): Promise<BackendStatus>
 }
 
 function bearer(header: string | undefined): string | null {
@@ -29,7 +30,7 @@ export function createApp(deps: AppDeps): Hono {
     return jwt ? deps.users.open(jwt) : null
   }
 
-  app.get('/api/health', (c) => c.json({ ok: true }))
+  app.get('/api/health', async (c) => c.json({ ok: true, backend: await deps.pingBackend() }))
 
   app.get('/api/config', (c) => {
     c.header('Cache-Control', 'public, max-age=300')

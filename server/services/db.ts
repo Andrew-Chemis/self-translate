@@ -91,3 +91,24 @@ export function createSqlUsageStore(config: ServerConfig): UsageStore {
     },
   }
 }
+
+export type BackendStatus = 'ok' | 'down' | 'unconfigured'
+
+/**
+ * Touches the backend so the keep-alive counts as use (the free plan pauses an unused
+ * backend after 7 days). TODO(verify-gen3): `/health` on the backend URL comes from the
+ * Tokarev article, which says the CLI checks it; the docs do not list it.
+ */
+export function createBackendPing(config: ServerConfig): () => Promise<BackendStatus> {
+  return async () => {
+    if (!config.backendUrl) return 'unconfigured'
+    try {
+      const res = await fetch(`${config.backendUrl.replace(/\/$/, '')}/health`, {
+        signal: AbortSignal.timeout(8000),
+      })
+      return res.ok ? 'ok' : 'down'
+    } catch {
+      return 'down'
+    }
+  }
+}

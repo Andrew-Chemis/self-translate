@@ -2,7 +2,7 @@ import { serve } from '@hono/node-server'
 import { fromNodeProviderChain } from '@aws-sdk/credential-providers'
 import { createApp } from './app.ts'
 import { loadConfig } from './config.ts'
-import { createSqlUsageStore, createUserDbFactory } from './services/db.ts'
+import { createBackendPing, createSqlUsageStore, createUserDbFactory } from './services/db.ts'
 import { createPolly, speak } from './services/speak.ts'
 import { createBedrockClient, translate } from './services/translate.ts'
 import { presignTranscribeUrl } from './services/transcribeUrl.ts'
@@ -24,6 +24,7 @@ const app = createApp({
     }),
   usage: createSqlUsageStore(config),
   users: createUserDbFactory(config),
+  pingBackend: createBackendPing(config),
 })
 
 const port = Number(process.env.PORT ?? 8787)
