@@ -1,0 +1,34 @@
+import { serve } from '@hono/node-server'
+import { fromNodeProviderChain } from '@aws-sdk/credential-providers'
+import { createApp } from './app.ts'
+import { loadConfig } from './config.ts'
+import { createSqlUsageStore, createUserDbFactory } from './services/db.ts'
+import { createPolly, speak } from './services/speak.ts'
+import { createBedrockClient, translate } from './services/translate.ts'
+import { presignTranscribeUrl } from './services/transcribeUrl.ts'
+
+const config = loadConfig()
+const bedrock = createBedrockClient()
+const polly = createPolly(config.region)
+const credentials = fromNodeProviderChain()
+
+const app = createApp({
+  config,
+  translate: (english, lang) => translate(bedrock, config.modelId, english, lang),
+  speak: (text, lang) => speak(polly, text, lang),
+  presignTranscribe: () =>
+    presignTranscribeUrl({
+      region: config.region,
+      credentials,
+      expiresInSeconds: config.presignExpirySeconds,
+    }),
+  usage: createSqlUsageStore(config),
+  users: createUserDbFactory(config),
+})
+
+const port = Number(process.env.PORT ?? 8787)
+const hostname = process.env.HOST ?? '127.0.0.1'
+
+serve({ fetch: app.fetch, port, hostname }, (info) => {
+  console.log(`[server] listening on ${info.address}:${info.port}`)
+})

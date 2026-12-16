@@ -1,0 +1,43 @@
+export interface Caps {
+  perUser: number
+  total: number
+  anonymous: number
+}
+
+export interface ServerConfig {
+  region: string
+  modelId: string
+  caps: Caps
+  backendUrl: string
+  publishableKey: string
+  presignExpirySeconds: number
+}
+
+export const DEFAULT_MODEL_ID = 'anthropic.claude-opus-5-5'
+export const DEFAULT_REGION = 'us-west-2'
+
+function intFromEnv(value: string | undefined, fallback: number): number {
+  if (value === undefined || value.trim() === '') return fallback
+  const n = Number.parseInt(value, 10)
+  return Number.isFinite(n) && n >= 0 ? n : fallback
+}
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
+  return {
+    region: env.AWS_REGION || env.AWS_DEFAULT_REGION || DEFAULT_REGION,
+    modelId: env.TRANSLATE_MODEL_ID || DEFAULT_MODEL_ID,
+    caps: {
+      perUser: intFromEnv(env.CAP_PER_USER_DAILY, 30),
+      total: intFromEnv(env.CAP_TOTAL_DAILY, 300),
+      anonymous: intFromEnv(env.CAP_ANONYMOUS_DAILY, 50),
+    },
+    backendUrl: env.AMPLIFY_BACKEND_URL ?? '',
+    publishableKey: env.AMPLIFY_BACKEND_PUBLISHABLE_KEY ?? '',
+    presignExpirySeconds: Math.min(300, Math.max(60, intFromEnv(env.PRESIGN_EXPIRY_SECONDS, 120))),
+  }
+}
+
+/** Bedrock region: BEDROCK_REGION, then AWS_REGION, then the default. */
+export function bedrockRegion(env: NodeJS.ProcessEnv = process.env): string {
+  return env.BEDROCK_REGION || env.AWS_REGION || env.AWS_DEFAULT_REGION || DEFAULT_REGION
+}

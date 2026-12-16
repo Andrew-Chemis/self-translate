@@ -1,0 +1,88 @@
+import { createClient, type BackendClient } from '@aws-amplifygen3/backend-client-js'
+import { fromNodeProviderChain } from '@aws-sdk/credential-providers'
+import type { Caps, ServerConfig } from '../config.ts'
+import { ApiError, logProviderError } from '../errors.ts'
+import type { PhraseResult } from '../../shared/types.ts'
+import type { UsageDecision, UsageStore } from './usage.ts'
+
+type Db = BackendClient
+
+export interface UserSession {
+  userId: string
+  insertPhrase(row: PhraseInsert): Promise<{ id: string; created_at: string } | null>
+}
+
+export type PhraseInsert = Pick<
+  PhraseResult,
+  'target_lang' | 'english' | 'natural' | 'literal' | 'gloss' | 'voice_id' | 'audio_mp3'
+>
+
+/** Acts as the signed-in user by forwarding their JWT, so RLS decides what they may do. */
+export interface UserDbFactory {
+  open(jwt: string): Promise<UserSession>
+}
+
+export function createUserDbFactory(config: ServerConfig): UserDbFactory {
+  return {
+    async open(jwt: string): Promise<UserSession> {
+      const db: Db = createClient(config.backendUrl, config.publishableKey, {
+        webTokenProvider: () => jwt,
+      })
+      // whoami() returns auth.uid(); an invalid or expired token fails here with 401.
+      const who = await db.rpc('whoami')
+      if (who.error || typeof who.data !== 'string' || who.data === '') {
+        if (who.error)
+          console.error(
+            '[db] whoami failed',
+            JSON.stringify({ status: who.status, error: who.error }),
+          )
+        throw new ApiError('unauthorized', 401, 'Your session has expired. Please sign in again.')
+      }
+      return {
+        userId: who.data,
+        async insertPhrase(row) {
+          const res = await db.from('phrases').insert(row).select('id, created_at').single()
+          if (res.error) {
+            console.error(
+              '[db] insert failed',
+              JSON.stringify({ status: res.status, error: res.error }),
+            )
+            return null
+          }
+          return res.data as { id: string; created_at: string }
+        },
+      }
+    },
+  }
+}
+
+/** Server-only client signed with the runtime role's AWS credentials; it bypasses RLS. */
+export function createSqlUsageStore(config: ServerConfig): UsageStore {
+  let admin: Db | undefined
+  const getAdmin = () =>
+    (admin ??= createClient(config.backendUrl, { awsCredentialsProvider: fromNodeProviderChain() }))
+
+  return {
+    async check(owner: string | null, caps: Caps, consume: boolean): Promise<UsageDecision> {
+      try {
+        const res = await getAdmin().rpc('consume_usage', {
+          p_owner: owner,
+          p_limit_user: caps.perUser,
+          p_limit_total: caps.total,
+          p_limit_anon: caps.anonymous,
+          p_consume: consume,
+        })
+        if (res.error) throw res.error
+        const d = res.data as { allowed: boolean; reason?: UsageDecision['reason'] }
+        return { allowed: d.allowed, reason: d.reason }
+      } catch (err) {
+        logProviderError('usage', err)
+        throw new ApiError(
+          'internal',
+          503,
+          'Usage limits are temporarily unavailable. Please try again shortly.',
+        )
+      }
+    },
+  }
+}
