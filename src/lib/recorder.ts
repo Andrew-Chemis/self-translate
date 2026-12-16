@@ -1,0 +1,300 @@
+import { decodeTranscribeMessage, encodeAudioEvent, TranscriptAccumulator } from './eventstream.ts'
+import { PcmChunker, PcmDownsampler, floatTo16BitPcm, TARGET_SAMPLE_RATE } from './pcm.ts'
+import { isTranscribeUrl } from './transcribeUrl.ts'
+
+export type RecorderErrorCode =
+  | 'unsupported'
+  | 'mic_denied'
+  | 'mic_missing'
+  | 'mic_unavailable'
+  | 'url_failed'
+  | 'socket_failed'
+  | 'transcribe_error'
+
+export class RecorderError extends Error {
+  readonly code: RecorderErrorCode
+
+  constructor(code: RecorderErrorCode, message: string) {
+    super(message)
+    this.name = 'RecorderError'
+    this.code = code
+  }
+}
+
+export interface RecorderOptions {
+  fetchUrl(): Promise<string>
+  onPartial(text: string): void
+  maxSeconds: number
+  /** Called when the cap ends the recording, before `done` resolves. */
+  onAutoStop?(): void
+}
+
+const SOCKET_OPEN_TIMEOUT_MS = 8000
+const FINAL_WAIT_MS = 3000
+
+function micError(err: unknown): RecorderError {
+  const name = (err as { name?: string })?.name
+  if (name === 'NotAllowedError' || name === 'SecurityError') {
+    return new RecorderError(
+      'mic_denied',
+      'Microphone access was denied. Allow it in your browser settings and try again.',
+    )
+  }
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') {
+    return new RecorderError('mic_missing', 'No microphone was found on this device.')
+  }
+  return new RecorderError(
+    'mic_unavailable',
+    'The microphone could not be started. Is another app using it?',
+  )
+}
+
+export class TranscribeRecorder {
+  readonly done: Promise<string>
+  private resolveDone!: (text: string) => void
+  private rejectDone!: (err: Error) => void
+  private stopped = false
+  private readonly accumulator = new TranscriptAccumulator()
+  private readonly downsampler: PcmDownsampler
+  private readonly chunker = new PcmChunker()
+  private cleanupAudio: () => void = () => {}
+  private timer: ReturnType<typeof setTimeout> | undefined
+
+  private readonly socket: WebSocket
+  private readonly opts: RecorderOptions
+
+  private constructor(socket: WebSocket, opts: RecorderOptions, sampleRate: number) {
+    this.socket = socket
+    this.opts = opts
+    this.downsampler = new PcmDownsampler(sampleRate, TARGET_SAMPLE_RATE)
+    this.done = new Promise<string>((resolve, reject) => {
+      this.resolveDone = resolve
+      this.rejectDone = reject
+    })
+    this.done.catch(() => {})
+  }
+
+  /**
+   * Must be called directly from a user gesture: the AudioContext is created and
+   * resumed before the first await, which iOS Safari requires.
+   */
+  static async start(opts: RecorderOptions): Promise<TranscribeRecorder> {
+    const AudioCtx: typeof AudioContext | undefined =
+      window.AudioContext ??
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+    if (!AudioCtx || !navigator.mediaDevices?.getUserMedia || typeof WebSocket === 'undefined') {
+      throw new RecorderError(
+        'unsupported',
+        'This browser cannot record audio here. Use a recent Safari or Chrome over https.',
+      )
+    }
+
+    const ctx = new AudioCtx()
+    const resumed = ctx.resume().catch(() => {})
+    const urlPromise = opts.fetchUrl()
+    urlPromise.catch(() => {})
+    let stream: MediaStream | undefined
+    const abort = () => {
+      stream?.getTracks().forEach((t) => t.stop())
+      void ctx.close().catch(() => {})
+    }
+
+    try {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
+        })
+      } catch (err) {
+        throw micError(err)
+      }
+      await resumed
+
+      let url: string
+      try {
+        url = await urlPromise
+      } catch (err) {
+        if (err instanceof RecorderError) throw err
+        throw new RecorderError(
+          'url_failed',
+          (err as Error).message || 'Could not start transcription.',
+        )
+      }
+      if (!isTranscribeUrl(url)) {
+        throw new RecorderError(
+          'url_failed',
+          'The server returned an unexpected transcription address.',
+        )
+      }
+
+      const socket = await openSocket(url)
+      const recorder = new TranscribeRecorder(socket, opts, ctx.sampleRate)
+      await recorder.attach(ctx, stream)
+      return recorder
+    } catch (err) {
+      abort()
+      throw err
+    }
+  }
+
+  private async attach(ctx: AudioContext, stream: MediaStream): Promise<void> {
+    const source = ctx.createMediaStreamSource(stream)
+    const onSamples = (samples: Float32Array) => this.handleSamples(samples)
+    let node: AudioNode
+    let teardownNode: () => void
+
+    try {
+      if (typeof AudioWorkletNode === 'undefined' || !ctx.audioWorklet)
+        throw new Error('no worklet')
+      await ctx.audioWorklet.addModule('/pcm-worklet.js')
+      const worklet = new AudioWorkletNode(ctx, 'pcm-capture')
+      worklet.port.onmessage = (e: MessageEvent<Float32Array>) => onSamples(e.data)
+      node = worklet
+      teardownNode = () => {
+        worklet.port.onmessage = null
+      }
+    } catch {
+      const processor = ctx.createScriptProcessor(4096, 1, 1)
+      processor.onaudioprocess = (e) => onSamples(new Float32Array(e.inputBuffer.getChannelData(0)))
+      node = processor
+      teardownNode = () => {
+        processor.onaudioprocess = null
+      }
+    }
+
+    source.connect(node)
+    // A worklet or script node only runs while connected to the destination; it outputs silence.
+    node.connect(ctx.destination)
+
+    this.cleanupAudio = () => {
+      teardownNode()
+      try {
+        source.disconnect()
+        node.disconnect()
+      } catch {
+        // already disconnected
+      }
+      stream.getTracks().forEach((t) => t.stop())
+      void ctx.close().catch(() => {})
+    }
+
+    this.socket.onmessage = (e: MessageEvent<ArrayBuffer>) => this.handleFrame(e.data)
+    this.socket.onerror = () =>
+      this.fail(
+        new RecorderError('socket_failed', 'The connection to the transcription service failed.'),
+      )
+    this.socket.onclose = (e) => {
+      if (!this.stopped) {
+        this.fail(
+          new RecorderError(
+            'socket_failed',
+            `The transcription connection closed unexpectedly (code ${e.code}).`,
+          ),
+        )
+      } else {
+        this.finish()
+      }
+    }
+
+    this.timer = setTimeout(() => {
+      this.opts.onAutoStop?.()
+      void this.stop()
+    }, this.opts.maxSeconds * 1000)
+  }
+
+  private handleSamples(samples: Float32Array): void {
+    if (this.stopped || this.socket.readyState !== WebSocket.OPEN) return
+    const pcm = floatTo16BitPcm(this.downsampler.process(samples))
+    for (const chunk of this.chunker.push(pcm)) this.sendAudio(chunk)
+  }
+
+  private sendAudio(pcm: Uint8Array): void {
+    if (this.socket.readyState === WebSocket.OPEN)
+      this.socket.send(new Uint8Array(encodeAudioEvent(pcm)))
+  }
+
+  private handleFrame(data: ArrayBuffer): void {
+    try {
+      const message = decodeTranscribeMessage(new Uint8Array(data))
+      if (message.kind === 'exception') {
+        this.fail(new RecorderError('transcribe_error', `Transcription error: ${message.message}`))
+        return
+      }
+      for (const r of message.results) this.accumulator.push(r)
+      this.opts.onPartial(this.accumulator.text)
+    } catch {
+      // a frame we cannot decode is skipped; the final transcript is built from the rest
+    }
+  }
+
+  private fail(err: Error): void {
+    if (this.finished) return
+    this.stopStreaming()
+    this.finished = true
+    this.rejectDone(err)
+  }
+
+  private finished = false
+
+  private finish(): void {
+    if (this.finished) return
+    this.finished = true
+    this.cleanupAudio()
+    this.resolveDone(this.accumulator.text)
+  }
+
+  private stopStreaming(): void {
+    this.stopped = true
+    if (this.timer) clearTimeout(this.timer)
+    this.cleanupAudio()
+    try {
+      this.socket.close()
+    } catch {
+      // already closed
+    }
+  }
+
+  /** Ends the recording and resolves with the final transcript. Safe to call twice. */
+  stop(): Promise<string> {
+    if (this.stopped) return this.done
+    this.stopped = true
+    if (this.timer) clearTimeout(this.timer)
+    this.cleanupAudio()
+    try {
+      const rest = this.chunker.flush()
+      if (rest) this.sendAudio(rest)
+      this.sendAudio(new Uint8Array(0))
+    } catch {
+      // fall through to the timeout below
+    }
+    setTimeout(() => {
+      try {
+        this.socket.close()
+      } catch {
+        // already closed
+      }
+      this.finish()
+    }, FINAL_WAIT_MS)
+    return this.done
+  }
+}
+
+function openSocket(url: string): Promise<WebSocket> {
+  return new Promise((resolve, reject) => {
+    const socket = new WebSocket(url)
+    socket.binaryType = 'arraybuffer'
+    const timeout = setTimeout(() => {
+      socket.close()
+      reject(
+        new RecorderError('socket_failed', 'Timed out connecting to the transcription service.'),
+      )
+    }, SOCKET_OPEN_TIMEOUT_MS)
+    socket.onopen = () => {
+      clearTimeout(timeout)
+      resolve(socket)
+    }
+    socket.onerror = () => {
+      clearTimeout(timeout)
+      reject(new RecorderError('socket_failed', 'Could not connect to the transcription service.'))
+    }
+  })
+}
