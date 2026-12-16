@@ -1,0 +1,177 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >-
+  Self-translate bootstrap: GitHub OIDC deploy role and the Amplify Gen 3 runtime role.
+  Deploy once per AWS account and Region before the first pipeline run.
+
+Parameters:
+  GitHubOrg:
+    Type: String
+    Description: GitHub user or organization that owns the repository.
+    AllowedPattern: "[A-Za-z0-9-]+"
+  GitHubRepo:
+    Type: String
+    Description: Repository name.
+    AllowedPattern: "[A-Za-z0-9._-]+"
+  AppName:
+    Type: String
+    Default: self-translate
+    Description: Amplify app name (aws amplifygen3 create --name).
+    AllowedPattern: "[a-z0-9][a-z0-9-]*"
+  CreateOidcProvider:
+    Type: String
+    Default: "true"
+    AllowedValues: ["true", "false"]
+    Description: Create the GitHub OIDC provider. Use false if the account already has one.
+  ExistingOidcProviderArn:
+    Type: String
+    Default: ""
+    Description: ARN of the existing token.actions.githubusercontent.com provider. Required when CreateOidcProvider is false.
+  TranslateModelId:
+    Type: String
+    Default: anthropic.claude-opus-5-5
+    Description: Bedrock model id used for translation. Must match the TRANSLATE_MODEL_ID app variable.
+  Region:
+    Type: String
+    Default: us-west-2
+    Description: Region of the Amplify app and of the Bedrock, Polly and Transcribe calls.
+
+Rules:
+  ExistingProviderRequired:
+    RuleCondition: !Equals [!Ref CreateOidcProvider, "false"]
+    Assertions:
+      - Assert: !Not [!Equals [!Ref ExistingOidcProviderArn, ""]]
+        AssertDescription: ExistingOidcProviderArn is required when CreateOidcProvider is false.
+
+Conditions:
+  CreateProvider: !Equals [!Ref CreateOidcProvider, "true"]
+
+Resources:
+  GitHubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: CreateProvider
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList:
+        - sts.amazonaws.com
+
+  DeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub ${AppName}-github-deploy
+      Description: Assumed by GitHub Actions on main to deploy the app.
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !If
+                - CreateProvider
+                - !GetAtt GitHubOidcProvider.Arn
+                - !Ref ExistingOidcProviderArn
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubOrg}/${GitHubRepo}:ref:refs/heads/main
+      Policies:
+        - PolicyName: deploy
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: ThisAppOnly
+                Effect: Allow
+                Action: amplifygen3:*
+                Resource:
+                  - !Sub arn:${AWS::Partition}:amplifygen3:${Region}:${AWS::AccountId}:app/${AppName}
+                  - !Sub arn:${AWS::Partition}:amplifygen3:${Region}:${AWS::AccountId}:app/${AppName}/*
+              # TODO(verify-gen3): the docs say backend deployment actions carry no resource-level
+              # permissions, so they cannot be limited to this app. Replace amplifygen3:* with the
+              # exact action list from "Backend identity-based policy examples" once confirmed.
+              - Sid: BackendActionsWithoutResourceScoping
+                Effect: Allow
+                Action: amplifygen3:*
+                Resource: "*"
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref Region
+              - Sid: PassRuntimeRoleToAmplify
+                Effect: Allow
+                Action: iam:PassRole
+                Resource: !GetAtt RuntimeRole.Arn
+                Condition:
+                  StringEquals:
+                    iam:PassedToService: amplifygen3.amazonaws.com
+
+  RuntimeRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub ${AppName}-runtime
+      Description: Execution role of the app's server code, used in full permissions mode.
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: amplifygen3.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnLike:
+                aws:SourceArn: !Sub arn:${AWS::Partition}:amplifygen3:${Region}:${AWS::AccountId}:app/${AppName}/environment/*
+      Policies:
+        - PolicyName: runtime
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: Speech
+                Effect: Allow
+                Action: polly:SynthesizeSpeech
+                Resource: "*"
+              - Sid: Transcribe
+                Effect: Allow
+                Action:
+                  - transcribe:StartStreamTranscriptionWebSocket
+                  - transcribe:StartStreamTranscription
+                Resource: "*"
+              # TODO(verify-gen3): the Anthropic SDK's Bedrock Mantle client signs for the
+              # bedrock-mantle service. If the first call returns 403, check whether that endpoint
+              # needs bedrock-mantle:* actions in addition to these.
+              - Sid: Translate
+                Effect: Allow
+                Action:
+                  - bedrock:InvokeModel
+                  - bedrock:InvokeModelWithResponseStream
+                Resource:
+                  - !Sub arn:${AWS::Partition}:bedrock:*::foundation-model/${TranslateModelId}
+                  - !Sub arn:${AWS::Partition}:bedrock:*:${AWS::AccountId}:inference-profile/${TranslateModelId}
+                  - !Sub arn:${AWS::Partition}:bedrock:*:${AWS::AccountId}:inference-profile/*.${TranslateModelId}
+              - Sid: BackendConnect
+                Effect: Allow
+                Action: amplifygen3:Connect
+                Resource: !Sub arn:${AWS::Partition}:amplifygen3:${Region}:${AWS::AccountId}:app/${AppName}/environment/*/branch/*
+                Condition:
+                  StringEquals:
+                    aws:ResourceAccount: !Ref AWS::AccountId
+              - Sid: BackendDatabaseToken
+                Effect: Allow
+                Action: signin:CreateOAuth2Token
+                Resource: !Sub arn:${AWS::Partition}:signin:*:*:service-principal/amplifygen3.amazonaws.com
+              # TODO(verify-gen3): the log group naming used by Amplify Gen 3 is not documented in
+              # the references; scope this once it is known.
+              - Sid: Logs
+                Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub arn:${AWS::Partition}:logs:${Region}:${AWS::AccountId}:log-group:*
+
+Outputs:
+  DeployRoleArn:
+    Description: Set as the AWS_DEPLOY_ROLE_ARN repository secret.
+    Value: !GetAtt DeployRole.Arn
+  RuntimeRoleArn:
+    Description: Attach to the production environment with aws amplifygen3 env edit --role-arn.
+    Value: !GetAtt RuntimeRole.Arn
