@@ -5,14 +5,15 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "pnpm run build:web && pnpm run build:server",
-    "build:web": "vite build",
-    "build:server": "adapter-nodejs build --entrypoint server/index.mjs --route /api --static-dir dist",
+    "dev:server": "node scripts/build-server.mjs && node --env-file-if-exists=.env build/server/index.mjs",
+    "build": "vite build && node scripts/build-server.mjs",
+    "package": "adapter-nodejs build --entrypoint build/server/index.mjs --route /api --static-dir dist",
     "test": "vitest run",
     "lint": "oxlint",
     "format": "oxfmt",
     "format:check": "oxfmt --check",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "icons": "node scripts/make-icons.mjs"
   },
   "dependencies": {
     "@anthropic-ai/bedrock-sdk": "^1.3.1",
