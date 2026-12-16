@@ -1,0 +1,6 @@
+{
+  "semi": false,
+  "singleQuote": true,
+  "printWidth": 100,
+  "ignorePatterns": ["dist", "build", ".amplify", "pnpm-lock.yaml", "public/*.js", "node_modules"]
+}

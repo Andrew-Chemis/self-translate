@@ -1,0 +1,7 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "react", "oxc"],
+  "categories": { "correctness": "error", "suspicious": "warn" },
+  "ignorePatterns": ["dist", "build", ".amplify", "public/sw.js", "public/pcm-worklet.js"],
+  "rules": { "react/react-in-jsx-scope": "off" }
+}
