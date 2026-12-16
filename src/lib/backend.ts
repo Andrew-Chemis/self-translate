@@ -6,6 +6,7 @@ let client: BackendClient | undefined
 async function resolveConfig(): Promise<BackendConfig> {
   const url = import.meta.env.AMPLIFY_BACKEND_URL ?? ''
   const publishableKey = import.meta.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY ?? ''
+  // TODO(verify-gen3): whether `var download` writes these two at build time for a prebuilt deploy.
   if (url && publishableKey) return { url, publishableKey }
   // The build did not inline the values (the key only exists after the first deploy),
   // so read them from the server, which receives them as environment variables.

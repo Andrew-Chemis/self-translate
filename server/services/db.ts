@@ -34,6 +34,7 @@ export function createUserDbFactory(config: ServerConfig): UserDbFactory {
         webTokenProvider: () => jwt,
       })
       // whoami() returns auth.uid(); an invalid or expired token fails here with 401.
+      // TODO(verify-gen3): the error status shape for a refused bearer token is untested against a deployed backend.
       const who = await db.rpc('whoami')
       if (who.error || typeof who.data !== 'string' || who.data === '') {
         if (who.error)
@@ -61,7 +62,10 @@ export function createUserDbFactory(config: ServerConfig): UserDbFactory {
   }
 }
 
-/** Server-only client signed with the runtime role's AWS credentials; it bypasses RLS. */
+/**
+ * Server-only client signed with the runtime role's AWS credentials; it bypasses RLS.
+ * TODO(verify-gen3): rpc() through the signed client is assumed to run consume_usage as service_role.
+ */
 export function createSqlUsageStore(config: ServerConfig): UsageStore {
   let admin: Db | undefined
   const getAdmin = () =>

@@ -22,6 +22,7 @@ function intFromEnv(value: string | undefined, fallback: number): number {
   return Number.isFinite(n) && n >= 0 ? n : fallback
 }
 
+// TODO(verify-gen3): whether AWS_REGION is set in the Amplify runtime; the fallback is us-west-2.
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
   return {
     region: env.AWS_REGION || env.AWS_DEFAULT_REGION || DEFAULT_REGION,

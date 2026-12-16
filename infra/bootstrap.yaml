@@ -1,4 +1,4 @@
-AWSTemplateFormatVersion: "2010-09-09"
+AWSTemplateFormatVersion: '2010-09-09'
 Description: >-
   Self-translate bootstrap: GitHub OIDC deploy role and the Amplify Gen 3 runtime role.
   Deploy once per AWS account and Region before the first pipeline run.
@@ -7,24 +7,24 @@ Parameters:
   GitHubOrg:
     Type: String
     Description: GitHub user or organization that owns the repository.
-    AllowedPattern: "[A-Za-z0-9-]+"
+    AllowedPattern: '[A-Za-z0-9-]+'
   GitHubRepo:
     Type: String
     Description: Repository name.
-    AllowedPattern: "[A-Za-z0-9._-]+"
+    AllowedPattern: '[A-Za-z0-9._-]+'
   AppName:
     Type: String
     Default: self-translate
     Description: Amplify app name (aws amplifygen3 create --name).
-    AllowedPattern: "[a-z0-9][a-z0-9-]*"
+    AllowedPattern: '[a-z0-9][a-z0-9-]*'
   CreateOidcProvider:
     Type: String
-    Default: "true"
-    AllowedValues: ["true", "false"]
+    Default: 'true'
+    AllowedValues: ['true', 'false']
     Description: Create the GitHub OIDC provider. Use false if the account already has one.
   ExistingOidcProviderArn:
     Type: String
-    Default: ""
+    Default: ''
     Description: ARN of the existing token.actions.githubusercontent.com provider. Required when CreateOidcProvider is false.
   TranslateModelId:
     Type: String
@@ -37,13 +37,13 @@ Parameters:
 
 Rules:
   ExistingProviderRequired:
-    RuleCondition: !Equals [!Ref CreateOidcProvider, "false"]
+    RuleCondition: !Equals [!Ref CreateOidcProvider, 'false']
     Assertions:
-      - Assert: !Not [!Equals [!Ref ExistingOidcProviderArn, ""]]
+      - Assert: !Not [!Equals [!Ref ExistingOidcProviderArn, '']]
         AssertDescription: ExistingOidcProviderArn is required when CreateOidcProvider is false.
 
 Conditions:
-  CreateProvider: !Equals [!Ref CreateOidcProvider, "true"]
+  CreateProvider: !Equals [!Ref CreateOidcProvider, 'true']
 
 Resources:
   GitHubOidcProvider:
@@ -61,7 +61,7 @@ Resources:
       Description: Assumed by GitHub Actions on main to deploy the app.
       MaxSessionDuration: 3600
       AssumeRolePolicyDocument:
-        Version: "2012-10-17"
+        Version: '2012-10-17'
         Statement:
           - Effect: Allow
             Principal:
@@ -77,7 +77,7 @@ Resources:
       Policies:
         - PolicyName: deploy
           PolicyDocument:
-            Version: "2012-10-17"
+            Version: '2012-10-17'
             Statement:
               - Sid: ThisAppOnly
                 Effect: Allow
@@ -91,7 +91,7 @@ Resources:
               - Sid: BackendActionsWithoutResourceScoping
                 Effect: Allow
                 Action: amplifygen3:*
-                Resource: "*"
+                Resource: '*'
                 Condition:
                   StringEquals:
                     aws:RequestedRegion: !Ref Region
@@ -109,7 +109,7 @@ Resources:
       RoleName: !Sub ${AppName}-runtime
       Description: Execution role of the app's server code, used in full permissions mode.
       AssumeRolePolicyDocument:
-        Version: "2012-10-17"
+        Version: '2012-10-17'
         Statement:
           - Effect: Allow
             Principal:
@@ -123,18 +123,18 @@ Resources:
       Policies:
         - PolicyName: runtime
           PolicyDocument:
-            Version: "2012-10-17"
+            Version: '2012-10-17'
             Statement:
               - Sid: Speech
                 Effect: Allow
                 Action: polly:SynthesizeSpeech
-                Resource: "*"
+                Resource: '*'
               - Sid: Transcribe
                 Effect: Allow
                 Action:
                   - transcribe:StartStreamTranscriptionWebSocket
                   - transcribe:StartStreamTranscription
-                Resource: "*"
+                Resource: '*'
               # TODO(verify-gen3): the Anthropic SDK's Bedrock Mantle client signs for the
               # bedrock-mantle service. If the first call returns 403, check whether that endpoint
               # needs bedrock-mantle:* actions in addition to these.
