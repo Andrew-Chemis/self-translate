@@ -1,0 +1,75 @@
+import type { LangCode } from '../../shared/languages.ts'
+import type { PhraseResult, PhraseRow, Translation } from '../../shared/types.ts'
+import { backend } from './backend.ts'
+
+const LIST_COLUMNS =
+  'id, target_lang, english, natural_text, literal_text, gloss, voice_id, practice_again, created_at, last_practiced_at'
+
+function fail(what: string, error: { message?: string } | null): never {
+  throw new Error(`${what}: ${error?.message ?? 'unknown error'}`)
+}
+
+export async function listPhrases(): Promise<PhraseRow[]> {
+  const { data, error } = await backend()
+    .from('phrases')
+    .select(LIST_COLUMNS)
+    .order('created_at', { ascending: false })
+    .limit(200)
+  if (error) fail('Could not load your history', error)
+  return (data ?? []) as unknown as PhraseRow[]
+}
+
+export async function fetchAudio(id: string): Promise<string> {
+  const { data, error } = await backend().from('phrases').select('audio_mp3').eq('id', id).single()
+  if (error || !data) fail('Could not load the audio', error)
+  return (data as unknown as { audio_mp3: string }).audio_mp3
+}
+
+export async function setPracticeAgain(id: string, value: boolean): Promise<void> {
+  const { error } = await backend().from('phrases').update({ practice_again: value }).eq('id', id)
+  if (error) fail('Could not update the phrase', error)
+}
+
+export async function markPracticed(id: string): Promise<string> {
+  const now = new Date().toISOString()
+  const { error } = await backend().from('phrases').update({ last_practiced_at: now }).eq('id', id)
+  if (error) fail('Could not update the phrase', error)
+  return now
+}
+
+export async function deletePhrase(id: string): Promise<void> {
+  const { error } = await backend().from('phrases').delete().eq('id', id)
+  if (error) fail('Could not delete the phrase', error)
+}
+
+export function rowTranslation(row: PhraseRow): Translation {
+  return { natural: row.natural_text, literal: row.literal_text, gloss: row.gloss }
+}
+
+export function resultTranslation(result: PhraseResult): Translation {
+  return { natural: result.natural, literal: result.literal, gloss: result.gloss }
+}
+
+export interface HistoryFilter {
+  query: string
+  practiceAgainOnly: boolean
+  lang: LangCode | 'all'
+}
+
+export function filterPhrases(rows: PhraseRow[], filter: HistoryFilter): PhraseRow[] {
+  const q = filter.query.trim().toLowerCase()
+  return rows.filter((r) => {
+    if (filter.practiceAgainOnly && !r.practice_again) return false
+    if (filter.lang !== 'all' && r.target_lang !== filter.lang) return false
+    if (!q) return true
+    return [
+      r.english,
+      r.natural_text,
+      r.literal_text,
+      ...r.gloss.map((g) => `${g.word} ${g.meaning} ${g.romaji}`),
+    ]
+      .join(' ')
+      .toLowerCase()
+      .includes(q)
+  })
+}
