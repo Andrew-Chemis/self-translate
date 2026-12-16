@@ -29,7 +29,7 @@ function clientReturning(message: MessageLike | Error) {
 afterEach(() => vi.restoreAllMocks())
 
 describe('buildRequest', () => {
-  const req = buildRequest('anthropic.claude-opus-5-5', 'Where is the toilet?', 'ja')
+  const req = buildRequest('anthropic.claude-haiku-5-5', 'Where is the toilet?', 'ja')
 
   it('asks for structured output with the schema', () => {
     expect(req.output_config.format).toEqual({ type: 'json_schema', schema: TRANSLATION_SCHEMA })
@@ -42,7 +42,7 @@ describe('buildRequest', () => {
     expect(req).not.toHaveProperty('temperature')
     expect(req).not.toHaveProperty('top_p')
     expect(req).not.toHaveProperty('top_k')
-    expect(req.model).toBe('anthropic.claude-opus-5-5')
+    expect(req.model).toBe('anthropic.claude-haiku-5-5')
   })
 
   it('tells the model the input is data and asks for readings only where the language has them', () => {

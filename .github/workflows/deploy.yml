@@ -30,6 +30,17 @@ jobs:
           role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION || 'us-west-2' }}
 
+      # amplifygen3 shipped in AWS CLI 2.44; the runner image may carry an older CLI.
+      - name: Ensure the AWS CLI has amplifygen3
+        shell: bash
+        run: |
+          if ! aws amplifygen3 bogus 2>&1 | grep -q 'Inspect and control cloud deployments'; then
+            curl -fsSL https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip -o /tmp/awscli.zip
+            unzip -q /tmp/awscli.zip -d /tmp
+            sudo /tmp/aws/install --update
+          fi
+          aws --version
+
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:

@@ -66,7 +66,7 @@ describe('loadConfig', () => {
   it('uses the documented defaults', () => {
     const c = loadConfig({})
     expect(c.caps).toEqual({ perUser: 30, total: 300, anonymous: 50 })
-    expect(c.modelId).toBe('anthropic.claude-opus-5-5')
+    expect(c.modelId).toBe('anthropic.claude-haiku-5-5')
     expect(c.region).toBe('us-west-2')
   })
 

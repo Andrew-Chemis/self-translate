@@ -4,19 +4,19 @@
   "deploy": {
     "install": "pnpm install --frozen-lockfile",
     "build": "npx @aws-amplifygen3/adapter-nodejs build --entrypoint build/server/index.mjs --route /api --static-dir dist",
-    "output_directory": ".amplify",
+    "output_directory": ".amplify"
   },
   "backend": {
     "auth": {
       "appName": "Self-translate",
       "emailAndPassword": {
         "enabled": true,
-        "requireEmailVerification": true,
+        "requireEmailVerification": true
       },
       "emailVerification": { "sendOnSignUp": true, "sendOnSignIn": true },
       // TODO(verify-gen3): add the deployed app URL here (trustedOrigins) only if the
       // environment URL is not trusted by default for a custom domain.
-      "trustedOrigins": ["http://localhost:5173"],
-    },
-  },
+      "trustedOrigins": ["http://localhost:5173"]
+    }
+  }
 }

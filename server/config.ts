@@ -13,7 +13,7 @@ export interface ServerConfig {
   presignExpirySeconds: number
 }
 
-export const DEFAULT_MODEL_ID = 'anthropic.claude-opus-5-5'
+export const DEFAULT_MODEL_ID = 'anthropic.claude-haiku-5-5'
 export const DEFAULT_REGION = 'us-west-2'
 
 function intFromEnv(value: string | undefined, fallback: number): number {

@@ -78,7 +78,7 @@ Scripts: `dev`, `dev:server`, `build`, `package` (the adapter build that produce
 4. In the GitHub repository set the secret `AWS_DEPLOY_ROLE_ARN` (the `DeployRoleArn` output) and the variables `AWS_REGION` (default `us-west-2`) and `APP_URL` (the production URL, used by the keep-alive).
 5. Push to `main`. `deploy.yml` downloads the variables, builds, runs `aws amplifygen3 deploy --env production --prebuilt` and tags the release.
 
-Server configuration, all optional: `TRANSLATE_MODEL_ID` (default `anthropic.claude-opus-5-5`), `BEDROCK_REGION` / `AWS_REGION` (default `us-west-2`), `CAP_PER_USER_DAILY`, `CAP_TOTAL_DAILY`, `CAP_ANONYMOUS_DAILY`, `PRESIGN_EXPIRY_SECONDS`.
+Server configuration, all optional: `TRANSLATE_MODEL_ID` (default `anthropic.claude-haiku-5-5`), `BEDROCK_REGION` / `AWS_REGION` (default `us-west-2`), `CAP_PER_USER_DAILY`, `CAP_TOTAL_DAILY`, `CAP_ANONYMOUS_DAILY`, `PRESIGN_EXPIRY_SECONDS`.
 
 The deploy role can reach every backend in its account (Amplify's backend actions are not resource-scoped), so deploy into an account you do not use for anything else.
 

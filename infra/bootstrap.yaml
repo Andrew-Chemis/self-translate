@@ -26,10 +26,6 @@ Parameters:
     Type: String
     Default: ''
     Description: ARN of the existing token.actions.githubusercontent.com provider. Required when CreateOidcProvider is false.
-  TranslateModelId:
-    Type: String
-    Default: anthropic.claude-opus-5-5
-    Description: Bedrock model id used for translation. Must match the TRANSLATE_MODEL_ID app variable.
   Region:
     Type: String
     Default: us-west-2
@@ -135,18 +131,14 @@ Resources:
                   - transcribe:StartStreamTranscriptionWebSocket
                   - transcribe:StartStreamTranscription
                 Resource: '*'
-              # TODO(verify-gen3): the Anthropic SDK's Bedrock Mantle client signs for the
-              # bedrock-mantle service. If the first call returns 403, check whether that endpoint
-              # needs bedrock-mantle:* actions in addition to these.
+              # The app calls Claude through the bedrock-mantle endpoint, which authorizes
+              # bedrock-mantle:CreateInference (Amazon Bedrock user guide, "bedrock-mantle").
+              # The model ARN format for that action is not documented yet, so it is not scoped;
+              # the server only ever sends TRANSLATE_MODEL_ID.
               - Sid: Translate
                 Effect: Allow
-                Action:
-                  - bedrock:InvokeModel
-                  - bedrock:InvokeModelWithResponseStream
-                Resource:
-                  - !Sub arn:${AWS::Partition}:bedrock:*::foundation-model/${TranslateModelId}
-                  - !Sub arn:${AWS::Partition}:bedrock:*:${AWS::AccountId}:inference-profile/${TranslateModelId}
-                  - !Sub arn:${AWS::Partition}:bedrock:*:${AWS::AccountId}:inference-profile/*.${TranslateModelId}
+                Action: bedrock-mantle:CreateInference
+                Resource: '*'
               - Sid: BackendConnect
                 Effect: Allow
                 Action: amplifygen3:Connect

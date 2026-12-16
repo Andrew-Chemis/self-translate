@@ -7,3 +7,5 @@ build/
 .secrets/
 *.log
 .DS_Store
+
+/amplify.local.json
