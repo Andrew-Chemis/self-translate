@@ -91,7 +91,34 @@ aws amplifygen3 var download --app "$APP_NAME" --env production
 pnpm run package
 deploy_log="$(mktemp)"
 aws amplifygen3 deploy --app "$APP_NAME" --env production --prebuilt | tee "$deploy_log"
-# The deployed URL is read from the deploy output unless --app-url names it.
+# The deployed URL, unless --app-url names it. The docs show no --output json for `deploy` (only the
+# CLI-wide note that --output json gives JSON), so the deploy stays in text mode and the URL comes
+# from `env get --output json`; the text of the deploy output is the last resort.
+# TODO(verify-gen3): the JSON field that holds the URL is not documented. The walk below takes the
+# first https value under a key named like url or domain, then any https value.
+if [ -z "$APP_URL" ]; then
+  APP_URL="$(aws amplifygen3 env get --app "$APP_NAME" --env production --output json 2>/dev/null |
+    node -e '
+      let text = ""
+      process.stdin.on("data", (d) => (text += d)).on("end", () => {
+        let found = ""
+        const pick = (v, key, strict) => {
+          if (found) return
+          if (typeof v === "string") {
+            const ok = /^https:\/\/[^\s"]+$/.test(v) && (!strict || /url|domain/i.test(key))
+            if (ok) found = v
+          } else if (v && typeof v === "object") {
+            for (const [k, x] of Object.entries(v)) pick(x, k, strict)
+          }
+        }
+        try {
+          const json = JSON.parse(text)
+          pick(json, "", true)
+          pick(json, "", false)
+        } catch {}
+        process.stdout.write(found)
+      })' || true)"
+fi
 [ -n "$APP_URL" ] || APP_URL="$(grep -oE 'https://[^[:space:]"]+' "$deploy_log" | head -n 1 || true)"
 rm -f "$deploy_log"
 
