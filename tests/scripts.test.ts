@@ -10,7 +10,12 @@ import {
   routeSource,
   // @ts-expect-error plain .mjs scripts without type declarations
 } from '../scripts/check-hackathon.mjs'
-import { readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+// @ts-expect-error plain .mjs scripts without type declarations
+import { scanPushed } from '../scripts/check-pushed.mjs'
 
 describe('trailingCommas', () => {
   it('finds a comma before a closing brace or bracket, across lines and comments', () => {
@@ -128,5 +133,51 @@ describe('hackathon rules', () => {
     expect(checkAnonymousRoutes(broken)).toEqual([
       '/api/examples requires sign-in; Try it must stay anonymous',
     ])
+  })
+})
+
+describe('scanPushed', () => {
+  const git = (cwd: string, ...args: string[]) =>
+    execFileSync(
+      'git',
+      [
+        '-c',
+        'user.name=t',
+        '-c',
+        'user.email=t@example.com',
+        '-c',
+        'commit.gpgsign=false',
+        ...args,
+      ],
+      { cwd, encoding: 'utf8' },
+    ).trim()
+
+  it('finds a secret that a later commit removed, and only in commits not on origin/main', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'push-'))
+    try {
+      git(dir, 'init', '-q', '-b', 'main')
+      writeFileSync(join(dir, 'a.txt'), 'clean\n')
+      git(dir, 'add', '.')
+      git(dir, 'commit', '-q', '-m', 'base')
+      const base = git(dir, 'rev-parse', 'HEAD')
+      git(dir, 'update-ref', 'refs/remotes/origin/main', base)
+      git(dir, 'checkout', '-q', '-b', 'topic')
+      writeFileSync(join(dir, 'a.txt'), `token ${['ghp', 'a1B2c3D4e5F6'].join('_')}\n`)
+      git(dir, 'commit', '-q', '-am', 'add')
+      writeFileSync(join(dir, 'a.txt'), 'clean\n')
+      git(dir, 'commit', '-q', '-am', 'remove')
+      const head = git(dir, 'rev-parse', 'HEAD')
+      const zero = '0'.repeat(40)
+      const row = (local: string, remote: string) =>
+        `refs/heads/topic ${local} refs/heads/topic ${remote}\n`
+
+      const found = scanPushed(row(head, zero), dir)
+      expect(found.map((f: { rule: string }) => f.rule)).toEqual(['GitHub personal access token'])
+      expect(scanPushed(row(head, base), dir)).toHaveLength(1)
+      expect(scanPushed(row(base, zero), dir)).toEqual([])
+      expect(scanPushed(row(zero, head), dir)).toEqual([])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

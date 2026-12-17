@@ -29,3 +29,5 @@ jobs:
       - run: pnpm run format:check
       - run: pnpm run test
       - run: pnpm run build
+      - run: pnpm run check:secrets
+      - run: pnpm run check:hackathon
