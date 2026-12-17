@@ -7,7 +7,7 @@ set -euo pipefail
 APP_NAME=self-translate
 STACK_NAME=self-translate-bootstrap
 REGION=us-west-2
-MODEL_PROFILE=us.anthropic.claude-haiku-5-5
+MODEL_PROFILE=${MODEL_PROFILE:-us.anthropic.claude-haiku-5-5}
 PROFILE=""
 REPO=""
 BUDGET_EMAIL=""
