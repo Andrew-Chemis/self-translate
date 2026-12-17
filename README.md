@@ -1,12 +1,16 @@
 # Self-translate
 
-Learn a language by translating your own sentences. Say one or two English sentences, see the live transcript, then get the translation in Japanese or Spanish: a natural version, a literal word-order version, a word-by-word gloss (with kana reading and romaji for Japanese), and audio in a neural voice. Play it, play it slowly, record yourself repeating it, and listen to your attempt next to the target. No scoring. Phrases are saved privately per account with a "practice again" flag.
+Learn a language by translating your own sentences. Say one or two English sentences, see the live transcript, then get the translation in Japanese or Spanish: a natural version, a literal word-order version, a word-by-word gloss (with kana reading and romaji for Japanese), and audio in a neural voice. Play it, play it slowly, build it up phrase by phrase, record yourself repeating it, and listen to your attempt next to the target. Switch a phrase to **Say it** to say or type it from the English and get a meaning check plus the words the speech engine recognised (a transcript check, not a pronunciation score). Phrases are saved privately per account and come back for spaced review.
 
-Hackathon category: **#daily-life-enhancement**
+Live app: TBD (the first deploy prints the URL; `scripts/first-deploy.sh` and the `deploy.yml` workflow use it)
+
+Built for the AWS "Amplify Your Ideas" competition. Tag: **#AWSAmplifyCompetition**. Category: **#daily-life-enhancement**.
+
+Try it needs no account: every example, "Say your own sentence" and Say it work for an anonymous visitor.
 
 A phone-first installable PWA (React + Vite + TypeScript) on AWS Amplify Gen 3.
 
-## How it works
+## Architecture
 
 ```mermaid
 flowchart LR
@@ -24,7 +28,7 @@ flowchart LR
 - **Transcription** runs in the browser: Web Audio captures the mic, downsamples to 16 kHz 16-bit mono, frames it with `@smithy/eventstream-codec` and streams it to a presigned Transcribe WebSocket (capped at 15 s). The server only signs the URL.
 - **Translation** is one Claude call that returns schema-validated JSON (`output_config.format`), then one Polly neural synthesis. Slow playback is `playbackRate = 0.7` in the browser, not a second synthesis.
 - **Data**: the server forwards the user's JWT, so row-level security decides what they can save or read. Usage counters live in `usage_daily` and are written only by the server with the runtime role's signed requests.
-- **Caps** (env, defaults): 30 sentences per user per day, 150 anonymous, 600 in total; Transcribe presigns are counted separately at about twice those. The three Try it examples are served from a server cache and have their own small budget. A failed translation gives its slot back. Over a cap the API returns 429 with a plain-language message.
+- **Caps** (env, defaults): 30 sentences per user per day, 150 anonymous, 600 in total; Transcribe presigns are counted separately at about twice those. Say it's meaning check has its own `check` counter (60 per user, 150 anonymous, 600 in total), so it never drains the sentence pool. The Try it examples are generated once, stored for everyone and have their own budget (80 a day, enough for every sample phrase in both languages). A failed translation gives its slot back. Over a cap the API returns 429 with a plain-language message.
 - **Languages**: Japanese (Polly Kazuha) and Spanish (Polly Lupe, es-US) share one code path; see `shared/languages.ts`.
 
 ## Local development
@@ -52,7 +56,15 @@ pnpm run dev:server
 
 The AI calls always go to real AWS (cost applies); the database and auth are local.
 
-Scripts: `dev`, `dev:server`, `build`, `package` (the adapter build that produces `.amplify/`), `test`, `lint`, `format`, `format:check`, `typecheck`.
+Scripts: `dev`, `dev:server`, `build`, `package` (the adapter build that produces `.amplify/`), `test`, `test:visual`, `lint`, `format`, `format:check`, `typecheck`, `verify`.
+
+### Checks before every push
+
+`pnpm verify --quick` runs while you work and `pnpm verify` before every push, cheapest stage first, stopping at the first failure: format, lint, typecheck, unit tests, build, package, `cfn-lint` on `infra/bootstrap.yaml` (skipped when the binary is missing), the no-trailing-comma check on `amplify.jsonc`, a scan for secrets, account IDs and email addresses, the hackathon-rules check (`scripts/check-hackathon.mjs`) and the screenshot suite in `tests/visual/`. `--quick` skips build, package and the screenshot suite. `pnpm install` points git at `.githooks/`, whose pre-push hook runs `verify --quick` with no network access.
+
+The screenshot suite serves the built `dist/` with `vite preview` and drives it with the Playwright library and a committed mock layer (`tests/visual/mocks.mjs`: backend, Transcribe socket, microphone and a silent MP3 made in code). It needs no `@playwright/test` and downloads no browser: it uses the pre-installed Playwright (set `PLAYWRIGHT_MODULE` to its path if it is not found). Its gate is geometric assertions (nothing moves while a sentence plays, the card keeps its height through Build up, no wrapped button text, layout shift under 0.01); screenshots are written to the ignored `tests/visual/out/`.
+
+After a deploy, `node scripts/warm-examples.mjs <app URL>` fills the example store (every sample phrase, both languages, sequentially); `scripts/first-deploy.sh` runs it at the end.
 
 ## Deploy your own
 
@@ -103,11 +115,11 @@ scripts/first-deploy.sh --profile <aws-profile> --repo <github-org>/<github-repo
 
 </details>
 
-Server configuration, all optional: `TRANSLATE_MODEL_ID` (default `anthropic.claude-haiku-5-5`), `BEDROCK_REGION` / `AWS_REGION` (default `us-west-2`), `CAP_PER_USER_DAILY`, `CAP_TOTAL_DAILY`, `CAP_ANONYMOUS_DAILY` (sentences), `CAP_PRESIGN_PER_USER_DAILY`, `CAP_PRESIGN_TOTAL_DAILY`, `CAP_PRESIGN_ANONYMOUS_DAILY` (Transcribe presigns), `CAP_EXAMPLE_DAILY` (uncached Try it examples, default 80: enough for every sample phrase in both languages), `PRESIGN_EXPIRY_SECONDS` (15 to 60), `RATE_LIMIT_PER_IP_PER_MINUTE` (default 20 per server instance on the paid endpoints; 0 turns it off), `MAX_SAVED_PHRASES` (saved phrases per user, default 300; past it the result is shown with "History is full: delete some phrases to save new ones" and is not saved). Build-time `VITE_ISSUES_URL` sets the link on the Privacy and help page.
+Server configuration, all optional: `TRANSLATE_MODEL_ID` (default `anthropic.claude-haiku-5-5`), `BEDROCK_REGION` / `AWS_REGION` (default `us-west-2`), `CAP_PER_USER_DAILY`, `CAP_TOTAL_DAILY`, `CAP_ANONYMOUS_DAILY` (sentences), `CAP_PRESIGN_PER_USER_DAILY`, `CAP_PRESIGN_TOTAL_DAILY`, `CAP_PRESIGN_ANONYMOUS_DAILY` (Transcribe presigns), `CAP_CHECK_PER_USER_DAILY`, `CAP_CHECK_TOTAL_DAILY`, `CAP_CHECK_ANONYMOUS_DAILY` (Say it meaning checks), `CAP_EXAMPLE_DAILY` (uncached Try it examples, default 80: enough for every sample phrase in both languages), `PRESIGN_EXPIRY_SECONDS` (15 to 60), `RATE_LIMIT_PER_IP_PER_MINUTE` (default 20 per server instance on the paid endpoints; 0 turns it off), `MAX_SAVED_PHRASES` (saved phrases per user, default 300; past it the result is shown with "History is full: delete some phrases to save new ones" and is not saved). Build-time `VITE_ISSUES_URL` sets the link on the Privacy and help page.
 
 The deploy role can reach every backend in its account (Amplify's backend actions are not resource-scoped), so deploy into an account you do not use for anything else.
 
-## Cost
+## Running costs
 
 Measured costs: TBD
 
