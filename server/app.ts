@@ -24,6 +24,7 @@ import { findPhrase } from '../shared/phrases.ts'
 import { parseGlossEntries } from './services/translate.ts'
 import type {
   ApiErrorBody,
+  CheckResult,
   CostsSummary,
   GlossEntry,
   PhraseResult,
@@ -36,6 +37,7 @@ export interface AppDeps {
   translate(english: string, lang: LangCode): Promise<Translation>
   speak(text: string, lang: LangCode): Promise<SpeechResult>
   presignTranscribe(languageCode: string): Promise<string>
+  check(english: string, transcript: string, lang: LangCode): Promise<CheckResult>
   usage: UsageStore
   examples: ExampleStore
   users: UserDbFactory
@@ -48,6 +50,7 @@ const AUDIO_FAILED_WARNING =
   'The translation is ready, but the audio could not be made. Tap Retry audio to try again.'
 export const HISTORY_FULL_MESSAGE =
   'History is full: delete some phrases to save new ones. Here is the result.'
+const MAX_TRANSCRIPT_CHARS = 600
 const MAX_NATURAL_CHARS = 600
 const MAX_GLOSS_ENTRIES = 100
 
@@ -93,7 +96,13 @@ export function createApp(deps: AppDeps): Hono {
     }
     await next()
   }
-  for (const path of ['/api/phrases', '/api/examples', '/api/transcribe-url', '/api/speech']) {
+  for (const path of [
+    '/api/phrases',
+    '/api/examples',
+    '/api/transcribe-url',
+    '/api/speech',
+    '/api/check',
+  ]) {
     app.use(path, limitByIp)
   }
 
@@ -366,6 +375,38 @@ export function createApp(deps: AppDeps): Hono {
     }
     await saveFor(session, result)
     return c.json(result)
+  })
+
+  // The meaning check for Say it: one small model call that counts as one sentence.
+  app.post('/api/check', async (c) => {
+    const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null
+    const english = typeof body?.english === 'string' ? body.english.trim() : ''
+    const transcript = typeof body?.transcript === 'string' ? body.transcript.trim() : ''
+    if (!english || english.length > MAX_ENGLISH_CHARS) {
+      throw new ApiError(
+        'bad_request',
+        400,
+        `Keep the prompt under ${MAX_ENGLISH_CHARS} characters.`,
+      )
+    }
+    if (!transcript || transcript.length > MAX_TRANSCRIPT_CHARS) {
+      throw new ApiError('bad_request', 400, 'There is nothing to check. Say the sentence again.')
+    }
+    if (!isLangCode(body?.lang)) {
+      throw new ApiError('bad_request', 400, 'Unsupported target language.')
+    }
+    const lang = body.lang
+    const session = await sessionFrom(c.req.header('authorization'))
+    const owner = session?.userId ?? null
+    await charge(deps.usage, owner, deps.config.caps, 'sentence')
+    try {
+      const result = await deps.check(english, transcript, lang)
+      c.header('Cache-Control', 'no-store')
+      return c.json(result)
+    } catch (err) {
+      await refundUnlessRefused(owner, 'sentence', err)
+      throw err
+    }
   })
 
   app.get('/api/costs', async (c) => {

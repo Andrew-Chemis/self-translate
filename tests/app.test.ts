@@ -43,6 +43,11 @@ function setup(overrides: Partial<AppDeps> = {}) {
     },
     translate: vi.fn(async () => translation),
     speak: vi.fn(async () => speech),
+    check: vi.fn(async () => ({
+      back_translation: 'Hello',
+      verdict: 'correct' as const,
+      note: 'Well said.',
+    })),
     presignTranscribe: vi.fn(
       async () => 'wss://transcribestreaming.us-west-2.amazonaws.com:8443/x',
     ),
@@ -633,5 +638,75 @@ describe('saved phrase cap', () => {
     const res = await post(app, '/api/phrases', { english: 'Hello', targetLang: 'ja' }, 'good-jwt')
     expect(await res.json()).toMatchObject({ saved: true })
     expect(insertPhrase).toHaveBeenCalledOnce()
+  })
+})
+
+describe('POST /api/check', () => {
+  const ok = { english: 'Hello', transcript: 'こんにちは', lang: 'ja' }
+
+  it('returns the check and counts one sentence', async () => {
+    const { app, deps } = setup()
+    const res = await post(app, '/api/check', ok)
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({
+      back_translation: 'Hello',
+      verdict: 'correct',
+      note: 'Well said.',
+    })
+    expect(deps.check).toHaveBeenCalledWith('Hello', 'こんにちは', 'ja')
+    expect(await deps.usage.usedToday(null)).toBe(1)
+  })
+
+  it.each([
+    [{ ...ok, english: '' }],
+    [{ ...ok, english: 'x'.repeat(301) }],
+    [{ ...ok, transcript: '   ' }],
+    [{ ...ok, transcript: 'x'.repeat(601) }],
+    [{ ...ok, lang: 'fr' }],
+    [{ transcript: 'a', lang: 'ja' }],
+  ])('rejects a bad body before spending a slot: %j', async (body) => {
+    const { app, deps } = setup()
+    const res = await post(app, '/api/check', body)
+    expect(res.status).toBe(400)
+    expect(deps.check).not.toHaveBeenCalled()
+    expect(await deps.usage.usedToday(null)).toBe(0)
+  })
+
+  it('answers 429 over the anonymous cap without calling the model', async () => {
+    const { app, deps } = setup()
+    expect((await post(app, '/api/check', ok)).status).toBe(200)
+    const res = await post(app, '/api/check', ok)
+    expect(res.status).toBe(429)
+    expect((await res.json()).error.code).toBe('cap_anonymous')
+    expect(deps.check).toHaveBeenCalledOnce()
+  })
+
+  it('counts against the signed-in user cap', async () => {
+    const { app, deps } = setup()
+    for (let i = 0; i < 2; i++) {
+      expect((await post(app, '/api/check', ok, 'good-jwt')).status).toBe(200)
+    }
+    const res = await post(app, '/api/check', ok, 'good-jwt')
+    expect((await res.json()).error.code).toBe('cap_user')
+    expect(await deps.usage.usedToday('user-1')).toBe(2)
+  })
+
+  it('refunds the slot when the check fails', async () => {
+    const { app, deps } = setup({
+      check: vi.fn(async () => {
+        throw new ApiError('check_failed', 502, 'down')
+      }),
+    })
+    const res = await post(app, '/api/check', ok)
+    expect(res.status).toBe(502)
+    expect(await deps.usage.usedToday(null)).toBe(0)
+  })
+
+  it('is limited per IP', async () => {
+    const { deps } = setup()
+    deps.config.ipRequestsPerMinute = 1
+    const limited = createApp(deps)
+    expect((await post(limited, '/api/check', ok)).status).toBe(200)
+    expect((await post(limited, '/api/check', ok)).status).toBe(429)
   })
 })

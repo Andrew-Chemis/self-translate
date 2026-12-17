@@ -9,6 +9,7 @@ import {
   createUserDbFactory,
 } from './services/db.ts'
 import { createPolly, speak } from './services/speak.ts'
+import { checkMeaning } from './services/check.ts'
 import { createBedrockClient, translate } from './services/translate.ts'
 import { presignTranscribeUrl } from './services/transcribeUrl.ts'
 
@@ -20,6 +21,8 @@ const credentials = fromNodeProviderChain()
 const app = createApp({
   config,
   translate: (english, lang) => translate(bedrock, config.modelId, english, lang),
+  check: (english, transcript, lang) =>
+    checkMeaning(bedrock, config.modelId, english, transcript, lang),
   speak: (text, lang) => speak(polly, text, lang),
   presignTranscribe: (languageCode) =>
     presignTranscribeUrl({

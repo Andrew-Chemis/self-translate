@@ -76,6 +76,7 @@ export type ApiErrorCode =
   | 'rate_limited'
   | 'refused'
   | 'translate_failed'
+  | 'check_failed'
   | 'speech_failed'
   | 'transcribe_unavailable'
   | 'internal'
@@ -116,4 +117,15 @@ export interface CostsSummary {
     modelPriced: boolean
     priceDate: string
   }
+}
+
+export type CheckVerdict = 'correct' | 'close' | 'off'
+
+/** What the meaning check returns for one spoken attempt. */
+export interface CheckResult {
+  /** The attempt translated back into English. */
+  back_translation: string
+  verdict: CheckVerdict
+  /** One short tip, in English. */
+  note: string
 }
