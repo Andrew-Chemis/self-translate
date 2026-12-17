@@ -2,6 +2,7 @@ import type { LangCode } from '../../shared/languages.ts'
 import type {
   ApiErrorBody,
   ApiErrorCode,
+  CheckResult,
   CostsSummary,
   PhraseResult,
   UsageSummary,
@@ -106,4 +107,14 @@ export function retryAudio(
     },
     opts.anonymous,
   )
+}
+
+/** The meaning check for Say it: the English prompt against what the speech engine heard. */
+export function checkMeaning(
+  english: string,
+  transcript: string,
+  lang: LangCode,
+  opts: { anonymous: boolean },
+): Promise<CheckResult> {
+  return post<CheckResult>('/api/check', { english, transcript, lang }, opts.anonymous)
 }

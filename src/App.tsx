@@ -4,6 +4,7 @@ import { ProgressStrip } from './components/ProgressStrip.tsx'
 import { Segmented } from './components/Segmented.tsx'
 import { Skeleton } from './components/Skeleton.tsx'
 import { PrefsProvider } from './lib/prefs.tsx'
+import { SayItPractice } from './components/SayItPractice.tsx'
 import { PracticePanel } from './components/PracticePanel.tsx'
 import { backend, initBackend } from './lib/backend.ts'
 import { isResetPath } from './lib/account.ts'
@@ -38,6 +39,7 @@ export function App() {
   const [resetting, setResetting] = useState(() => isResetPath(window.location.pathname))
   const [infoFrom, setInfoFrom] = useState<Tab>('try')
   const [reviewRequest, setReviewRequest] = useState(0)
+  const [practiceMode, setPracticeMode] = useState<'translate' | 'say'>('translate')
 
   const refreshSession = useCallback(async () => {
     const { data } = await backend().auth.getSession()
@@ -147,7 +149,20 @@ export function App() {
                   setTab('history')
                 }}
               />
-              <PracticePanel targetLang={lang} anonymous={false} />
+              <Segmented
+                label="Practice mode"
+                value={practiceMode}
+                onSelect={setPracticeMode}
+                options={[
+                  { value: 'translate', label: 'Translate' },
+                  { value: 'say', label: 'Say it' },
+                ]}
+              />
+              {practiceMode === 'translate' ? (
+                <PracticePanel targetLang={lang} anonymous={false} />
+              ) : (
+                <SayItPractice targetLang={lang} />
+              )}
             </section>
           )}
           {!resetting && tab === 'history' && signedIn && (

@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { spanAt } from '../../shared/align.ts'
-import type { LangCode } from '../../shared/languages.ts'
+import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
 import type { Timings, Translation } from '../../shared/types.ts'
 import { PhraseAudio, audioErrorMessage } from '../lib/audio.ts'
 import { Canceller, buildUpSteps, runBuildUp } from '../lib/buildup.ts'
 import { usePrefs } from '../lib/prefs.tsx'
 import { recordPractice } from '../lib/phrases.ts'
 import { playInMode, speedRate, type SpeedMode } from '../lib/speed.ts'
+import { SayIt } from './SayIt.tsx'
 import { AttemptRecorder } from './AttemptRecorder.tsx'
 import { ResultCard, type BuildState } from './ResultCard.tsx'
 
@@ -42,6 +43,7 @@ export function PhraseSession(props: PhraseSessionProps) {
   const [build, setBuild] = useState<BuildState | null>(null)
   const [manualBuild, setManualBuild] = useState(false)
   const [audioError, setAudioError] = useState('')
+  const [sayIt, setSayIt] = useState(false)
   const hasSteps = useMemo(
     () => (timings ? buildUpSteps(timings.chunks).length > 0 : false),
     [timings],
@@ -165,6 +167,20 @@ export function PhraseSession(props: PhraseSessionProps) {
     audioRef.current?.stop()
   }
 
+  // Say it hides the target text, so it replaces the card until the learner leaves it.
+  if (sayIt) {
+    return (
+      <SayIt
+        english={props.english}
+        targetLang={props.targetLang}
+        translation={props.translation}
+        anonymous={anonymous}
+        savedId={practiceId}
+        onClose={() => setSayIt(false)}
+      />
+    )
+  }
+
   return (
     <>
       <ResultCard
@@ -201,6 +217,11 @@ export function PhraseSession(props: PhraseSessionProps) {
           savedId: practiceId,
         }}
       />
+      <p>
+        <button className="btn" onClick={() => setSayIt(true)}>
+          Say it in {LANGUAGES[props.targetLang].label} from English
+        </button>
+      </p>
     </>
   )
 }

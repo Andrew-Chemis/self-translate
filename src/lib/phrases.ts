@@ -105,6 +105,21 @@ export async function gradePhrase(
   return patch
 }
 
+/** Grades a saved phrase from its stored interval, for callers that hold only the id. */
+export async function gradePhraseById(id: string, grade: Grade, now: Date = new Date()) {
+  const { data, error } = await backend()
+    .from('phrases')
+    .select('id, interval_days, practice_again')
+    .eq('id', id)
+    .single()
+  if (error || !data) fail('Could not save your answer', error)
+  return gradePhrase(
+    data as unknown as Pick<PhraseRow, 'id' | 'interval_days' | 'practice_again'>,
+    grade,
+    now,
+  )
+}
+
 export interface Progress {
   total: number
   due: number

@@ -609,3 +609,22 @@ table.costs td {
   background: var(--brand);
   border-color: var(--brand);
 }
+
+.sayit-prompt {
+  font-size: 1.15rem;
+  margin: 8px 0;
+}
+.grade {
+  font-size: 1.6rem;
+  font-weight: 700;
+  margin: 4px 0;
+}
+.grade-correct {
+  color: var(--ok);
+}
+.grade-close {
+  color: var(--text);
+}
+.grade-try-again {
+  color: var(--danger);
+}
