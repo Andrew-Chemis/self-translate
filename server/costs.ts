@@ -12,11 +12,11 @@ export const TRANSCRIBE_STREAMING_USD_PER_SECOND = 0.024 / 60
 /** https://aws.amazon.com/polly/pricing/ (neural voices, 16 USD per 1M characters). Estimate. */
 export const POLLY_NEURAL_USD_PER_CHAR = 16 / 1_000_000
 
-/** https://aws.amazon.com/bedrock/pricing/ (Claude Haiku 5.5, input, 1 USD per 1M tokens). Estimate. */
-export const CLAUDE_HAIKU_5_5_INPUT_USD_PER_TOKEN = 1 / 1_000_000
+/** https://aws.amazon.com/bedrock/pricing/ (Claude Haiku 5.5, input, 0.10 USD per 1M tokens). Estimate. */
+export const CLAUDE_HAIKU_5_5_INPUT_USD_PER_TOKEN = 0.1 / 1_000_000
 
-/** https://aws.amazon.com/bedrock/pricing/ (Claude Haiku 5.5, output, 5 USD per 1M tokens). Estimate. */
-export const CLAUDE_HAIKU_5_5_OUTPUT_USD_PER_TOKEN = 5 / 1_000_000
+/** https://aws.amazon.com/bedrock/pricing/ (Claude Haiku 5.5, output, 0.50 USD per 1M tokens). Estimate. */
+export const CLAUDE_HAIKU_5_5_OUTPUT_USD_PER_TOKEN = 0.5 / 1_000_000
 
 /** https://aws.amazon.com/bedrock/pricing/ (Claude Haiku 4.5, input, 1 USD per 1M tokens). Estimate, 2026-12-17. */
 export const CLAUDE_HAIKU_4_5_INPUT_USD_PER_TOKEN = 1 / 1_000_000

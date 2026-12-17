@@ -51,14 +51,19 @@ export function usesRuntimeEndpoint(modelId: string): boolean {
   return /^(us|eu|apac|global)\./.test(modelId) || modelId.includes(':')
 }
 
+/** One model call may take about 20 s; with a single retry the worst case stays under 60 s. */
+export const BEDROCK_TIMEOUT_MS = 20_000
+export const BEDROCK_MAX_RETRIES = 1
+
 export function createBedrockClient(
   modelId: string,
   env: NodeJS.ProcessEnv = process.env,
 ): MessagesClient {
   const awsRegion = bedrockRegion(env)
+  const options = { awsRegion, timeout: BEDROCK_TIMEOUT_MS, maxRetries: BEDROCK_MAX_RETRIES }
   const client = usesRuntimeEndpoint(modelId)
-    ? new AnthropicBedrock({ awsRegion })
-    : new AnthropicBedrockMantle({ awsRegion })
+    ? new AnthropicBedrock(options)
+    : new AnthropicBedrockMantle(options)
   return client as unknown as MessagesClient
 }
 

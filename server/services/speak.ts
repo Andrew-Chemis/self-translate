@@ -22,8 +22,22 @@ export interface PollyLike {
   }>
 }
 
+/** A slow Polly call must fail well inside the 60 s function limit so the slot is refunded. */
+export const POLLY_REQUEST_TIMEOUT_MS = 10_000
+
+export function pollyClientConfig(region: string) {
+  return {
+    region,
+    maxAttempts: 2,
+    requestHandler: {
+      requestTimeout: POLLY_REQUEST_TIMEOUT_MS,
+      connectionTimeout: 3_000,
+    },
+  }
+}
+
 export function createPolly(region: string): PollyLike {
-  return new PollyClient({ region }) as unknown as PollyLike
+  return new PollyClient(pollyClientConfig(region)) as unknown as PollyLike
 }
 
 export function buildMarksInput(text: string, lang: LangCode) {

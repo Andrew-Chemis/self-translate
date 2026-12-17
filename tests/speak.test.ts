@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   buildMarksInput,
   buildSynthesizeInput,
+  pollyClientConfig,
   speak,
   type PollyLike,
 } from '../server/services/speak.ts'
@@ -122,5 +123,13 @@ describe('speak', () => {
     const logged = spy.mock.calls.map((c) => c.join(' ')).join('\n')
     expect(logged).toContain('"status":429')
     expect(logged).toContain('ThrottlingException')
+  })
+})
+
+describe('pollyClientConfig', () => {
+  it('fails a slow call in 10 s, well inside the function limit', () => {
+    const c = pollyClientConfig('us-west-2')
+    expect(c.requestHandler.requestTimeout).toBe(10_000)
+    expect(c.maxAttempts).toBe(2)
   })
 })

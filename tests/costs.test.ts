@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DEFAULT_MODEL_ID } from '../server/config.ts'
 import {
   CLAUDE_HAIKU_5_5_INPUT_USD_PER_TOKEN,
+  CLAUDE_HAIKU_5_5_OUTPUT_USD_PER_TOKEN,
   POLLY_NEURAL_USD_PER_CHAR,
   TRANSCRIBE_STREAMING_USD_PER_SECOND,
   TYPICAL_SENTENCE,
@@ -32,6 +33,16 @@ describe('estimateCostPerSentence', () => {
 
 describe('estimateCostPerSentence by model', () => {
   const tokens = TYPICAL_SENTENCE.modelInputTokens + 5 * TYPICAL_SENTENCE.modelOutputTokens
+
+  it('prices Haiku 5.5 at its list price of 0.10 and 0.50 USD per million tokens', () => {
+    expect(CLAUDE_HAIKU_5_5_INPUT_USD_PER_TOKEN * 1_000_000).toBeCloseTo(0.1)
+    expect(CLAUDE_HAIKU_5_5_OUTPUT_USD_PER_TOKEN * 1_000_000).toBeCloseTo(0.5)
+    const e = estimateCostPerSentence('anthropic.claude-haiku-5-5')
+    expect(e.lines[2]?.usd).toBeCloseTo(
+      (TYPICAL_SENTENCE.modelInputTokens * 0.1 + TYPICAL_SENTENCE.modelOutputTokens * 0.5) /
+        1_000_000,
+    )
+  })
 
   it('prices the default model as Haiku 5.5 and names it', () => {
     const e = estimateCostPerSentence()

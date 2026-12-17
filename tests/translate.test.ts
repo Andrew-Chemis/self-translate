@@ -6,6 +6,7 @@ import {
   parseTranslation,
   supportsEffort,
   usesRuntimeEndpoint,
+  createBedrockClient,
   translate,
   type MessageLike,
   type MessagesClient,
@@ -253,4 +254,19 @@ describe('model routing', () => {
     expect(cur.output_config).toHaveProperty('effort', 'low')
     expect(supportsEffort('anthropic.claude-haiku-5-5')).toBe(true)
   })
+})
+
+describe('createBedrockClient timeouts', () => {
+  it.each(['anthropic.claude-haiku-5-5', 'us.anthropic.claude-haiku-4-5-20251001-v1:0'])(
+    'sets a 20 s timeout and one retry for %s',
+    (modelId) => {
+      const client = createBedrockClient(modelId, {
+        AWS_REGION: 'us-west-2',
+        AWS_ACCESS_KEY_ID: 'test',
+        AWS_SECRET_ACCESS_KEY: 'test',
+      }) as unknown as { timeout: number; maxRetries: number }
+      expect(client.timeout).toBe(20_000)
+      expect(client.maxRetries).toBe(1)
+    },
+  )
 })
