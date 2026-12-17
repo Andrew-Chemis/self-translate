@@ -1,3 +1,4 @@
+import { NodeHttpHandler } from '@smithy/node-http-handler'
 import { SynthesizeSpeechCommand } from '@aws-sdk/client-polly'
 import { mpegFrames } from './fixtures/frames.ts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -124,9 +125,9 @@ describe('speak', () => {
 })
 
 describe('pollyClientConfig', () => {
-  it('leaves retries to the SDK: 3 attempts, each cut off after 8 s', () => {
+  it('uses HTTP/1.1 and leaves retries to the SDK', () => {
     const c = pollyClientConfig('us-west-2')
-    expect(c.requestHandler.requestTimeout).toBe(8_000)
+    expect(c.requestHandler).toBeInstanceOf(NodeHttpHandler)
     expect(c.maxAttempts).toBe(3)
   })
 })

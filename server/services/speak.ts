@@ -1,4 +1,5 @@
 import { PollyClient, SynthesizeSpeechCommand } from '@aws-sdk/client-polly'
+import { NodeHttpHandler } from '@smithy/node-http-handler'
 import { ApiError, logProviderError } from '../errors.ts'
 import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
 import { parseSpeechMarks, type SpeechMark } from '../../shared/align.ts'
@@ -28,14 +29,21 @@ export interface PollyLike {
 /** One attempt gives up after this; with `maxAttempts` 3 the SDK stays near the speak deadline. */
 export const POLLY_REQUEST_TIMEOUT_MS = 8_000
 
+export const POLLY_CONNECTION_TIMEOUT_MS = 3_000
+
+/**
+ * HTTP/1.1, not the client's HTTP/2 default: on a shared HTTP/2 session one aborted or failed
+ * stream tore down the session for every concurrent call (53 of 64 warm-up calls failed with
+ * ERR_HTTP2_SESSION_ERROR on 2026-12-17).
+ */
 export function pollyClientConfig(region: string) {
   return {
     region,
     maxAttempts: 3,
-    requestHandler: {
+    requestHandler: new NodeHttpHandler({
       requestTimeout: POLLY_REQUEST_TIMEOUT_MS,
-      connectionTimeout: 3_000,
-    },
+      connectionTimeout: POLLY_CONNECTION_TIMEOUT_MS,
+    }),
   }
 }
 
@@ -114,7 +122,6 @@ export async function speak(
     throw new ApiError('speech_failed', 502, 'Could not generate the audio. Try again.')
   } finally {
     clearTimeout(timer)
-    ctl.abort()
   }
 }
 
