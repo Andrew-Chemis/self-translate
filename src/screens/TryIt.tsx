@@ -12,7 +12,8 @@ import { Skeleton } from '../components/Skeleton.tsx'
 import { SignUpPrompt } from '../components/SignUpPrompt.tsx'
 import { resultTranslation } from '../lib/phrases.ts'
 
-type View = 'list' | 'example' | 'own'
+/** Which screen is open; the open example's id exists only in the view that shows it. */
+type View = { name: 'list' } | { name: 'example'; id: string } | { name: 'own' }
 
 const cache = new Map<string, PhraseResult>()
 
@@ -21,10 +22,10 @@ export function TryIt({ targetLang, onSignUp }: { targetLang: LangCode; onSignUp
   const { difficulty, setDifficulty } = usePrefs()
   // The three phrases on offer; Shuffle replaces them client side, from the same level.
   const [shown, setShown] = useState(() => pickPhrases(difficulty))
-  // Which example is open, by id. Its phrase is derived from the language, so switching
+  // The open example is held by id. Its phrase is derived from the language, so switching
   // language loads the same example in the new one instead of dropping it.
-  const [activeId, setActiveId] = useState<string | null>(null)
-  const [view, setView] = useState<View>('list')
+  const [view, setView] = useState<View>({ name: 'list' })
+  const activeId = view.name === 'example' ? view.id : null
   const [results, setResults] = useState<Record<string, PhraseResult>>({})
   const [failure, setFailure] = useState<{ key: string; message: string; code: string } | null>(
     null,
@@ -71,10 +72,7 @@ export function TryIt({ targetLang, onSignUp }: { targetLang: LangCode; onSignUp
     setView(next)
     window.scrollTo?.(0, 0)
   }
-  const show = (id: string) => {
-    setActiveId(id)
-    goTo('example')
-  }
+  const show = (id: string) => goTo({ name: 'example', id })
   const chooseLevel = (level: (typeof DIFFICULTIES)[number]) => {
     setDifficulty(level)
     setShown(pickPhrases(level))
@@ -82,10 +80,10 @@ export function TryIt({ targetLang, onSignUp }: { targetLang: LangCode; onSignUp
   const error = failed?.message ?? ''
   const errorCode = failed?.code ?? ''
 
-  if (view === 'example' && activeId !== null) {
+  if (view.name === 'example') {
     return (
       <div>
-        <BackToExamples onBack={() => goTo('list')} />
+        <BackToExamples onBack={() => goTo({ name: 'list' })} />
         {failed && (
           <Notice kind="error" onRetry={() => setFailure(null)}>
             {error}
@@ -109,10 +107,10 @@ export function TryIt({ targetLang, onSignUp }: { targetLang: LangCode; onSignUp
     )
   }
 
-  if (view === 'own') {
+  if (view.name === 'own') {
     return (
       <div>
-        <BackToExamples onBack={() => goTo('list')} />
+        <BackToExamples onBack={() => goTo({ name: 'list' })} />
         <PracticePanel
           targetLang={targetLang}
           anonymous
@@ -167,7 +165,7 @@ export function TryIt({ targetLang, onSignUp }: { targetLang: LangCode; onSignUp
           >
             Shuffle
           </button>
-          <button className="btn primary" onClick={() => goTo('own')}>
+          <button className="btn primary" onClick={() => goTo({ name: 'own' })}>
             Say your own sentence
           </button>
         </div>
