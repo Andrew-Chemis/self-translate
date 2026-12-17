@@ -1,0 +1,86 @@
+# Self-translate: learning Japanese from the sentences I actually say, on Amplify Gen 3's free plan
+
+Self-translate is for anyone learning Japanese or Spanish who has things to say and nobody patient enough to practise them with. I say an English sentence from my own day; a few seconds later I hear it in Japanese, see how it's built, slow it down, tap any word, and rebuild it by ear from the last chunk until I can say it myself. I built it for the AWS Builder Center "Amplify Your Ideas" competition on AWS Amplify Gen 3's free Basic plan, and it's live at [self-translate.amplify.app](https://self-translate.amplify.app) with no account needed.
+
+## The problem
+
+Courses choose the sentences. A year of textbook dialogue about someone else's train ticket still left me unable to say what I told a coworker that morning. Translators answer and move on, and echo apps play my sentence back once at full speed, which proves it can be said without teaching me to say it. A twelve-word Japanese sentence heard once is noise to a beginner.
+
+## What I built
+
+- **Try it**, with no account and no microphone: 32 sample phrases at three levels (12 Beginner, 12 Everyday, 8 Challenge), three on screen at a time, with Shuffle.
+- Three views of every translation: natural, literal (the target word order, in English) and word by word. Japanese has a kanji, kana and romaji toggle.
+- Normal and slow speed modes. Slow is `playbackRate` 0.7 in the browser rather than a second synthesis, and tapping any word plays just that word, because Amazon Polly's word speech marks tie each word to its moment in the audio.
+- **Build up** plays the last chunk, then the last two, then three, with a pause after each for me to repeat.
+- **Learn | Say it.** Say it hides the target and shows only the English. I say it or type it, and get two signals: a meaning check from Claude, and the words the speech engine recognised, marked green or red under "Heard as". It's a transcript check, not a pronunciation score.
+- With a free account, phrases save privately (300 per person) and come back for spaced review: Again brings a phrase back in 10 minutes, and Got it doubles the interval up to 60 days.
+- A public Costs page with today's usage against the caps, and a Privacy page.
+
+## How Amplify Gen 3 is used
+
+Gen 3 runs most of the app. It serves the Vite build from its CDN, runs one Node.js compute function (my Hono server on `/api`, bundled with esbuild), and gives each environment a Postgres 17 branch with row-level security, a Data API and managed email sign-in. There's no secret key to leak: the server reaches the Data API as `service_role` by SigV4-signing with its runtime role, and user writes carry the user's own JWT, so SQL policies in `migrations/` decide what anyone can read.
+
+The deploy is `aws amplifygen3 deploy --env production --prebuilt` from GitHub Actions through an OIDC role. My first scripted deploy took 177 s, and 112 s of that was inside Amplify (77 s queued, 23 s for five migrations, 37 s building and deploying). `aws amplifygen3 local run` earned its keep on day one by rejecting an `amplify.jsonc` my formatter had filled with trailing commas, which every unit test had accepted.
+
+Gen 3 has a Bedrock integration, but nothing for Polly or Transcribe, and the Mantle endpoint the Anthropic SDK calls authorizes `bedrock-mantle:CreateInference` rather than `bedrock:InvokeModel`. So each environment gets its own least-privilege runtime role from a CloudFormation template.
+
+## Architecture
+
+![Self-translate architecture on AWS Amplify Gen 3: phone, Amplify hosting, compute, Postgres and auth, Amazon Transcribe, Amazon Bedrock and Amazon Polly, with the deploy path](architecture.svg)
+
+1. `POST /api/transcribe-url` checks the caps and returns a presigned WebSocket URL.
+2. The browser streams 16 kHz PCM straight to Amazon Transcribe, 15 s at most.
+3. Transcribe streams the transcript back as I talk.
+4. `POST /api/phrases` sends the English, counted against the daily caps.
+5. One Claude call on Amazon Bedrock returns schema-checked JSON: natural, literal and gloss.
+6. Two Polly calls return the neural MP3 and the word marks.
+7. For a signed-in user, the phrase is saved under RLS.
+8. The response carries the audio.
+
+Step 2 is the decision I'd defend first. The Basic plan's 5 vCPU-hours a month cover the function and builds together, and relaying speech through the function would spend them holding sockets open.
+
+The Try it examples are generated once after each deploy by `scripts/warm-examples.mjs` and stored, so a judge's first tap reads a saved row (0.47 s cached against 4.0 s uncached in my smoke test). Bedrock calls time out at 20 s with one retry, and Polly gets a 25 s deadline, so a throttled call fails inside the function's 60 s limit and refunds the visitor's slot.
+
+## What it costs to run
+
+The Amplify Basic plan is $0; past its allowances the backend pauses rather than billing. Transcribe, Polly and Bedrock bill at their own rates. These are estimates from the typical-sentence profile in `server/costs.ts` (6 s of recording, 40 characters of translation, 400 input and 500 output tokens) until a billed week replaces them.
+
+| Per use | Claude Haiku 4.5 (live now) | Claude Haiku 5.5 (planned) |
+| --- | --- | --- |
+| Transcribe, 6 s | $0.0010 | $0.0010 |
+| Polly, 2 calls of 40 characters | $0.0013 | $0.0013 |
+| Claude, 400 in and 500 out | $0.0032 | $0.0003 |
+| **One spoken sentence** | **$0.0055** | **$0.0026** |
+| One spoken Say it check (300 output tokens at most) | up to $0.0031 | up to $0.0012 |
+
+I'm on Haiku 4.5 because Haiku 5.5's tokens-per-minute quota was 0 in every account I checked; I've asked for 11M. The daily caps bound the worst case: 30 sentences per user, 150 anonymous and 600 in total, with Say it checks on their own counter (600 in total) so they never drain the sentence pool.
+
+| Month | Use | Haiku 4.5 | Haiku 5.5 |
+| --- | --- | --- | --- |
+| Quiet | 10 sentences and 10 checks a day | $2.58 | $1.14 |
+| Busy | 100 sentences and 100 checks a day | $25.80 | $11.40 |
+| Ceiling | every cap full, every day | $154.80 | $68.40 |
+
+Warming the 64 examples costs about $0.35 each time. Polly's free tier (1M characters a month for 12 months) covers about 12,500 sentences.
+
+Every figure above is an estimate. The server now logs the model's token counts, and a week of Cost Explorer data will replace the estimates, including the us-west-2 Transcribe rate (`server/costs.ts` assumes $0.024 a minute, which adds $0.0014 per recording).
+
+Prices read December 17, 2026: [Amplify pricing](https://docs.aws.amazon.com/amplify/latest/userguide/pricing.html), [Polly pricing](https://aws.amazon.com/polly/pricing/), [Transcribe pricing](https://aws.amazon.com/transcribe/pricing/), [Claude pricing](https://platform.claude.com/docs/en/about-claude/pricing) (including the 10% regional endpoint premium), [Bedrock pricing](https://aws.amazon.com/bedrock/pricing/).
+
+## How I built it with a coding agent
+
+I built it with Claude Code, working from a written brief in a repository that checks the agent's work. One command, `pnpm verify`, runs format, lint, typecheck, unit tests, build, packaging, a secret and account-ID scan, the competition-rules check and a screenshot suite, cheapest first, and stops at the first failure. The suite drives the built app in Playwright with every network call, the microphone and the Transcribe socket mocked, and its geometric assertions (nothing moves while a sentence plays) are the gate. Mutating the CSS made 6 of them fail, so I know they bite. Before each deploy a fresh reviewer with no context reads only the press release and the screenshots and says what is confusing. The loop had to be fast to be used: it went from 47.7 s to 23.5 s on 4 cores once the specs ran in parallel on condition waits instead of fixed sleeps.
+
+The agent got three things wrong. `natural` is a reserved word in PostgreSQL, which broke its first migration until a scratch PGlite run caught it. Its first audio downsampler tracked position as a float and produced different samples for chunked and whole input. Its first components created audio during render, which oxlint rejected. `docs/build-notes.md` lists these and what was never verified.
+
+## What's next
+
+Haiku 5.5 goes live the day the quota arrives, which halves the per-sentence cost. Saved audio moves out of Postgres rows (about 31 KB of base64 each by my estimate) to `bytea` and later S3, so the 1 GiB branch limit stops being the first wall. `/api/health` now reports which AWS services are configured, for anyone checking the app from a script.
+
+## Links
+
+- App: [self-translate.amplify.app](https://self-translate.amplify.app)
+- Code (MIT): [github.com/Andrew-Chemis/self-translate](https://github.com/Andrew-Chemis/self-translate)
+- Demo video: TODO YouTube URL (owner: add after upload)
+
+#AWSAmplifyCompetition #daily-life-enhancement

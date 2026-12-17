@@ -1,0 +1,20 @@
+#AWSAmplifyCompetition #daily-life-enhancement
+
+Self-translate is my entry for the AWS Builder Center "Amplify Your Ideas" competition. Say or type an English sentence and get it back in Japanese or Spanish three ways (natural, literal word order, word by word), with neural audio you can slow down, tap word by word and build up from the last chunk. Say it hides the translation and checks your answer with Claude on Amazon Bedrock and Amazon Transcribe.
+
+Try it with no account: https://self-translate.amplify.app
+Code (MIT): https://github.com/Andrew-Chemis/self-translate
+Article: TODO Builder Center article URL (owner: add after publishing)
+
+Built on AWS Amplify Gen 3 (hosting, compute, Postgres, auth) with Amazon Transcribe streaming, Amazon Polly neural voices and Claude on Amazon Bedrock.
+
+0:00 What it is
+0:10 Try it, no account
+0:22 Three views and the writing toggle
+0:38 Slow and word taps
+0:50 Build up
+1:08 Say it, typed
+1:22 Say it, spoken
+1:40 Your own sentence
+2:00 History and review
+2:18 Costs and architecture
