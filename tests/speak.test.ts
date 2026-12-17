@@ -4,7 +4,6 @@ import {
   buildMarksInput,
   buildSynthesizeInput,
   pollyClientConfig,
-  isTransientNetworkError,
   speak,
   type PollyLike,
 } from '../server/services/speak.ts'
@@ -128,61 +127,75 @@ describe('speak', () => {
 })
 
 describe('pollyClientConfig', () => {
-  it('fails a slow call in 10 s, well inside the function limit', () => {
+  it('leaves retries to the SDK: 3 attempts, each cut off after 8 s', () => {
     const c = pollyClientConfig('us-west-2')
-    expect(c.requestHandler.requestTimeout).toBe(10_000)
-    expect(c.maxAttempts).toBe(2)
+    expect(c.requestHandler.requestTimeout).toBe(8_000)
+    expect(c.maxAttempts).toBe(3)
   })
 })
 
-describe('speak retry on a transient network error', () => {
+describe('speak calls', () => {
   const audio = new Uint8Array(6000)
   const ok = { AudioStream: { transformToByteArray: async () => audio } }
-  const err = (code: string, message = 'x') => Object.assign(new Error(message), { code })
 
-  function flaky(failures: unknown[]) {
-    const queue = [...failures]
+  it('never re-runs the audio call when the marks call fails', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
     const send = vi.fn(async (cmd: SynthesizeSpeechCommand) => {
-      if (cmd.input.OutputFormat === 'mp3' && queue.length > 0) throw queue.shift()
+      if (cmd.input.OutputFormat === 'json') {
+        throw Object.assign(new Error('x'), { code: 'ECONNRESET' })
+      }
       return ok
     })
-    return { polly: { send } as PollyLike, send }
-  }
-
-  it('runs the whole call once more after ERR_HTTP2_SESSION_ERROR and succeeds', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-    const { polly, send } = flaky([err('ERR_HTTP2_SESSION_ERROR')])
-    const result = await speak(polly, 'x', 'ja')
-    expect(result.audioBase64).not.toBe('')
-    // First attempt: audio and marks; second attempt: audio and marks.
-    expect(send).toHaveBeenCalledTimes(4)
+    const result = await speak({ send } as PollyLike, 'x', 'ja')
+    expect(result.marks).toBeNull()
+    expect(send.mock.calls.filter((c) => c[0].input.OutputFormat === 'mp3')).toHaveLength(1)
+    expect(send).toHaveBeenCalledTimes(2)
   })
 
-  it('retries ECONNRESET, a socket hang up and a timeout, but only once', async () => {
+  it('does not retry at app level when the audio call fails', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    for (const first of [
-      err('ECONNRESET'),
-      new Error('socket hang up'),
-      Object.assign(new Error('t'), { name: 'TimeoutError' }),
-    ]) {
-      const { polly } = flaky([first])
-      await expect(speak(polly, 'x', 'ja')).resolves.toBeDefined()
-    }
-    const twice = flaky([err('ECONNRESET'), err('ECONNRESET')])
-    await expect(speak(twice.polly, 'x', 'ja')).rejects.toMatchObject({ code: 'speech_failed' })
-  })
-
-  it('does not retry a provider error such as throttling', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {})
-    const { polly, send } = flaky([
-      Object.assign(new Error('slow down'), { name: 'ThrottlingException' }),
-    ])
-    await expect(speak(polly, 'x', 'ja')).rejects.toMatchObject({ code: 'speech_failed' })
+    const send = vi.fn(async (cmd: SynthesizeSpeechCommand) => {
+      if (cmd.input.OutputFormat === 'mp3') {
+        throw Object.assign(new Error('x'), { code: 'ECONNRESET' })
+      }
+      return ok
+    })
+    await expect(speak({ send } as PollyLike, 'x', 'ja')).rejects.toMatchObject({
+      code: 'speech_failed',
+    })
     expect(send.mock.calls.filter((c) => c[0].input.OutputFormat === 'mp3')).toHaveLength(1)
   })
 
-  it('recognises a transient code on a nested cause', () => {
-    expect(isTransientNetworkError({ cause: { code: 'ECONNRESET' } })).toBe(true)
-    expect(isTransientNetworkError(new Error('nope'))).toBe(false)
+  it('gives up at the deadline and aborts both calls', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const signals: (AbortSignal | undefined)[] = []
+    const send = vi.fn(
+      (_cmd: SynthesizeSpeechCommand, o?: { abortSignal?: AbortSignal }) =>
+        new Promise<never>(() => {
+          signals.push(o?.abortSignal)
+        }),
+    )
+    const pending = speak({ send } as unknown as PollyLike, 'x', 'ja')
+    const assertion = expect(pending).rejects.toMatchObject({ code: 'speech_failed' })
+    await vi.advanceTimersByTimeAsync(25_001)
+    await assertion
+    expect(signals).toHaveLength(2)
+    expect(signals.every((s) => s?.aborted)).toBe(true)
+    vi.useRealTimers()
+  })
+
+  it('returns the audio with null marks when only the marks call hangs past the deadline', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const send = vi.fn((cmd: SynthesizeSpeechCommand) =>
+      cmd.input.OutputFormat === 'json' ? new Promise<never>(() => {}) : Promise.resolve(ok),
+    )
+    const pending = speak({ send } as unknown as PollyLike, 'x', 'ja')
+    await vi.advanceTimersByTimeAsync(25_001)
+    const result = await pending
+    expect(result.marks).toBeNull()
+    expect(result.audioBase64).not.toBe('')
+    vi.useRealTimers()
   })
 })

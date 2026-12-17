@@ -17,18 +17,21 @@ export interface SpeechResult {
 const FALLBACK_BYTES_PER_MS = 6
 
 export interface PollyLike {
-  send(command: SynthesizeSpeechCommand): Promise<{
+  send(
+    command: SynthesizeSpeechCommand,
+    options?: { abortSignal?: AbortSignal },
+  ): Promise<{
     AudioStream?: { transformToByteArray(): Promise<Uint8Array> }
   }>
 }
 
-/** A slow Polly call must fail well inside the 60 s function limit so the slot is refunded. */
-export const POLLY_REQUEST_TIMEOUT_MS = 10_000
+/** One attempt gives up after this; with `maxAttempts` 3 the SDK stays near the speak deadline. */
+export const POLLY_REQUEST_TIMEOUT_MS = 8_000
 
 export function pollyClientConfig(region: string) {
   return {
     region,
-    maxAttempts: 2,
+    maxAttempts: 3,
     requestHandler: {
       requestTimeout: POLLY_REQUEST_TIMEOUT_MS,
       connectionTimeout: 3_000,
@@ -57,61 +60,61 @@ export function buildSynthesizeInput(text: string, lang: LangCode) {
   }
 }
 
-const TRANSIENT_CODES = new Set([
-  'ERR_HTTP2_SESSION_ERROR',
-  'ECONNRESET',
-  'ETIMEDOUT',
-  'ECONNREFUSED',
-  'EPIPE',
-  'ENOTFOUND',
-  'EAI_AGAIN',
-  'UND_ERR_SOCKET',
-])
-const TRANSIENT_NAMES = new Set(['TimeoutError', 'RequestTimeout', 'RequestTimeoutException'])
-const TRANSIENT_MESSAGE = /socket hang up|timed? ?out|ECONNRESET|HTTP2 session/i
-const RETRY_DELAY_MS = 150
+/** Hard ceiling for one speak call, audio and marks together, inside the 60 s function limit. */
+export const SPEAK_DEADLINE_MS = 25_000
 
-/** A dropped connection or a timeout, as seen on a cold instance; the provider never answered. */
-export function isTransientNetworkError(err: unknown, depth = 0): boolean {
-  if (!err || typeof err !== 'object' || depth > 3) return false
-  const e = err as { code?: unknown; name?: unknown; message?: unknown; cause?: unknown }
-  if (typeof e.code === 'string' && TRANSIENT_CODES.has(e.code)) return true
-  if (typeof e.name === 'string' && TRANSIENT_NAMES.has(e.name)) return true
-  if (typeof e.message === 'string' && TRANSIENT_MESSAGE.test(e.message)) return true
-  return isTransientNetworkError(e.cause, depth + 1)
+/** The audio call. Its failure fails the request; the SDK already retried the network. */
+async function fetchAudio(
+  polly: PollyLike,
+  input: ReturnType<typeof buildSynthesizeInput>,
+  signal: AbortSignal,
+): Promise<Uint8Array> {
+  const res = await polly.send(new SynthesizeSpeechCommand(input), { abortSignal: signal })
+  if (!res.AudioStream) throw new Error('Polly returned no AudioStream')
+  return res.AudioStream.transformToByteArray()
 }
 
-async function speakOnce(polly: PollyLike, text: string, lang: LangCode): Promise<SpeechResult> {
+/**
+ * Audio and marks run independently and at the same time: a marks failure never re-runs the audio
+ * call, and retries are the SDK's (`maxAttempts`). Past the deadline the audio call fails the
+ * request and the marks call just yields null.
+ */
+export async function speak(
+  polly: PollyLike,
+  text: string,
+  lang: LangCode,
+  deadlineMs = SPEAK_DEADLINE_MS,
+): Promise<SpeechResult> {
   const input = buildSynthesizeInput(text, lang)
-  const [bytes, marks] = await Promise.all([
-    polly.send(new SynthesizeSpeechCommand(input)).then((res) => {
-      if (!res.AudioStream) throw new Error('Polly returned no AudioStream')
-      return res.AudioStream.transformToByteArray()
-    }),
-    fetchMarks(polly, text, lang),
-  ])
-  return {
-    audioBase64: Buffer.from(bytes).toString('base64'),
-    voiceId: input.VoiceId,
-    marks,
-    durationMs: mp3DurationMs(bytes) ?? Math.round(bytes.length / FALLBACK_BYTES_PER_MS),
-  }
-}
-
-/** The whole call runs once more after a transient network error, never after a provider error. */
-export async function speak(polly: PollyLike, text: string, lang: LangCode): Promise<SpeechResult> {
+  const ctl = new AbortController()
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      ctl.abort()
+      reject(new Error('speak deadline exceeded'))
+    }, deadlineMs)
+  })
+  deadline.catch(() => {})
   try {
-    try {
-      return await speakOnce(polly, text, lang)
-    } catch (err) {
-      if (!isTransientNetworkError(err)) throw err
-      logProviderError('speak-retry', err)
-      await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS))
-      return await speakOnce(polly, text, lang)
+    const audioP = fetchAudio(polly, input, ctl.signal)
+    const marksP = Promise.race([
+      fetchMarks(polly, text, lang, ctl.signal),
+      deadline.catch(() => null),
+    ])
+    const bytes = await Promise.race([audioP, deadline])
+    const marks = await marksP
+    return {
+      audioBase64: Buffer.from(bytes).toString('base64'),
+      voiceId: input.VoiceId,
+      marks,
+      durationMs: mp3DurationMs(bytes) ?? Math.round(bytes.length / FALLBACK_BYTES_PER_MS),
     }
   } catch (err) {
     logProviderError('speak', err)
     throw new ApiError('speech_failed', 502, 'Could not generate the audio. Try again.')
+  } finally {
+    clearTimeout(timer)
+    ctl.abort()
   }
 }
 
@@ -120,9 +123,12 @@ async function fetchMarks(
   polly: PollyLike,
   text: string,
   lang: LangCode,
+  signal: AbortSignal,
 ): Promise<SpeechMark[] | null> {
   try {
-    const res = await polly.send(new SynthesizeSpeechCommand(buildMarksInput(text, lang)))
+    const res = await polly.send(new SynthesizeSpeechCommand(buildMarksInput(text, lang)), {
+      abortSignal: signal,
+    })
     if (!res.AudioStream) return null
     const raw = new TextDecoder().decode(await res.AudioStream.transformToByteArray())
     const marks = parseSpeechMarks(raw)
