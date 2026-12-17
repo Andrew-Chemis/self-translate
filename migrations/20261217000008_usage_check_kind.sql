@@ -1,7 +1,7 @@
 -- Say it's meaning check counts on its own `check` kind, so it no longer drains the visitor
 -- sentence pool. consume_usage, refund_usage and usage_today take the kind as an argument and
 -- need no change; the table's kind check and the daily totals do.
-alter table public.usage_daily drop constraint if exists usage_daily_kind_check;
+alter table public.usage_daily drop constraint usage_daily_kind_check;
 alter table public.usage_daily
   add constraint usage_daily_kind_check check (kind in ('sentence', 'presign', 'example', 'check'));
 
