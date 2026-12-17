@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # One-time setup of a fresh AWS account, then the first deploy. Safe to re-run.
 # Usage: scripts/first-deploy.sh --profile <aws-profile> --repo <github-org>/<github-repo> [--region us-west-2]
-#        [--budget-email <address> [--budget-usd 10]] [--model <id>]
+#        [--budget-email <address> [--budget-usd 10]] [--model <id>] [--app-url <https://...>]
 set -euo pipefail
 
 APP_NAME=self-translate
@@ -13,6 +13,7 @@ PROFILE=""
 REPO=""
 BUDGET_EMAIL=""
 BUDGET_USD=10
+APP_URL=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -22,6 +23,7 @@ while [ $# -gt 0 ]; do
     --budget-email) BUDGET_EMAIL="$2"; shift 2 ;;
     --budget-usd) BUDGET_USD="$2"; shift 2 ;;
     --model) MODEL_ID="$2"; shift 2 ;;
+    --app-url) APP_URL="$2"; shift 2 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
 done
@@ -87,7 +89,18 @@ step "First deploy to production"
 pnpm install --frozen-lockfile
 aws amplifygen3 var download --app "$APP_NAME" --env production
 pnpm run package
-aws amplifygen3 deploy --app "$APP_NAME" --env production --prebuilt
+deploy_log="$(mktemp)"
+aws amplifygen3 deploy --app "$APP_NAME" --env production --prebuilt | tee "$deploy_log"
+# The deployed URL is read from the deploy output unless --app-url names it.
+[ -n "$APP_URL" ] || APP_URL="$(grep -oE 'https://[^[:space:]"]+' "$deploy_log" | head -n 1 || true)"
+rm -f "$deploy_log"
+
+step "Warm the Try it examples (every phrase, both languages)"
+if [ -n "$APP_URL" ]; then
+  node scripts/warm-examples.mjs "$APP_URL" || echo "Some examples failed to warm; run scripts/warm-examples.mjs $APP_URL again."
+else
+  echo "No URL found in the deploy output. Run: node scripts/warm-examples.mjs <production URL>"
+fi
 
 step "Done. Finish the GitHub side with:"
 echo "  gh secret set AWS_DEPLOY_ROLE_ARN --repo $REPO --body '$deploy_role'"

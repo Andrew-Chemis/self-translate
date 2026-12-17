@@ -65,3 +65,34 @@ describe('estimateCostPerSentence by model', () => {
     expect(e.lines[2]?.usd).toBe(0)
   })
 })
+
+describe('Haiku 4.5 against Haiku 5.5', () => {
+  const m55 = estimateCostPerSentence('anthropic.claude-haiku-5-5')
+  const m45 = estimateCostPerSentence('us.anthropic.claude-haiku-4-5-20251001-v1:0')
+
+  it('prices the model line at exactly ten times for 4.5, and the total differs', () => {
+    const a = m45.lines[2]?.usd as number
+    const b = m55.lines[2]?.usd as number
+    expect(a / b).toBeCloseTo(10, 6)
+    expect(m45.perSentenceUsd).toBeGreaterThan(m55.perSentenceUsd)
+    expect(m45.perSentenceUsd - m55.perSentenceUsd).toBeCloseTo(a - b, 10)
+    expect(m45.perSentenceUsd.toFixed(4)).not.toBe(m55.perSentenceUsd.toFixed(4))
+  })
+
+  it('tells the two models apart whichever way the id is written', () => {
+    for (const id of [
+      'anthropic.claude-haiku-4-5',
+      'claude-haiku-4.5',
+      'global.anthropic.claude-haiku-4-5-20251001-v1:0',
+    ]) {
+      expect(estimateCostPerSentence(id).lines[2]?.label).toBe('Claude Haiku 4.5')
+    }
+    for (const id of [
+      'anthropic.claude-haiku-5-5',
+      'us.anthropic.claude-haiku-5-5-v1:0',
+      'claude-haiku-5.5',
+    ]) {
+      expect(estimateCostPerSentence(id).lines[2]?.label).toBe('Claude Haiku 5.5')
+    }
+  })
+})

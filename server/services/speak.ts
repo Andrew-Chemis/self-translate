@@ -57,21 +57,57 @@ export function buildSynthesizeInput(text: string, lang: LangCode) {
   }
 }
 
-export async function speak(polly: PollyLike, text: string, lang: LangCode): Promise<SpeechResult> {
+const TRANSIENT_CODES = new Set([
+  'ERR_HTTP2_SESSION_ERROR',
+  'ECONNRESET',
+  'ETIMEDOUT',
+  'ECONNREFUSED',
+  'EPIPE',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'UND_ERR_SOCKET',
+])
+const TRANSIENT_NAMES = new Set(['TimeoutError', 'RequestTimeout', 'RequestTimeoutException'])
+const TRANSIENT_MESSAGE = /socket hang up|timed? ?out|ECONNRESET|HTTP2 session/i
+const RETRY_DELAY_MS = 150
+
+/** A dropped connection or a timeout, as seen on a cold instance; the provider never answered. */
+export function isTransientNetworkError(err: unknown, depth = 0): boolean {
+  if (!err || typeof err !== 'object' || depth > 3) return false
+  const e = err as { code?: unknown; name?: unknown; message?: unknown; cause?: unknown }
+  if (typeof e.code === 'string' && TRANSIENT_CODES.has(e.code)) return true
+  if (typeof e.name === 'string' && TRANSIENT_NAMES.has(e.name)) return true
+  if (typeof e.message === 'string' && TRANSIENT_MESSAGE.test(e.message)) return true
+  return isTransientNetworkError(e.cause, depth + 1)
+}
+
+async function speakOnce(polly: PollyLike, text: string, lang: LangCode): Promise<SpeechResult> {
   const input = buildSynthesizeInput(text, lang)
+  const [bytes, marks] = await Promise.all([
+    polly.send(new SynthesizeSpeechCommand(input)).then((res) => {
+      if (!res.AudioStream) throw new Error('Polly returned no AudioStream')
+      return res.AudioStream.transformToByteArray()
+    }),
+    fetchMarks(polly, text, lang),
+  ])
+  return {
+    audioBase64: Buffer.from(bytes).toString('base64'),
+    voiceId: input.VoiceId,
+    marks,
+    durationMs: mp3DurationMs(bytes) ?? Math.round(bytes.length / FALLBACK_BYTES_PER_MS),
+  }
+}
+
+/** The whole call runs once more after a transient network error, never after a provider error. */
+export async function speak(polly: PollyLike, text: string, lang: LangCode): Promise<SpeechResult> {
   try {
-    const [bytes, marks] = await Promise.all([
-      polly.send(new SynthesizeSpeechCommand(input)).then((res) => {
-        if (!res.AudioStream) throw new Error('Polly returned no AudioStream')
-        return res.AudioStream.transformToByteArray()
-      }),
-      fetchMarks(polly, text, lang),
-    ])
-    return {
-      audioBase64: Buffer.from(bytes).toString('base64'),
-      voiceId: input.VoiceId,
-      marks,
-      durationMs: mp3DurationMs(bytes) ?? Math.round(bytes.length / FALLBACK_BYTES_PER_MS),
+    try {
+      return await speakOnce(polly, text, lang)
+    } catch (err) {
+      if (!isTransientNetworkError(err)) throw err
+      logProviderError('speak-retry', err)
+      await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS))
+      return await speakOnce(polly, text, lang)
     }
   } catch (err) {
     logProviderError('speak', err)

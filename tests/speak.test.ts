@@ -4,6 +4,7 @@ import {
   buildMarksInput,
   buildSynthesizeInput,
   pollyClientConfig,
+  isTransientNetworkError,
   speak,
   type PollyLike,
 } from '../server/services/speak.ts'
@@ -131,5 +132,57 @@ describe('pollyClientConfig', () => {
     const c = pollyClientConfig('us-west-2')
     expect(c.requestHandler.requestTimeout).toBe(10_000)
     expect(c.maxAttempts).toBe(2)
+  })
+})
+
+describe('speak retry on a transient network error', () => {
+  const audio = new Uint8Array(6000)
+  const ok = { AudioStream: { transformToByteArray: async () => audio } }
+  const err = (code: string, message = 'x') => Object.assign(new Error(message), { code })
+
+  function flaky(failures: unknown[]) {
+    const queue = [...failures]
+    const send = vi.fn(async (cmd: SynthesizeSpeechCommand) => {
+      if (cmd.input.OutputFormat === 'mp3' && queue.length > 0) throw queue.shift()
+      return ok
+    })
+    return { polly: { send } as PollyLike, send }
+  }
+
+  it('runs the whole call once more after ERR_HTTP2_SESSION_ERROR and succeeds', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { polly, send } = flaky([err('ERR_HTTP2_SESSION_ERROR')])
+    const result = await speak(polly, 'x', 'ja')
+    expect(result.audioBase64).not.toBe('')
+    // First attempt: audio and marks; second attempt: audio and marks.
+    expect(send).toHaveBeenCalledTimes(4)
+  })
+
+  it('retries ECONNRESET, a socket hang up and a timeout, but only once', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    for (const first of [
+      err('ECONNRESET'),
+      new Error('socket hang up'),
+      Object.assign(new Error('t'), { name: 'TimeoutError' }),
+    ]) {
+      const { polly } = flaky([first])
+      await expect(speak(polly, 'x', 'ja')).resolves.toBeDefined()
+    }
+    const twice = flaky([err('ECONNRESET'), err('ECONNRESET')])
+    await expect(speak(twice.polly, 'x', 'ja')).rejects.toMatchObject({ code: 'speech_failed' })
+  })
+
+  it('does not retry a provider error such as throttling', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { polly, send } = flaky([
+      Object.assign(new Error('slow down'), { name: 'ThrottlingException' }),
+    ])
+    await expect(speak(polly, 'x', 'ja')).rejects.toMatchObject({ code: 'speech_failed' })
+    expect(send.mock.calls.filter((c) => c[0].input.OutputFormat === 'mp3')).toHaveLength(1)
+  })
+
+  it('recognises a transient code on a nested cause', () => {
+    expect(isTransientNetworkError({ cause: { code: 'ECONNRESET' } })).toBe(true)
+    expect(isTransientNetworkError(new Error('nope'))).toBe(false)
   })
 })

@@ -48,9 +48,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
       anonymous: intFromEnv(env.CAP_PRESIGN_ANONYMOUS_DAILY, 300),
     },
     exampleCaps: {
-      perUser: intFromEnv(env.CAP_EXAMPLE_DAILY, 30),
-      total: intFromEnv(env.CAP_EXAMPLE_DAILY, 30),
-      anonymous: intFromEnv(env.CAP_EXAMPLE_DAILY, 30),
+      perUser: intFromEnv(env.CAP_EXAMPLE_DAILY, 80),
+      total: intFromEnv(env.CAP_EXAMPLE_DAILY, 80),
+      anonymous: intFromEnv(env.CAP_EXAMPLE_DAILY, 80),
     },
     backendUrl: env.AMPLIFY_BACKEND_URL ?? '',
     publishableKey: env.AMPLIFY_BACKEND_PUBLISHABLE_KEY ?? '',

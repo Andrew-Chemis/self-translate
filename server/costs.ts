@@ -47,13 +47,13 @@ interface ModelPrice {
 
 export const MODEL_PRICES: ReadonlyArray<ModelPrice> = [
   {
-    pattern: /claude-haiku-5-5/,
+    pattern: /haiku[-._]?5[-._]5/i,
     label: 'Claude Haiku 5.5',
     inputPerToken: CLAUDE_HAIKU_5_5_INPUT_USD_PER_TOKEN,
     outputPerToken: CLAUDE_HAIKU_5_5_OUTPUT_USD_PER_TOKEN,
   },
   {
-    pattern: /claude-haiku-4-5/,
+    pattern: /haiku[-._]?4[-._]5/i,
     label: 'Claude Haiku 4.5',
     inputPerToken: CLAUDE_HAIKU_4_5_INPUT_USD_PER_TOKEN,
     outputPerToken: CLAUDE_HAIKU_4_5_OUTPUT_USD_PER_TOKEN,
