@@ -6,17 +6,67 @@
     <meta name="theme-color" content="#1f5f8b" />
     <meta
       name="description"
-      content="Say a sentence in English, hear it in Japanese or Spanish, and repeat it back."
+      content="Say or type an English sentence, hear it in Japanese or Spanish three ways, slow it down, build it up and say it back. No account needed."
     />
+    <link rel="canonical" href="https://self-translate.amplify.app/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Self-translate" />
+    <meta
+      property="og:title"
+      content="Self-translate: learn Japanese or Spanish from your own sentences"
+    />
+    <meta
+      property="og:description"
+      content="Say or type an English sentence, hear it in Japanese or Spanish three ways, slow it down, build it up and say it back. No account needed."
+    />
+    <meta property="og:url" content="https://self-translate.amplify.app/" />
+    <meta property="og:image" content="https://self-translate.amplify.app/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Self-translate: learn Japanese or Spanish from your own sentences"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="Self-translate: learn Japanese or Spanish from your own sentences"
+    />
+    <meta
+      name="twitter:description"
+      content="Say or type an English sentence, hear it in Japanese or Spanish three ways, slow it down, build it up and say it back. No account needed."
+    />
+    <meta name="twitter:image" content="https://self-translate.amplify.app/og.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Self-translate" />
-    <title>Self-translate</title>
+    <title>Self-translate: learn Japanese or Spanish from your own sentences</title>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <main class="about">
+        <h1>Self-translate</h1>
+        <p>
+          Self-translate helps you learn Japanese or Spanish from the sentences you actually say.
+          Say or type an English sentence, then hear it back three ways: a natural translation, a
+          literal version in the target word order, and a word-by-word gloss. Slow the audio down,
+          tap any word, and build the sentence up from the last chunk. Try it needs no account and
+          no microphone.
+        </p>
+        <p>
+          It runs on AWS Amplify Gen 3 (hosting, one compute function, Postgres and sign-in). Claude
+          on Amazon Bedrock translates, Amazon Polly speaks, and Amazon Transcribe turns your speech
+          into text. The app itself needs JavaScript. Read more on the
+          <a href="/about.html">About page</a>, or find the code at
+          <a href="https://github.com/Andrew-Chemis/self-translate"
+            >github.com/Andrew-Chemis/self-translate</a
+          >.
+        </p>
+      </main>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

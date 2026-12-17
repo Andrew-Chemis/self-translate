@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1f5f8b" />
+    <title>About Self-translate: the AWS services it uses</title>
+    <meta
+      name="description"
+      content="Self-translate teaches Japanese and Spanish from your own sentences. Which AWS services it uses, what each does, and how to try it without an account."
+    />
+    <link rel="canonical" href="https://self-translate.amplify.app/about.html" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f6f8fa;
+        --fg: #14202b;
+        --muted: #5a6b7b;
+        --brand: #1f5f8b;
+        --card: #ffffff;
+        --line: #d5dde5;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #11181f;
+          --fg: #e8eef3;
+          --muted: #9aabba;
+          --brand: #5aa7d6;
+          --card: #1a232c;
+          --line: #2c3a46;
+        }
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font:
+          16px/1.55 system-ui,
+          sans-serif;
+      }
+      main {
+        max-width: 42rem;
+        margin: 0 auto;
+        padding: 24px 16px 48px;
+      }
+      a {
+        color: var(--brand);
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+        background: var(--card);
+      }
+      th,
+      td {
+        border: 1px solid var(--line);
+        padding: 8px 10px;
+        text-align: left;
+        vertical-align: top;
+      }
+      .muted {
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>About Self-translate</h1>
+      <p>
+        Self-translate helps you learn Japanese or Spanish from the sentences you actually say. Say
+        or type an English sentence, then hear it back three ways: a natural translation, a literal
+        version in the target word order, and a word-by-word gloss. Slow the audio down, tap any
+        word, and build the sentence up from the last chunk. Try it needs no account and no
+        microphone.
+      </p>
+      <p>
+        It runs on AWS Amplify Gen 3 (hosting, one compute function, Postgres and sign-in). Claude
+        on Amazon Bedrock translates, Amazon Polly speaks, and Amazon Transcribe turns your speech
+        into text.
+      </p>
+
+      <h2>AWS services</h2>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Service</th>
+            <th scope="col">Role</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>AWS Amplify Gen 3</td>
+            <td>
+              Hosting, one compute function for the API, Postgres with row-level security, and email
+              sign-in
+            </td>
+          </tr>
+          <tr>
+            <td>Amazon Bedrock</td>
+            <td>Claude translates each sentence and checks your Say it answer</td>
+          </tr>
+          <tr>
+            <td>Amazon Polly</td>
+            <td>Neural voices (Kazuha for Japanese, Lupe for Spanish) and word timings</td>
+          </tr>
+          <tr>
+            <td>Amazon Transcribe</td>
+            <td>Streaming speech to text, from your browser, for your own sentence and Say it</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2>No microphone</h2>
+      <p>
+        Open <a href="/">Try it</a>, tap an example, then switch the card to Say it and choose "Type
+        it instead". The typed answer is graded the same way as a spoken one.
+      </p>
+
+      <h2>Links</h2>
+      <ul>
+        <li><a href="/">Open the app</a></li>
+        <li><a href="/api/health">Service status (JSON)</a></li>
+        <li><a href="/api/costs">Today's usage and cost estimate (JSON)</a></li>
+        <li>
+          <a href="https://github.com/Andrew-Chemis/self-translate">Source code on GitHub</a> (MIT)
+        </li>
+      </ul>
+      <p class="muted">
+        Built for the AWS "Amplify Your Ideas" competition. #AWSAmplifyCompetition
+      </p>
+    </main>
+  </body>
+</html>

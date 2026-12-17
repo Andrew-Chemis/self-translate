@@ -221,7 +221,10 @@ export function App() {
           </button>{' '}
           <button className="link" onClick={() => openInfo('costs')}>
             Costs
-          </button>
+          </button>{' '}
+          <a className="link foot-link" href="/about.html">
+            About
+          </a>
         </footer>
 
         <nav className="tabbar" aria-label="Main">

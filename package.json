@@ -15,6 +15,7 @@
     "format:check": "oxfmt --check",
     "typecheck": "tsc --noEmit",
     "icons": "node scripts/make-icons.mjs",
+    "og": "node scripts/make-og.mjs",
     "check:secrets": "node scripts/check-secrets.mjs",
     "check:pushed": "node scripts/check-pushed.mjs",
     "check:jsonc": "node scripts/check-jsonc.mjs",
