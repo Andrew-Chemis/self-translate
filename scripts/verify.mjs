@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // The check every change passes before it is pushed. Cheapest stage first, stops at the first
 // failure. `--quick` skips build, package and the screenshot suite. Needs no network access.
+// The read-only checks (cfn-lint, amplify.jsonc, secrets, hackathon rules) start at once and are
+// reported at their own stage, so the order and the stop-at-first-failure rule are unchanged.
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { delimiter } from 'node:path'
@@ -16,39 +18,43 @@ const env = {
 
 /** Runs a package.json script string without pnpm, so a hook never reaches for the network. */
 const script = (name) => () => run('sh', ['-c', pkg.scripts[name]])
-const node =
-  (file, ...args) =>
-  () =>
-    run(process.execPath, [`${ROOT}${file}`, ...args])
 
 function run(cmd, args) {
   return spawnSync(cmd, args, { cwd: ROOT, env, stdio: 'inherit' }).status ?? 1
 }
 
-/** cfn-lint is a separate Python process that only reads one file, so it runs beside the first stages. */
-function startCfnLint() {
-  const probe = spawnSync('cfn-lint', ['--version'], { env, stdio: 'ignore' })
-  if (probe.error || probe.status !== 0) return Promise.resolve({ skipped: true })
+/**
+ * Starts a read-only check now and returns what its stage prints and returns later. These checks
+ * only read files, so they run beside the first stages and cost no wall time of their own.
+ */
+function inBackground(cmd, args) {
   return new Promise((resolve) => {
-    const child = spawn('cfn-lint', ['infra/bootstrap.yaml'], { cwd: ROOT, env })
+    const child = spawn(cmd, args, { cwd: ROOT, env })
     let output = ''
     child.stdout.on('data', (d) => (output += d))
     child.stderr.on('data', (d) => (output += d))
-    child.on('error', () => resolve({ code: 1, output: 'cfn-lint could not start' }))
+    child.on('error', () => resolve({ code: 1, output: `${cmd} could not start\n` }))
     child.on('close', (code) => resolve({ code: code ?? 1, output }))
   })
 }
-const cfnResult = startCfnLint()
-
-async function cfnLint() {
-  const result = await cfnResult
-  if (result.skipped) {
-    console.log('SKIP cfn-lint: the binary is not installed (pip install cfn-lint).')
-    return 0
-  }
-  if (result.output) process.stdout.write(result.output)
-  return result.code
+const later = (promise) => async () => {
+  const { code, output } = await promise
+  process.stdout.write(output)
+  return code
 }
+const nodeBackground = (file) => later(inBackground(process.execPath, [`${ROOT}${file}`]))
+
+const cfnProbe = spawnSync('cfn-lint', ['--version'], { env, stdio: 'ignore' })
+const cfnLint =
+  cfnProbe.error || cfnProbe.status !== 0
+    ? () => {
+        console.log('SKIP cfn-lint: the binary is not installed (pip install cfn-lint).')
+        return 0
+      }
+    : later(inBackground('cfn-lint', ['infra/bootstrap.yaml']))
+const jsonc = nodeBackground('scripts/check-jsonc.mjs')
+const secrets = nodeBackground('scripts/check-secrets.mjs')
+const hackathon = nodeBackground('scripts/check-hackathon.mjs')
 
 function visual() {
   if (!existsSync(`${ROOT}dist/index.html`)) {
@@ -66,9 +72,9 @@ const stages = [
   ['build', script('build'), 'full'],
   ['package', script('package'), 'full'],
   ['cfn-lint infra/bootstrap.yaml', cfnLint],
-  ['amplify.jsonc trailing commas', node('scripts/check-jsonc.mjs')],
-  ['secrets, account IDs, emails', node('scripts/check-secrets.mjs')],
-  ['hackathon rules', node('scripts/check-hackathon.mjs')],
+  ['amplify.jsonc trailing commas', jsonc],
+  ['secrets, account IDs, emails', secrets],
+  ['hackathon rules', hackathon],
   ['screenshot suite', visual, 'full'],
 ]
 
