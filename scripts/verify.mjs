@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // The check every change passes before it is pushed. Cheapest stage first, stops at the first
 // failure. `--quick` skips build, package and the screenshot suite. Needs no network access.
-import { spawnSync } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { delimiter } from 'node:path'
 import { ROOT } from './lib/repo.mjs'
@@ -25,13 +25,29 @@ function run(cmd, args) {
   return spawnSync(cmd, args, { cwd: ROOT, env, stdio: 'inherit' }).status ?? 1
 }
 
-function cfnLint() {
+/** cfn-lint is a separate Python process that only reads one file, so it runs beside the first stages. */
+function startCfnLint() {
   const probe = spawnSync('cfn-lint', ['--version'], { env, stdio: 'ignore' })
-  if (probe.error || probe.status !== 0) {
+  if (probe.error || probe.status !== 0) return Promise.resolve({ skipped: true })
+  return new Promise((resolve) => {
+    const child = spawn('cfn-lint', ['infra/bootstrap.yaml'], { cwd: ROOT, env })
+    let output = ''
+    child.stdout.on('data', (d) => (output += d))
+    child.stderr.on('data', (d) => (output += d))
+    child.on('error', () => resolve({ code: 1, output: 'cfn-lint could not start' }))
+    child.on('close', (code) => resolve({ code: code ?? 1, output }))
+  })
+}
+const cfnResult = startCfnLint()
+
+async function cfnLint() {
+  const result = await cfnResult
+  if (result.skipped) {
     console.log('SKIP cfn-lint: the binary is not installed (pip install cfn-lint).')
     return 0
   }
-  return run('cfn-lint', ['infra/bootstrap.yaml'])
+  if (result.output) process.stdout.write(result.output)
+  return result.code
 }
 
 function visual() {
@@ -66,7 +82,7 @@ for (const [i, [name, fn, scope]] of stages.entries()) {
   }
   console.log(`\n${label}`)
   const t0 = Date.now()
-  const code = fn()
+  const code = await fn()
   const seconds = ((Date.now() - t0) / 1000).toFixed(1)
   if (code !== 0) {
     console.error(`\nverify FAILED at stage ${i + 1} (${name}) after ${seconds}s.`)

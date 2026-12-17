@@ -14,7 +14,7 @@ after(async () => {
 // One test per state: each is opened once and scanned in light and dark at 390 and 1280.
 describe(
   'accessibility (axe, wcag2a and wcag2aa)',
-  { skip: !axeAvailable && 'axe-core missing' },
+  { skip: !axeAvailable && 'axe-core missing', concurrency: STATES.length },
   () => {
     for (const [state, open] of STATES) {
       it(`${state} has no serious or critical issues in either scheme at either width`, async () => {
