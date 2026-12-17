@@ -1,10 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
 import type { PhraseRow } from '../../shared/types.ts'
-import { AttemptRecorder } from '../components/AttemptRecorder.tsx'
 import { MachineNote } from '../components/MachineNote.tsx'
+import { PhraseSession } from '../components/PhraseSession.tsx'
+import { Segmented } from '../components/Segmented.tsx'
+import { Skeleton } from '../components/Skeleton.tsx'
 import { PracticeSession } from './PracticeSession.tsx'
-import { PhraseAudio, SLOW_RATE, audioErrorMessage } from '../lib/audio.ts'
+import { PhraseAudio, audioErrorMessage } from '../lib/audio.ts'
+import { usePrefs } from '../lib/prefs.tsx'
 import {
   deletePhrase,
   fetchAudio,
@@ -12,9 +15,13 @@ import {
   listPhrases,
   PAGE_SIZE,
   markPracticed,
+  rowTimings,
   rowTranslation,
   setPracticeAgain,
 } from '../lib/phrases.ts'
+import { MASTERY_LABEL, isDue, masteryState, sortByDue } from '../lib/review.ts'
+import { buildSentence, scriptLang } from '../lib/script.ts'
+import { playInMode } from '../lib/speed.ts'
 
 const MAX_SESSION_PHRASES = 100
 
@@ -32,8 +39,13 @@ function Row({
   const [open, setOpen] = useState(false)
   const [confirming, setConfirming] = useState(false)
   const audio = useRef<PhraseAudio | null>(null)
+  const { speed, script } = usePrefs()
   const lang = LANGUAGES[row.target_lang]
   const translation = rowTranslation(row)
+  const mastery = masteryState(row)
+  const [now] = useState(() => new Date())
+  const due = isDue(row, now)
+  const shown = lang.hasReadings ? script : 'kanji'
 
   useEffect(() => () => audio.current?.dispose(), [])
 
@@ -46,16 +58,12 @@ function Row({
     return audio.current
   }
 
-  const play = async (rate: number) => {
+  const play = async () => {
     const player = ensureAudio()
     try {
-      await player.play(rate)
+      await playInMode(player, speed, null)
     } catch (err) {
-      onError(
-        err instanceof Error && err.name !== 'NotAllowedError'
-          ? err.message
-          : audioErrorMessage(err),
-      )
+      onError(audioErrorMessage(err))
     }
   }
 
@@ -70,44 +78,24 @@ function Row({
           ? ` · practiced ${new Date(row.last_practiced_at).toLocaleDateString()}`
           : ''}
       </p>
+      <p>
+        <span className={`badge ${mastery}`}>{MASTERY_LABEL[mastery]}</span>
+        {due && <span className="badge due">Due</span>}
+      </p>
       <p lang="en">{row.english}</p>
-      <p className="target" lang={lang.bcp47}>
-        {row.natural_text}
+      <p className="target" lang={lang.hasReadings ? scriptLang(shown, lang.bcp47) : lang.bcp47}>
+        {buildSentence(row.natural_text, translation.gloss, shown)}
       </p>
       <MachineNote />
       <div className="row">
-        <button className="btn small primary" onClick={() => void play(1)}>
-          Play
-        </button>
-        <button className="btn small" onClick={() => void play(SLOW_RATE)}>
-          Slow
-        </button>
+        {!open && (
+          <button className="btn small primary" onClick={() => void play()}>
+            {speed === 'slow' ? 'Play slowly' : 'Play'}
+          </button>
+        )}
         <button className="btn small" aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? 'Hide details' : 'Details'}
         </button>
-      </div>
-      {open && (
-        <div className="panel">
-          <p className="literal">{translation.literal}</p>
-          <ul className="gloss">
-            {translation.gloss.map((g, i) => (
-              <li key={`${g.word}-${i}`}>
-                <span className="gloss-word" lang={lang.bcp47}>
-                  {g.word}
-                </span>
-                {lang.hasReadings && (g.reading || g.romaji) && (
-                  <span className="gloss-reading">
-                    {[g.reading, g.romaji].filter(Boolean).join(' / ')}
-                  </span>
-                )}
-                <span className="gloss-meaning">{g.meaning}</span>
-              </li>
-            ))}
-          </ul>
-          <AttemptRecorder getTarget={ensureAudio} />
-        </div>
-      )}
-      <div className="row">
         <label className="check">
           <input
             type="checkbox"
@@ -129,39 +117,88 @@ function Row({
           className="btn small"
           onClick={() =>
             void guard(
-              markPracticed(row.id).then((at) => onChange({ ...row, last_practiced_at: at })),
+              markPracticed(row.id).then((at) =>
+                onChange({
+                  ...row,
+                  last_practiced_at: at,
+                  practice_count: row.practice_count + 1,
+                }),
+              ),
             )
           }
         >
           Mark practiced
         </button>
-        {confirming ? (
-          <button
-            className="btn small danger"
-            onClick={() => void guard(deletePhrase(row.id).then(() => onDelete(row.id)))}
-          >
-            Confirm delete
-          </button>
-        ) : (
-          <button className="btn small" onClick={() => setConfirming(true)}>
-            Delete
-          </button>
-        )}
       </div>
+      {open && (
+        <div className="panel">
+          <PhraseSession
+            english={row.english}
+            targetLang={row.target_lang}
+            translation={translation}
+            timings={rowTimings(row)}
+            getAudio={() => fetchAudio(row.id)}
+            practiceId={row.id}
+            onPracticed={() =>
+              onChange({
+                ...row,
+                last_practiced_at: new Date().toISOString(),
+                practice_count: row.practice_count + 1,
+              })
+            }
+          />
+          <div className="row">
+            {confirming ? (
+              <>
+                <button
+                  className="btn small danger"
+                  onClick={() => void guard(deletePhrase(row.id).then(() => onDelete(row.id)))}
+                >
+                  Confirm delete
+                </button>
+                <button className="btn small" onClick={() => setConfirming(false)}>
+                  Keep it
+                </button>
+              </>
+            ) : (
+              <button className="btn small danger" onClick={() => setConfirming(true)}>
+                Delete this phrase
+              </button>
+            )}
+          </div>
+        </div>
+      )}
     </li>
   )
 }
 
-export function History() {
+export function History({
+  defaultLang,
+  startReview,
+}: {
+  defaultLang: LangCode
+  /** Bumped by the Practice screen to open a review session straight away. */
+  startReview: number
+}) {
   const [rows, setRows] = useState<PhraseRow[] | null>(null)
   const [hasMore, setHasMore] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
   const [query, setQuery] = useState('')
   const [practiceAgainOnly, setPracticeAgainOnly] = useState(false)
-  const [lang, setLang] = useState<LangCode | 'all'>('all')
+  const [lang, setLang] = useState<LangCode | 'all'>(defaultLang)
   const [session, setSession] = useState<PhraseRow[] | null>(null)
   const [starting, setStarting] = useState(false)
+  const { script, setScript } = usePrefs()
+
+  // The header language is the default filter, and follows it when it changes.
+  const [seenDefault, setSeenDefault] = useState(defaultLang)
+  if (seenDefault !== defaultLang) {
+    setSeenDefault(defaultLang)
+    setLang(defaultLang)
+    setRows(null)
+  }
 
   // The filters change what the database returns, so a change starts the list over.
   useEffect(() => {
@@ -194,23 +231,33 @@ export function History() {
       .finally(() => setLoadingMore(false))
   }
 
-  const startSession = async () => {
+  const startSession = useCallback(async () => {
     setStarting(true)
     setError('')
+    setNotice('')
     try {
+      const dueAt = new Date().toISOString()
       const all: PhraseRow[] = []
       for (let offset = 0; offset < MAX_SESSION_PHRASES; offset += PAGE_SIZE) {
-        const page = await listPhrases({ offset, practiceAgainOnly: true, lang })
+        const page = await listPhrases({ offset, practiceAgainOnly: false, lang, dueAt })
         all.push(...page.rows)
         if (!page.hasMore) break
       }
-      if (all.length === 0) setError('No phrases are flagged for practice yet.')
-      else setSession(all.slice(0, MAX_SESSION_PHRASES))
+      if (all.length === 0) setNotice('No phrases are due right now. Check back later.')
+      else setSession(sortByDue(all).slice(0, MAX_SESSION_PHRASES))
     } catch (err) {
       setError((err as Error).message)
     }
     setStarting(false)
-  }
+  }, [lang])
+
+  const startedFor = useRef(0)
+  useEffect(() => {
+    if (startReview > 0 && startedFor.current !== startReview) {
+      startedFor.current = startReview
+      void startSession()
+    }
+  }, [startReview, startSession])
 
   const shown = useMemo(
     () => filterPhrases(rows ?? [], { query, practiceAgainOnly: false, lang: 'all' }),
@@ -228,13 +275,8 @@ export function History() {
     return (
       <PracticeSession
         phrases={session}
-        onUnflagged={(id) =>
-          setRows(
-            (all) =>
-              all
-                ?.map((r) => (r.id === id ? { ...r, practice_again: false } : r))
-                .filter((r) => !practiceAgainOnly || r.id !== id) ?? null,
-          )
+        onUpdated={(next) =>
+          setRows((all) => all?.map((r) => (r.id === next.id ? next : r)) ?? null)
         }
         onClose={() => setSession(null)}
       />
@@ -246,8 +288,13 @@ export function History() {
       <section className="card">
         <h2>History</h2>
         <button className="btn" disabled={starting} onClick={() => void startSession()}>
-          {starting ? 'Loading' : 'Practise flagged'}
+          {starting ? 'Loading' : 'Review due phrases'}
         </button>
+        {notice && (
+          <p role="status" className="notice">
+            {notice}
+          </p>
+        )}
         <label className="field">
           <span>Search loaded phrases</span>
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
@@ -276,6 +323,19 @@ export function History() {
             </select>
           </label>
         </div>
+        {lang !== 'es' && (
+          <Segmented
+            label="Writing"
+            className="script-toggle"
+            value={script}
+            onSelect={setScript}
+            options={[
+              { value: 'kanji', label: '漢字', lang: 'ja', name: 'Kanji' },
+              { value: 'kana', label: 'かな', lang: 'ja', name: 'Kana' },
+              { value: 'romaji', label: 'abc', name: 'Romaji' },
+            ]}
+          />
+        )}
       </section>
 
       {error && (
@@ -283,7 +343,7 @@ export function History() {
           {error}
         </p>
       )}
-      {rows === null && !error && <p className="muted">Loading</p>}
+      {rows === null && !error && <Skeleton lines={4} />}
       {rows !== null && shown.length === 0 && (
         <p className="muted center">
           {rows.length === 0

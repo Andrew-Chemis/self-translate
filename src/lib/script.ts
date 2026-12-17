@@ -122,3 +122,41 @@ export function sentenceParts(
   })
   return parts.length > 0 ? parts : [{ text: natural, word: null }]
 }
+
+function joinTexts(texts: string[], separator: string): string {
+  return texts.reduce(
+    (out, text, i) => out + (i > 0 && separator && !PUNCTUATION.test(text) ? separator : '') + text,
+    '',
+  )
+}
+
+/** The words of one chunk in the chosen script: spaced for romaji and for languages with no readings. */
+export function joinWords(
+  entries: ReadonlyArray<Readable>,
+  script: Script,
+  hasReadings: boolean,
+): string {
+  const useScript = hasReadings ? script : 'kanji'
+  const separator = !hasReadings || script === 'romaji' ? ' ' : ''
+  return joinTexts(
+    entries.map((e) => displayWord(e, useScript)),
+    separator,
+  )
+}
+
+/** A chunk's headline in the chosen script and its other forms, muted. */
+export function chunkForms(
+  entries: ReadonlyArray<Readable>,
+  script: Script,
+  hasReadings: boolean,
+): { headline: string; others: string[] } {
+  const headline = joinWords(entries, script, hasReadings)
+  if (!hasReadings) return { headline, others: [] }
+  const others: string[] = []
+  for (const s of SCRIPTS) {
+    if (s === script) continue
+    const form = joinWords(entries, s, hasReadings)
+    if (form !== headline && !others.includes(form)) others.push(form)
+  }
+  return { headline, others }
+}

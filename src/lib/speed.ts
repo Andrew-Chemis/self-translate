@@ -31,3 +31,17 @@ export function loadSpeed(storage: Pick<Storage, 'getItem'> | null): SpeedMode {
     return 'normal'
   }
 }
+
+interface SpanPlayer<R> {
+  playSpan(span: Span | null, rate: number): Promise<R>
+}
+
+/** The one place a tap becomes playback: the mode sets both the rate and the word padding. */
+export function playInMode<R>(
+  player: SpanPlayer<R>,
+  mode: SpeedMode,
+  target: { span: Span; kind: 'words' | 'chunks' } | null,
+) {
+  const span = target ? spanForMode(target.span, target.kind, mode) : null
+  return player.playSpan(span, speedRate(mode))
+}

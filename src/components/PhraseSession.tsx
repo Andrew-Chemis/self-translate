@@ -2,10 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { spanAt } from '../../shared/align.ts'
 import type { LangCode } from '../../shared/languages.ts'
 import type { Timings, Translation } from '../../shared/types.ts'
-import { PhraseAudio, SLOW_RATE, audioErrorMessage } from '../lib/audio.ts'
+import { PhraseAudio, audioErrorMessage } from '../lib/audio.ts'
 import { Canceller, buildUpSteps, runBuildUp } from '../lib/buildup.ts'
+import { usePrefs } from '../lib/prefs.tsx'
+import { recordPractice } from '../lib/phrases.ts'
+import { playInMode, speedRate, type SpeedMode } from '../lib/speed.ts'
 import { AttemptRecorder } from './AttemptRecorder.tsx'
-import { ResultCard, type BuildState, type PlayMode } from './ResultCard.tsx'
+import { ResultCard, type BuildState } from './ResultCard.tsx'
 
 export interface PhraseSessionProps {
   english: string
@@ -14,24 +17,40 @@ export interface PhraseSessionProps {
   timings: Timings | null
   getAudio: () => Promise<string>
   audioFailed?: { busy: boolean; onRetry: () => void }
+  /** A saved phrase: finishing Build up or playing Compare counts as a practice. */
+  practiceId?: string
+  onPracticed?: () => void
+  /** Scroll to the sentence and focus it when the result appears. */
+  focusOnMount?: boolean
   footer?: React.ReactNode
 }
 
 /** One phrase: the result card plus the repeat-and-compare recorder, sharing one audio player. */
 export function PhraseSession(props: PhraseSessionProps) {
-  const { getAudio, timings, ...card } = props
+  const { getAudio, timings, practiceId, onPracticed, ...card } = props
+  const { speed, script, setSpeed, setScript } = usePrefs()
   const audioRef = useRef<PhraseAudio | null>(null)
   const cancelRef = useRef<Canceller | null>(null)
   const timingsRef = useRef(timings)
-  const [playing, setPlaying] = useState<PlayMode | null>(null)
+  const speedRef = useRef<SpeedMode>(speed)
+  const manualRef = useRef(false)
+  const practicedRef = useRef(false)
+  const [playing, setPlaying] = useState(false)
   const [activeWord, setActiveWord] = useState(-1)
   const [build, setBuild] = useState<BuildState | null>(null)
+  const [manualBuild, setManualBuild] = useState(false)
   const [audioError, setAudioError] = useState('')
-  const steps = useMemo(() => (timings ? buildUpSteps(timings.chunks) : []), [timings])
+  const hasSteps = useMemo(
+    () => (timings ? buildUpSteps(timings.chunks).length > 0 : false),
+    [timings],
+  )
 
   useEffect(() => {
     timingsRef.current = timings
   }, [timings])
+  useEffect(() => {
+    speedRef.current = speed
+  }, [speed])
 
   // Created on first use, inside a tap, so the one element is unlocked by the gesture.
   const audio = (): PhraseAudio => {
@@ -57,7 +76,7 @@ export function PhraseSession(props: PhraseSessionProps) {
   )
 
   const fail = (err: unknown) => {
-    setPlaying(null)
+    setPlaying(false)
     setBuild(null)
     setAudioError(audioErrorMessage(err))
   }
@@ -68,14 +87,29 @@ export function PhraseSession(props: PhraseSessionProps) {
     setBuild(null)
   }
 
-  const play = async (mode: PlayMode) => {
+  // One practice per phrase per visit, so replaying Compare does not inflate the count.
+  const practised = () => {
+    if (!practiceId || practicedRef.current) return
+    practicedRef.current = true
+    recordPractice(practiceId)
+      .then(() => onPracticed?.())
+      .catch(() => {
+        practicedRef.current = false
+      })
+  }
+
+  // Choosing a speed, or tapping the active one, plays the whole sentence at once.
+  // That replaces whatever was playing, so changing speed mid-play restarts.
+  const chooseSpeed = async (mode: SpeedMode) => {
     const player = audio()
+    speedRef.current = mode
+    setSpeed(mode)
     endBuild()
     setAudioError('')
-    setPlaying(mode)
+    setPlaying(true)
     try {
-      const end = await player.playSpan(null, mode === 'slow' ? SLOW_RATE : 1)
-      if (end !== 'stopped') setPlaying(null)
+      const end = await playInMode(player, mode, null)
+      if (end !== 'stopped') setPlaying(false)
     } catch (err) {
       fail(err)
     }
@@ -86,10 +120,10 @@ export function PhraseSession(props: PhraseSessionProps) {
     const player = audio()
     if (!span) return
     endBuild()
-    setPlaying(null)
+    setPlaying(false)
     setAudioError('')
     try {
-      await player.playSpan(span, 1)
+      await playInMode(player, speedRef.current, { span, kind })
     } catch (err) {
       fail(err)
     }
@@ -97,21 +131,31 @@ export function PhraseSession(props: PhraseSessionProps) {
 
   const startBuild = () => {
     const player = audio()
+    const steps = timings ? buildUpSteps(timings.chunks, speedRate(speedRef.current)) : []
     if (steps.length === 0) return
     endBuild()
-    setPlaying(null)
+    setPlaying(false)
     setAudioError('')
     const cancel = new Canceller()
     cancelRef.current = cancel
     runBuildUp({
       steps,
-      play: (span) => player.playSpan(span, 1),
+      play: (span) => playInMode(player, speedRef.current, { span, kind: 'chunks' }),
       cancel,
+      manual: () => manualRef.current,
       onStep: (step, phase) => {
         const s = step === null ? undefined : steps[step]
-        setBuild(s && phase ? { step: step as number, phase, from: s.from, to: s.to } : null)
+        setBuild(
+          s && phase
+            ? { step: step as number, total: steps.length, phase, from: s.from, to: s.to }
+            : null,
+        )
       },
-    }).catch(fail)
+    })
+      .then((result) => {
+        if (result === 'done') practised()
+      })
+      .catch(fail)
   }
 
   const stopBuild = () => {
@@ -124,17 +168,31 @@ export function PhraseSession(props: PhraseSessionProps) {
       <ResultCard
         {...card}
         timings={timings}
+        speed={speed}
+        script={script}
         playing={playing}
         activeWord={activeWord}
-        build={build}
+        build={hasSteps ? build : null}
+        manualBuild={manualBuild}
         audioError={audioError}
-        onPlay={(m) => void play(m)}
+        onSpeed={(m) => void chooseSpeed(m)}
+        onScript={setScript}
         onPlayWord={(i) => void playSpanOf(i, 'words')}
         onPlayChunk={(i) => void playSpanOf(i, 'chunks')}
         onBuildUp={startBuild}
         onStopBuild={stopBuild}
+        onManualBuild={(manual) => {
+          manualRef.current = manual
+          setManualBuild(manual)
+        }}
+        onRepeatStep={() => cancelRef.current?.again()}
+        onNextStep={() => cancelRef.current?.proceed()}
       />
-      <AttemptRecorder getTarget={audio} />
+      <AttemptRecorder
+        getTarget={audio}
+        getRate={() => speedRate(speedRef.current)}
+        onCompare={practised}
+      />
     </>
   )
 }

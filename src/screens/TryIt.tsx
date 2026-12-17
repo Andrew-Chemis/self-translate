@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
 import type { PhraseResult } from '../../shared/types.ts'
 import { ApiRequestError, getExample } from '../lib/api.ts'
 import { PracticePanel } from '../components/PracticePanel.tsx'
 import { PhraseSession } from '../components/PhraseSession.tsx'
+import { Skeleton } from '../components/Skeleton.tsx'
 import { SignUpPrompt } from '../components/SignUpPrompt.tsx'
 import { resultTranslation } from '../lib/phrases.ts'
 
@@ -11,38 +12,56 @@ const cache = new Map<string, PhraseResult>()
 
 export function TryIt({ targetLang, onSignUp }: { targetLang: LangCode; onSignUp: () => void }) {
   const lang = LANGUAGES[targetLang]
-  const [active, setActive] = useState<PhraseResult | null>(null)
-  const [loading, setLoading] = useState<string | null>(null)
-  const [error, setError] = useState('')
-  const [errorCode, setErrorCode] = useState('')
-
+  // Which example is open. Its phrase is derived from the language, so switching language
+  // loads the same example in the new one instead of dropping it.
+  const [activeIndex, setActiveIndex] = useState<number | null>(null)
+  const [results, setResults] = useState<Record<string, PhraseResult>>({})
+  const [failure, setFailure] = useState<{ key: string; message: string; code: string } | null>(
+    null,
+  )
+  const inflight = useRef(new Set<string>())
+  const key = activeIndex === null ? null : `${targetLang}:${activeIndex}`
   // The server serves examples from its own cache and does not spend the visitor cap.
-  const load = async (index: number, english: string) => {
-    setError('')
-    setErrorCode('')
-    const key = `${targetLang}:${index}`
-    const hit = cache.get(key)
-    if (hit) {
-      setActive(hit)
-      return
-    }
-    setLoading(english)
-    try {
-      const result = await getExample(index, targetLang)
-      if (result.audio_failed) {
-        setError('The audio could not be made for this example. Tap Show it to try again.')
-      } else {
-        cache.set(key, result)
-        setActive(result)
-      }
-    } catch (err) {
-      setError(
-        err instanceof ApiRequestError ? err.message : 'Something went wrong. Please try again.',
+  const active = key ? (results[key] ?? cache.get(key) ?? null) : null
+  const failed = failure && failure.key === key ? failure : null
+  const loading = key !== null && !active && !failed
+
+  useEffect(() => {
+    if (key === null || activeIndex === null || active || failed) return
+    if (inflight.current.has(key)) return
+    inflight.current.add(key)
+    getExample(activeIndex, targetLang)
+      .then((result) => {
+        if (result.audio_failed) {
+          setFailure({
+            key,
+            message: 'The audio could not be made for this example. Tap Show it to try again.',
+            code: '',
+          })
+        } else {
+          cache.set(key, result)
+          setResults((all) => ({ ...all, [key]: result }))
+        }
+      })
+      .catch((err: unknown) =>
+        setFailure({
+          key,
+          message:
+            err instanceof ApiRequestError
+              ? err.message
+              : 'Something went wrong. Please try again.',
+          code: err instanceof ApiRequestError ? err.code : '',
+        }),
       )
-      setErrorCode(err instanceof ApiRequestError ? err.code : '')
-    }
-    setLoading(null)
+      .finally(() => inflight.current.delete(key))
+  }, [key, activeIndex, targetLang, active, failed])
+
+  const show = (index: number) => {
+    setFailure(null)
+    setActiveIndex(index)
   }
+  const error = failed?.message ?? ''
+  const errorCode = failed?.code ?? ''
 
   return (
     <div>
@@ -57,12 +76,8 @@ export function TryIt({ targetLang, onSignUp }: { targetLang: LangCode; onSignUp
           {lang.examples.map((english, index) => (
             <li key={english}>
               <span lang="en">{english}</span>
-              <button
-                className="btn small"
-                disabled={loading !== null}
-                onClick={() => void load(index, english)}
-              >
-                {loading === english ? 'Working' : 'Show it'}
+              <button className="btn small" disabled={loading} onClick={() => show(index)}>
+                {loading && activeIndex === index ? 'Working' : 'Show it'}
               </button>
             </li>
           ))}
@@ -75,7 +90,10 @@ export function TryIt({ targetLang, onSignUp }: { targetLang: LangCode; onSignUp
         {errorCode === 'cap_example' && <SignUpPrompt onSignUp={onSignUp} />}
       </section>
 
-      {active && active.target_lang === targetLang && (
+      {loading !== null &&
+        activeIndex !== null &&
+        (!active || active.target_lang !== targetLang) && <Skeleton lines={4} />}
+      {active && (
         <>
           <PhraseSession
             key={active.audio_mp3}
@@ -84,6 +102,7 @@ export function TryIt({ targetLang, onSignUp }: { targetLang: LangCode; onSignUp
             translation={resultTranslation(active)}
             timings={active.timings}
             getAudio={() => Promise.resolve(active.audio_mp3)}
+            focusOnMount
           />
         </>
       )}

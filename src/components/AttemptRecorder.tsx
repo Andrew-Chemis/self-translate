@@ -20,7 +20,17 @@ function describeMicError(err: unknown): string {
   return 'The microphone could not be started.'
 }
 
-export function AttemptRecorder({ getTarget }: { getTarget: () => PhraseAudio }) {
+export function AttemptRecorder({
+  getTarget,
+  getRate = () => 1,
+  onCompare,
+}: {
+  getTarget: () => PhraseAudio
+  /** The playback rate of the current speed mode, read when the target plays. */
+  getRate?: () => number
+  /** Called when the target and the attempt play back to back. */
+  onCompare?: () => void
+}) {
   const [state, setState] = useState<State>('idle')
   const [error, setError] = useState('')
   const [url, setUrl] = useState<string | null>(null)
@@ -87,6 +97,7 @@ export function AttemptRecorder({ getTarget }: { getTarget: () => PhraseAudio })
     if (!url) return
     const target = getTarget()
     target.unlock()
+    onCompare?.()
     const el = (attemptRef.current ??= new Audio())
     el.src = url
     el.muted = true
@@ -96,7 +107,7 @@ export function AttemptRecorder({ getTarget }: { getTarget: () => PhraseAudio })
       el.pause()
       el.muted = false
       try {
-        await target.play(1, () => {
+        await target.play(getRate(), () => {
           el.currentTime = 0
           void el.play().catch(() => {})
         })

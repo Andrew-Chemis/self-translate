@@ -16,6 +16,7 @@ import {
 } from '../lib/phrases.ts'
 import { RecorderError, TranscribeRecorder } from '../lib/recorder.ts'
 import { PhraseSession } from './PhraseSession.tsx'
+import { Skeleton } from './Skeleton.tsx'
 import { SignUpPrompt } from './SignUpPrompt.tsx'
 
 type Phase = 'idle' | 'connecting' | 'recording' | 'finishing' | 'working'
@@ -86,6 +87,8 @@ export function PracticePanel({
   const [error, setError] = useState('')
   const [errorCode, setErrorCode] = useState('')
   const [transcriptTick, setTranscriptTick] = useState(0)
+  // The finished transcript, announced once; partial text is not read out as it changes.
+  const [announce, setAnnounce] = useState('')
   const translateButton = useRef<HTMLButtonElement | null>(null)
   const [result, setResult] = useState<PhraseResult | null>(null)
   const [retrying, setRetrying] = useState(false)
@@ -145,6 +148,7 @@ export function PracticePanel({
     setErrorCode('')
     setResult(null)
     setText('')
+    setAnnounce('')
     setPhase('connecting')
     // TranscribeRecorder.start runs its audio setup synchronously up to the first await,
     // so this call must stay directly inside the click handler.
@@ -165,6 +169,7 @@ export function PracticePanel({
         recorder.current = null
         const outcome = transcriptOutcome(finalText)
         setText(outcome.text)
+        setAnnounce(outcome.text ? `Transcript: ${outcome.text}` : '')
         setError(outcome.error)
         setPhase('idle')
         if (outcome.text) setTranscriptTick((n) => n + 1)
@@ -229,8 +234,10 @@ export function PracticePanel({
           readOnly={phase === 'recording' || phase === 'finishing'}
           placeholder="Your words appear here as you speak, or type a sentence"
           onChange={(e) => setText(e.target.value)}
-          aria-live="polite"
         />
+        <span className="sr-only" role="status" aria-live="polite">
+          {announce}
+        </span>
         <span className="muted small counter" aria-live="off">
           {text.length} / {MAX_ENGLISH_CHARS}
         </span>
@@ -244,6 +251,7 @@ export function PracticePanel({
         {phase === 'working' ? 'Translating' : `Translate to ${LANGUAGES[targetLang].label}`}
       </button>
 
+      {phase === 'working' && <Skeleton lines={4} />}
       {error && (
         <p role="alert" className="error">
           {error}
@@ -270,6 +278,8 @@ export function PracticePanel({
               result.audio_failed ? { busy: retrying, onRetry: () => void retry() } : undefined
             }
             getAudio={() => Promise.resolve(result.audio_mp3)}
+            focusOnMount
+            practiceId={result.saved && result.id ? result.id : undefined}
             footer={result.saved && result.id ? <SavedControls id={result.id} /> : null}
           />
         </>

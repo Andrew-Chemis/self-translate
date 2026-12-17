@@ -1,29 +1,44 @@
 import { useState } from 'react'
 import type { PhraseRow } from '../../shared/types.ts'
 import { PhraseSession } from '../components/PhraseSession.tsx'
-import { fetchAudio, rowTimings, rowTranslation, setPracticeAgain } from '../lib/phrases.ts'
+import { fetchAudio, gradePhrase, rowTimings, rowTranslation } from '../lib/phrases.ts'
+import { describeDue, summarize, type Grade, type Review } from '../lib/review.ts'
 
-/** Steps through the flagged phrases one at a time with the full result view. */
+/** Steps through the due phrases one at a time; each ends with Again or Got it. */
 export function PracticeSession({
   phrases,
-  onUnflagged,
+  onUpdated,
   onClose,
 }: {
   phrases: PhraseRow[]
-  onUnflagged: (id: string) => void
+  onUpdated: (next: PhraseRow) => void
   onClose: () => void
 }) {
-  const [queue, setQueue] = useState(phrases)
   const [index, setIndex] = useState(0)
+  const [results, setResults] = useState<Review[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const row = queue[index]
+  const [now] = useState(() => new Date())
+  const row = phrases[index]
 
   if (!row) {
+    const summary = summarize(results)
     return (
       <section className="card center">
-        <h2>Practice again</h2>
-        <p>Nothing left to practise. Nice work.</p>
+        <h2>Session done</h2>
+        {summary.practised === 0 ? (
+          <p>You skipped every phrase. They stay due.</p>
+        ) : (
+          <>
+            <p>
+              Practised {summary.practised} {summary.practised === 1 ? 'phrase' : 'phrases'}.
+            </p>
+            <p>
+              {summary.nowKnown} now {summary.nowKnown === 1 ? 'counts' : 'count'} as Known.
+            </p>
+            {summary.nextDue && <p>Next due {describeDue(summary.nextDue, now)}.</p>}
+          </>
+        )}
         <button className="btn primary" onClick={onClose}>
           Back to History
         </button>
@@ -31,15 +46,14 @@ export function PracticeSession({
     )
   }
 
-  const unflag = () => {
+  const grade = (g: Grade) => {
     setBusy(true)
     setError('')
-    setPracticeAgain(row.id, false)
-      .then(() => {
-        onUnflagged(row.id)
-        const rest = queue.filter((r) => r.id !== row.id)
-        setQueue(rest)
-        setIndex(Math.min(index, Math.max(0, rest.length - 1)))
+    gradePhrase(row, g)
+      .then((patch) => {
+        onUpdated({ ...row, ...patch })
+        setResults((r) => [...r, patch])
+        setIndex(index + 1)
       })
       .catch((err: unknown) => setError((err as Error).message))
       .finally(() => setBusy(false))
@@ -48,20 +62,13 @@ export function PracticeSession({
   return (
     <div>
       <section className="card">
-        <h2>Practice again</h2>
+        <h2>Review</h2>
         <p className="muted" role="status">
-          Phrase {index + 1} of {queue.length}
+          Phrase {index + 1} of {phrases.length}
         </p>
         <div className="row">
-          <button className="btn" disabled={index === 0} onClick={() => setIndex(index - 1)}>
-            Previous
-          </button>
-          <button
-            className="btn"
-            disabled={index >= queue.length - 1}
-            onClick={() => setIndex(index + 1)}
-          >
-            Next
+          <button className="btn" onClick={() => setIndex(index + 1)}>
+            Skip
           </button>
           <button className="btn" onClick={onClose}>
             Back to History
@@ -75,10 +82,14 @@ export function PracticeSession({
         translation={rowTranslation(row)}
         timings={rowTimings(row)}
         getAudio={() => fetchAudio(row.id)}
+        practiceId={row.id}
         footer={
           <div className="row">
-            <button className="btn primary" disabled={busy} onClick={unflag}>
-              Done, unflag
+            <button className="btn" disabled={busy} onClick={() => grade('again')}>
+              Again
+            </button>
+            <button className="btn primary" disabled={busy} onClick={() => grade('got-it')}>
+              Got it
             </button>
             {error && (
               <p role="alert" className="error">
