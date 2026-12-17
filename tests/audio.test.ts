@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { SLOW_RATE, base64ToBlobUrl } from '../src/lib/audio.ts'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { PhraseAudio, SLOW_RATE, base64ToBlobUrl } from '../src/lib/audio.ts'
 
 describe('audio helpers', () => {
   it('slow playback is a rate change, not a second synthesis', () => {
@@ -14,5 +14,131 @@ describe('audio helpers', () => {
     expect(blob.type).toBe('audio/mpeg')
     expect(new Uint8Array(await blob.arrayBuffer())).toEqual(bytes)
     URL.revokeObjectURL(url)
+  })
+})
+
+class FakeAudio {
+  static last: FakeAudio
+  listeners = new Map<string, Array<() => void>>()
+  src = ''
+  currentTime = 0
+  readyState = 4
+  paused = true
+  playbackRate = 1
+  defaultPlaybackRate = 1
+  preservesPitch = true
+  plays: string[] = []
+  pauses = 0
+  constructor() {
+    FakeAudio.last = this
+  }
+  addEventListener(name: string, fn: () => void) {
+    this.listeners.set(name, [...(this.listeners.get(name) ?? []), fn])
+  }
+  removeEventListener() {}
+  emit(name: string) {
+    for (const fn of this.listeners.get(name) ?? []) fn()
+  }
+  async play() {
+    this.paused = false
+    this.plays.push(this.src.startsWith('data:') ? 'silent' : 'real')
+  }
+  pause() {
+    if (this.paused) return
+    this.paused = true
+    this.pauses += 1
+    queueMicrotask(() => this.emit('pause'))
+  }
+}
+
+describe('PhraseAudio', () => {
+  beforeEach(() => {
+    vi.stubGlobal('Audio', FakeAudio)
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('ignores the silent unlock clip ending or pausing before the real audio plays', async () => {
+    let release: (b64: string) => void = () => {}
+    const audio = new PhraseAudio(() => new Promise<string>((r) => (release = r)))
+    audio.unlock()
+    const el = FakeAudio.last
+    expect(el.plays).toEqual(['silent'])
+    let settled: string | null = null
+    const playing = audio.playSpan(null, 1).then((end) => (settled = end))
+
+    el.emit('ended')
+    el.emit('pause')
+    await vi.advanceTimersByTimeAsync(10)
+    expect(settled).toBeNull()
+
+    release(Buffer.from([1, 2, 3]).toString('base64'))
+    await vi.advanceTimersByTimeAsync(10)
+    expect(el.plays).toEqual(['silent', 'real'])
+    el.emit('ended')
+    await playing
+    expect(settled).toBe('done')
+  })
+
+  it('plays a span by seeking one reused element and stops at its end', async () => {
+    const audio = new PhraseAudio(async () => Buffer.from([1]).toString('base64'))
+    const ticks: Array<number | null> = []
+    audio.setOnTick((ms) => ticks.push(ms))
+    audio.unlock()
+    const el = FakeAudio.last
+    let ended: string | null = null
+    const p = audio.playSpan({ startMs: 400, endMs: 900 }, 1).then((e) => (ended = e))
+    await vi.advanceTimersByTimeAsync(5)
+    expect(el.currentTime).toBeCloseTo(0.4)
+    el.currentTime = 0.7
+    await vi.advanceTimersByTimeAsync(20)
+    expect(ended).toBeNull()
+    el.currentTime = 0.91
+    await vi.advanceTimersByTimeAsync(20)
+    await p
+    expect(ended).toBe('done')
+    expect(el.paused).toBe(true)
+    expect(ticks.at(-1)).toBeNull()
+    expect(ticks.some((t) => t !== null && t >= 700)).toBe(true)
+
+    // The same element serves the next span.
+    const second = audio.playSpan({ startMs: 100, endMs: 200 }, 1)
+    await vi.advanceTimersByTimeAsync(400)
+    expect(await second).toBe('done')
+    expect(FakeAudio.last).toBe(el)
+    expect(el.currentTime).toBeCloseTo(0.1)
+  })
+
+  it('ends a span with a timer when no frame ticks arrive', async () => {
+    const audio = new PhraseAudio(async () => Buffer.from([1]).toString('base64'))
+    audio.unlock()
+    const p = audio.playSpan({ startMs: 0, endMs: 500 }, 0.5)
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(await p).toBe('done')
+  })
+
+  it('resolves a replaced play as stopped, and a stop as stopped', async () => {
+    const audio = new PhraseAudio(async () => Buffer.from([1]).toString('base64'))
+    audio.unlock()
+    const first = audio.playSpan(null, 1)
+    await vi.advanceTimersByTimeAsync(5)
+    const second = audio.playSpan({ startMs: 0, endMs: 100 }, 1)
+    expect(await first).toBe('stopped')
+    await vi.advanceTimersByTimeAsync(5)
+    audio.stop()
+    expect(await second).toBe('stopped')
+  })
+
+  it('reports an outside pause as interrupted but not its own pause', async () => {
+    const audio = new PhraseAudio(async () => Buffer.from([1]).toString('base64'))
+    audio.unlock()
+    const el = FakeAudio.last
+    const p = audio.playSpan(null, 1)
+    await vi.advanceTimersByTimeAsync(5)
+    el.emit('pause')
+    expect(await p).toBe('interrupted')
   })
 })

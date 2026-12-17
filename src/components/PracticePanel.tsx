@@ -6,7 +6,7 @@ import {
   type LangCode,
 } from '../../shared/languages.ts'
 import type { PhraseResult } from '../../shared/types.ts'
-import { ApiRequestError, createPhrase, getTranscribeUrl } from '../lib/api.ts'
+import { ApiRequestError, createPhrase, getTranscribeUrl, retryAudio } from '../lib/api.ts'
 import {
   NO_SPEECH_MESSAGE,
   markPracticed,
@@ -88,6 +88,7 @@ export function PracticePanel({
   const [transcriptTick, setTranscriptTick] = useState(0)
   const translateButton = useRef<HTMLButtonElement | null>(null)
   const [result, setResult] = useState<PhraseResult | null>(null)
+  const [retrying, setRetrying] = useState(false)
   const [secondsLeft, setSecondsLeft] = useState(MAX_RECORD_SECONDS)
   const recorder = useRef<TranscribeRecorder | null>(null)
 
@@ -124,6 +125,20 @@ export function PracticePanel({
     },
     [targetLang, anonymous],
   )
+
+  const retry = async () => {
+    if (!result) return
+    setRetrying(true)
+    setError('')
+    setErrorCode('')
+    try {
+      setResult(await retryAudio(result, { anonymous }))
+    } catch (err) {
+      setError(messageFor(err))
+      setErrorCode(codeOf(err))
+    }
+    setRetrying(false)
+  }
 
   const startRecording = () => {
     setError('')
@@ -189,7 +204,9 @@ export function PracticePanel({
           aria-label={
             phase === 'recording'
               ? 'Stop recording'
-              : `Record a sentence to translate into ${LANGUAGES[targetLang].label}`
+              : phase === 'idle'
+                ? `Speak: record a sentence to translate into ${LANGUAGES[targetLang].label}`
+                : undefined
           }
         >
           {label}
@@ -214,6 +231,9 @@ export function PracticePanel({
           onChange={(e) => setText(e.target.value)}
           aria-live="polite"
         />
+        <span className="muted small counter" aria-live="off">
+          {text.length} / {MAX_ENGLISH_CHARS}
+        </span>
       </label>
       <button
         ref={translateButton}
@@ -241,10 +261,14 @@ export function PracticePanel({
             </p>
           )}
           <PhraseSession
-            key={result.audio_mp3}
+            key={result.audio_mp3 || 'no-audio'}
             english={result.english}
             targetLang={result.target_lang}
             translation={resultTranslation(result)}
+            timings={result.timings}
+            audioFailed={
+              result.audio_failed ? { busy: retrying, onRetry: () => void retry() } : undefined
+            }
             getAudio={() => Promise.resolve(result.audio_mp3)}
             footer={result.saved && result.id ? <SavedControls id={result.id} /> : null}
           />

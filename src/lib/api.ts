@@ -1,5 +1,11 @@
 import type { LangCode } from '../../shared/languages.ts'
-import type { ApiErrorBody, ApiErrorCode, PhraseResult, UsageSummary } from '../../shared/types.ts'
+import type {
+  ApiErrorBody,
+  ApiErrorCode,
+  CostsSummary,
+  PhraseResult,
+  UsageSummary,
+} from '../../shared/types.ts'
 import { backend } from './backend.ts'
 
 export class ApiRequestError extends Error {
@@ -73,4 +79,26 @@ export function getExample(index: number, targetLang: LangCode): Promise<PhraseR
 
 export function getUsage(): Promise<UsageSummary> {
   return request<UsageSummary>('GET', '/api/usage', undefined, false)
+}
+
+export function getCosts(): Promise<CostsSummary> {
+  return request<CostsSummary>('GET', '/api/costs', undefined, true)
+}
+
+/** Makes the audio again for a translation whose speech failed. */
+export function retryAudio(
+  result: PhraseResult,
+  opts: { anonymous: boolean },
+): Promise<PhraseResult> {
+  return post<PhraseResult>(
+    '/api/speech',
+    {
+      english: result.english,
+      natural: result.natural,
+      literal: result.literal,
+      gloss: result.gloss,
+      targetLang: result.target_lang,
+    },
+    opts.anonymous,
+  )
 }

@@ -1,9 +1,10 @@
 import type { LangCode } from '../../shared/languages.ts'
+import { normalizeChunks } from '../../shared/align.ts'
 import type { PhraseResult, PhraseRow, Translation } from '../../shared/types.ts'
 import { backend } from './backend.ts'
 
 const LIST_COLUMNS =
-  'id, target_lang, english, natural_text, literal_text, gloss, voice_id, practice_again, created_at, last_practiced_at'
+  'id, target_lang, english, natural_text, literal_text, gloss, timings, voice_id, practice_again, created_at, last_practiced_at'
 
 function fail(what: string, error: { message?: string } | null): never {
   throw new Error(`${what}: ${error?.message ?? 'unknown error'}`)
@@ -64,7 +65,17 @@ export async function deletePhrase(id: string): Promise<void> {
 }
 
 export function rowTranslation(row: PhraseRow): Translation {
-  return { natural: row.natural_text, literal: row.literal_text, gloss: row.gloss }
+  return {
+    natural: row.natural_text,
+    literal: row.literal_text,
+    gloss: normalizeChunks(row.gloss),
+  }
+}
+
+/** Timings only count when they still line up with the gloss they were made for. */
+export function rowTimings(row: PhraseRow): PhraseRow['timings'] {
+  const t = row.timings
+  return t && t.words.length === row.gloss.length ? t : null
 }
 
 export function resultTranslation(result: PhraseResult): Translation {

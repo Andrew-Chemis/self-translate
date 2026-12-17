@@ -82,23 +82,28 @@ export function AttemptRecorder({ getTarget }: { getTarget: () => PhraseAudio })
     void el.play().catch(() => setError('Your browser blocked playback. Tap play again.'))
   }
 
-  const compare = async () => {
+  // Both elements are created and unlocked here, in the tap, before anything is awaited.
+  const compare = () => {
     if (!url) return
+    const target = getTarget()
+    target.unlock()
     const el = (attemptRef.current ??= new Audio())
     el.src = url
-    // Unlock the attempt element inside this gesture, then play the target followed by it.
     el.muted = true
-    await el.play().catch(() => {})
-    el.pause()
-    el.muted = false
-    try {
-      await getTarget().play(1, () => {
-        el.currentTime = 0
-        void el.play().catch(() => {})
-      })
-    } catch {
-      setError('Your browser blocked playback. Tap play again.')
-    }
+    const unlocking = el.play().catch(() => {})
+    void (async () => {
+      await unlocking
+      el.pause()
+      el.muted = false
+      try {
+        await target.play(1, () => {
+          el.currentTime = 0
+          void el.play().catch(() => {})
+        })
+      } catch {
+        setError('Your browser blocked playback. Tap play again.')
+      }
+    })()
   }
 
   return (
@@ -120,7 +125,7 @@ export function AttemptRecorder({ getTarget }: { getTarget: () => PhraseAudio })
             <button className="btn" onClick={playAttempt}>
               Play yours
             </button>
-            <button className="btn" onClick={() => void compare()}>
+            <button className="btn" onClick={compare}>
               Target then yours
             </button>
           </>

@@ -372,3 +372,71 @@ textarea {
 .machine-note {
   margin: 4px 0 8px;
 }
+
+.counter {
+  display: block;
+  text-align: right;
+  margin-top: 2px;
+}
+
+.word-btn,
+.chunk-btn {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+}
+.gloss li.now .gloss-word,
+.chunk.now {
+  background: var(--highlight, #fff3b0);
+  border-radius: 6px;
+}
+.buildup {
+  margin-top: 12px;
+}
+.chunks {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.chunk {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 6px 10px;
+}
+.chunk-btn {
+  display: grid;
+  gap: 2px;
+}
+.chunk-target {
+  font-size: 1.2rem;
+}
+.chunk-literal {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.chunk.in-step {
+  border-color: currentColor;
+}
+.chunk.added {
+  border-width: 2px;
+  font-weight: 600;
+}
+
+table.costs {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 8px 0;
+}
+table.costs th,
+table.costs td {
+  text-align: left;
+  padding: 6px 8px 6px 0;
+  border-top: 1px solid var(--border);
+}

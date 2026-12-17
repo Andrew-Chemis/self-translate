@@ -14,10 +14,12 @@ export function TryIt({ targetLang, onSignUp }: { targetLang: LangCode; onSignUp
   const [active, setActive] = useState<PhraseResult | null>(null)
   const [loading, setLoading] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const [errorCode, setErrorCode] = useState('')
 
   // The server serves examples from its own cache and does not spend the visitor cap.
   const load = async (index: number, english: string) => {
     setError('')
+    setErrorCode('')
     const key = `${targetLang}:${index}`
     const hit = cache.get(key)
     if (hit) {
@@ -27,12 +29,17 @@ export function TryIt({ targetLang, onSignUp }: { targetLang: LangCode; onSignUp
     setLoading(english)
     try {
       const result = await getExample(index, targetLang)
-      cache.set(key, result)
-      setActive(result)
+      if (result.audio_failed) {
+        setError('The audio could not be made for this example. Tap Show it to try again.')
+      } else {
+        cache.set(key, result)
+        setActive(result)
+      }
     } catch (err) {
       setError(
         err instanceof ApiRequestError ? err.message : 'Something went wrong. Please try again.',
       )
+      setErrorCode(err instanceof ApiRequestError ? err.code : '')
     }
     setLoading(null)
   }
@@ -65,6 +72,7 @@ export function TryIt({ targetLang, onSignUp }: { targetLang: LangCode; onSignUp
             {error}
           </p>
         )}
+        {errorCode === 'cap_example' && <SignUpPrompt onSignUp={onSignUp} />}
       </section>
 
       {active && active.target_lang === targetLang && (
@@ -74,6 +82,7 @@ export function TryIt({ targetLang, onSignUp }: { targetLang: LangCode; onSignUp
             english={active.english}
             targetLang={active.target_lang}
             translation={resultTranslation(active)}
+            timings={active.timings}
             getAudio={() => Promise.resolve(active.audio_mp3)}
           />
         </>
