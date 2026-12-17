@@ -1,17 +1,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
 import type { PhraseRow } from '../../shared/types.ts'
+import { AttemptRecorder } from '../components/AttemptRecorder.tsx'
 import { MachineNote } from '../components/MachineNote.tsx'
+import { PracticeSession } from './PracticeSession.tsx'
 import { PhraseAudio, SLOW_RATE, audioErrorMessage } from '../lib/audio.ts'
 import {
   deletePhrase,
   fetchAudio,
   filterPhrases,
   listPhrases,
+  PAGE_SIZE,
   markPracticed,
   rowTranslation,
   setPracticeAgain,
 } from '../lib/phrases.ts'
+
+const MAX_SESSION_PHRASES = 100
 
 function Row({
   row,
@@ -32,10 +37,19 @@ function Row({
 
   useEffect(() => () => audio.current?.dispose(), [])
 
+  // The element is created and unlocked in the tap that first needs it.
+  const ensureAudio = (): PhraseAudio => {
+    if (!audio.current) {
+      audio.current = new PhraseAudio(() => fetchAudio(row.id))
+      audio.current.unlock()
+    }
+    return audio.current
+  }
+
   const play = async (rate: number) => {
-    audio.current ??= new PhraseAudio(() => fetchAudio(row.id))
+    const player = ensureAudio()
     try {
-      await audio.current.play(rate)
+      await player.play(rate)
     } catch (err) {
       onError(
         err instanceof Error && err.name !== 'NotAllowedError'
@@ -90,6 +104,7 @@ function Row({
               </li>
             ))}
           </ul>
+          <AttemptRecorder getTarget={ensureAudio} />
         </div>
       )}
       <div className="row">
@@ -145,6 +160,8 @@ export function History() {
   const [query, setQuery] = useState('')
   const [practiceAgainOnly, setPracticeAgainOnly] = useState(false)
   const [lang, setLang] = useState<LangCode | 'all'>('all')
+  const [session, setSession] = useState<PhraseRow[] | null>(null)
+  const [starting, setStarting] = useState(false)
 
   // The filters change what the database returns, so a change starts the list over.
   useEffect(() => {
@@ -177,6 +194,24 @@ export function History() {
       .finally(() => setLoadingMore(false))
   }
 
+  const startSession = async () => {
+    setStarting(true)
+    setError('')
+    try {
+      const all: PhraseRow[] = []
+      for (let offset = 0; offset < MAX_SESSION_PHRASES; offset += PAGE_SIZE) {
+        const page = await listPhrases({ offset, practiceAgainOnly: true, lang })
+        all.push(...page.rows)
+        if (!page.hasMore) break
+      }
+      if (all.length === 0) setError('No phrases are flagged for practice yet.')
+      else setSession(all.slice(0, MAX_SESSION_PHRASES))
+    } catch (err) {
+      setError((err as Error).message)
+    }
+    setStarting(false)
+  }
+
   const shown = useMemo(
     () => filterPhrases(rows ?? [], { query, practiceAgainOnly: false, lang: 'all' }),
     [rows, query],
@@ -189,10 +224,30 @@ export function History() {
       set(value)
     }
 
+  if (session) {
+    return (
+      <PracticeSession
+        phrases={session}
+        onUnflagged={(id) =>
+          setRows(
+            (all) =>
+              all
+                ?.map((r) => (r.id === id ? { ...r, practice_again: false } : r))
+                .filter((r) => !practiceAgainOnly || r.id !== id) ?? null,
+          )
+        }
+        onClose={() => setSession(null)}
+      />
+    )
+  }
+
   return (
     <div>
       <section className="card">
         <h2>History</h2>
+        <button className="btn" disabled={starting} onClick={() => void startSession()}>
+          {starting ? 'Loading' : 'Practise flagged'}
+        </button>
         <label className="field">
           <span>Search loaded phrases</span>
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
