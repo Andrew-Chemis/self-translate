@@ -38,9 +38,51 @@ describe('scanText', () => {
     expect(rules('Date.now() = 1766000000000')).toEqual([])
   })
 
-  it('flags AWS access keys and private keys', () => {
-    expect(rules(`key ${'AKIA'}IOSFODNN7EXAMPLE`)).toEqual(['AWS access key id'])
-    expect(rules(`-----BEGIN RSA ${'PRIVATE'} KEY-----`)).toEqual(['private key'])
+  it('matches a 12-digit ID inside punctuation or text, but not inside a longer digit run', () => {
+    const id = '4'.repeat(12)
+    for (const text of [`arn:aws:iam::${id}:role/x`, `acct=${id}`, `x${id}y`, `${id}.dkr`]) {
+      expect(rules(text)).toEqual(['12-digit number (account ID?)'])
+    }
+    expect(rules('4'.repeat(11))).toEqual([])
+    expect(rules('4'.repeat(13))).toEqual([])
+  })
+
+  it('flags AWS access keys', () => {
+    expect(rules(`key ${'AKIA'}${'B'.repeat(16)}`)).toEqual(['AWS access key id'])
+  })
+
+  it('flags private key blocks of any kind', () => {
+    for (const kind of ['RSA ', 'EC ', 'OPENSSH ', '']) {
+      expect(rules(`-----BEGIN ${kind}${'PRIVATE'} KEY-----`)).toEqual(['private key'])
+    }
+  })
+
+  it('flags a secret access key in any assignment form, in any case', () => {
+    const value = 'wJalr'.repeat(8)
+    const name = ['secret', 'access', 'key']
+    for (const text of [
+      `${['aws', ...name].join('_')}=${value}`,
+      `${['AWS', ...name].join('_').toUpperCase()}: "${value}"`,
+      `${['Secret', 'Access', 'Key'].join('')}': '${value}'`,
+      `"${name.join('-')}" = ${value}`,
+      `${['secret', 'Access', 'Key'].join('')}: ${value}`,
+    ]) {
+      expect(rules(text), text).toEqual(['AWS secret key assignment'])
+    }
+    expect(rules(`${name.join('_')}: process.env.X`)).toEqual([])
+  })
+
+  it('flags provider token prefixes', () => {
+    const body = 'a1B2c3D4e5F6'
+    const cases: [string, string][] = [
+      [['sk', 'ant', body].join('-'), 'Anthropic API key'],
+      [['ghp', body].join('_'), 'GitHub personal access token'],
+      [['github', 'pat', body].join('_'), 'GitHub fine-grained token'],
+      [['gho', body].join('_'), 'GitHub OAuth token'],
+      ...['a', 'b', 'p', 'r'].map((c): [string, string] => [`xox${c}-${body}`, 'Slack token']),
+    ]
+    for (const [token, rule] of cases) expect(rules(`token ${token}`), token).toEqual([rule])
+    expect(rules('the sk-ant- prefix and ghp_ tokens')).toEqual([])
   })
 
   it('flags an email address unless it is a placeholder or a no-reply sender', () => {

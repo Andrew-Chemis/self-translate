@@ -3,7 +3,7 @@ import { escapeUri, presignTranscribeUrl } from '../server/services/transcribeUr
 
 const credentials = {
   accessKeyId: 'TESTACCESSKEYID0000',
-  secretAccessKey: 'example/secret+key/EXAMPLEEXAMPLEEXAMPLE000000000',
+  secretAccessKey: ['example', 'secret+key', 'EXAMPLEEXAMPLEEXAMPLE000000000'].join('/'),
   sessionToken: 'example/session+token==',
 }
 

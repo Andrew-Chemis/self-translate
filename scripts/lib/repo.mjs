@@ -32,10 +32,17 @@ export function readText(file) {
 /** Lockfile hashes and generated files are not scanned. */
 export const SKIP_SCAN = /(^|\/)(pnpm-lock\.yaml|package-lock\.json)$/
 
-const ACCOUNT_ID = /(?<![\w.-])\d{12}(?![\w.-])/g
+const ACCOUNT_ID = /(?<!\d)\d{12}(?!\d)/g
 const AWS_KEY = /\b(?:AKIA|ASIA|AGPA|AIDA|AROA)[0-9A-Z]{16}\b/g
 const PRIVATE_KEY = /-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----/g
-const SECRET_ASSIGN = /aws_secret_access_key\s*[:=]\s*['"]?[A-Za-z0-9/+=]{30,}/gi
+const SECRET_ASSIGN = /secret[_-]?access[_-]?key['"]?\s*[:=]\s*['"]?[A-Za-z0-9/+=]{20,}/gi
+const TOKEN_PREFIXES = [
+  ['Anthropic API key', /\bsk-ant-[A-Za-z0-9_-]{8,}/g],
+  ['GitHub personal access token', /\bghp_[A-Za-z0-9]{8,}/g],
+  ['GitHub fine-grained token', /\bgithub_pat_[A-Za-z0-9_]{8,}/g],
+  ['GitHub OAuth token', /\bgho_[A-Za-z0-9]{8,}/g],
+  ['Slack token', /\bxox[abpr]-[A-Za-z0-9-]{8,}/g],
+]
 const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g
 
 /** Addresses that are fine to commit: placeholders and no-reply senders. */
@@ -60,6 +67,7 @@ export function scanText(text, { accountIds = true } = {}) {
     hit('AWS access key id', AWS_KEY)
     hit('private key', PRIVATE_KEY)
     hit('AWS secret key assignment', SECRET_ASSIGN)
+    for (const [rule, re] of TOKEN_PREFIXES) hit(rule, re)
     hit('email address', EMAIL, (m) => !EMAIL_ALLOW.some((re) => re.test(m)))
   })
   return findings
