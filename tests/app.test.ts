@@ -513,6 +513,17 @@ describe('GET /api/costs', () => {
     expect(body.estimate.perSentenceUsd).toBeGreaterThan(0)
     expect(body.estimate.priceDate).toBe('2026-12-17')
   })
+
+  it('names the configured model and prices it', async () => {
+    const base = setup().deps
+    const { app } = setup({
+      config: { ...base.config, modelId: 'us.anthropic.claude-haiku-4-5-20251001-v1:0' },
+    })
+    const body = await (await app.request('/api/costs')).json()
+    expect(body.estimate.modelId).toBe('us.anthropic.claude-haiku-4-5-20251001-v1:0')
+    expect(body.estimate.modelPriced).toBe(true)
+    expect(body.estimate.lines.map((l: { label: string }) => l.label)).toContain('Claude Haiku 4.5')
+  })
 })
 
 describe('per-IP rate limit', () => {

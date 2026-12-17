@@ -104,6 +104,10 @@ export interface CostsSummary {
     perSentenceUsd: number
     /** Each line is an estimate the owner confirms against the AWS pricing pages. */
     lines: Array<{ label: string; usd: number }>
+    /** The model id the server is configured with (TRANSLATE_MODEL_ID). */
+    modelId: string
+    /** False when no price is listed for that model, so the total leaves it out. */
+    modelPriced: boolean
     priceDate: string
   }
 }

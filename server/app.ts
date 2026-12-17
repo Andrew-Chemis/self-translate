@@ -367,7 +367,7 @@ export function createApp(deps: AppDeps): Hono {
         recordingsTotal: presignCaps.total,
         examplesTotal: exampleCaps.total,
       },
-      estimate: estimateCostPerSentence(),
+      estimate: estimateCostPerSentence(deps.config.modelId),
     }
     c.header('Cache-Control', 'public, max-age=30')
     return c.json(body)

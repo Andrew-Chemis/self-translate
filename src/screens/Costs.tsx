@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { CostsSummary } from '../../shared/types.ts'
+import { Skeleton } from '../components/Skeleton.tsx'
 import { getCosts } from '../lib/api.ts'
 
 const usd = (n: number) => `$${n.toFixed(n < 0.01 ? 5 : 3)}`
@@ -30,7 +31,7 @@ export function Costs({ onBack }: { onBack: () => void }) {
           {error}
         </p>
       )}
-      {!costs && !error && <p className="muted">Loading</p>}
+      {!costs && !error && <Skeleton />}
       {costs && (
         <>
           <h3>Today ({costs.day})</h3>
@@ -79,6 +80,11 @@ export function Costs({ onBack }: { onBack: () => void }) {
               </tr>
             </tbody>
           </table>
+          <p className="muted small">
+            Translation model: <code>{costs.estimate.modelId}</code>
+            {costs.estimate.modelPriced ? '' : ' (no price listed, so it is left out of the total)'}
+            .
+          </p>
           <p className="muted small">
             This is an estimate from list prices dated {costs.estimate.priceDate}, for a six second
             recording and a short sentence, not a measured bill. A sentence typed instead of spoken

@@ -1,4 +1,5 @@
 import type { CostsSummary } from '../shared/types.ts'
+import { DEFAULT_MODEL_ID } from './config.ts'
 
 /**
  * Every price below is an estimate as of 2026-12-17 that the owner confirms against the AWS
@@ -17,6 +18,12 @@ export const CLAUDE_HAIKU_5_5_INPUT_USD_PER_TOKEN = 1 / 1_000_000
 /** https://aws.amazon.com/bedrock/pricing/ (Claude Haiku 5.5, output, 5 USD per 1M tokens). Estimate. */
 export const CLAUDE_HAIKU_5_5_OUTPUT_USD_PER_TOKEN = 5 / 1_000_000
 
+/** https://aws.amazon.com/bedrock/pricing/ (Claude Haiku 4.5, input, 1 USD per 1M tokens). Estimate, 2026-12-17. */
+export const CLAUDE_HAIKU_4_5_INPUT_USD_PER_TOKEN = 1 / 1_000_000
+
+/** https://aws.amazon.com/bedrock/pricing/ (Claude Haiku 4.5, output, 5 USD per 1M tokens). Estimate, 2026-12-17. */
+export const CLAUDE_HAIKU_4_5_OUTPUT_USD_PER_TOKEN = 5 / 1_000_000
+
 export const PRICE_DATE = '2026-12-17'
 
 /** What one typical spoken sentence uses; measured figures replace these after a live week. */
@@ -30,8 +37,39 @@ export const TYPICAL_SENTENCE = {
   modelOutputTokens: 500,
 }
 
-export function estimateCostPerSentence(): CostsSummary['estimate'] {
+interface ModelPrice {
+  /** Matched against the Bedrock model id, which may carry a region prefix and a version suffix. */
+  pattern: RegExp
+  label: string
+  inputPerToken: number
+  outputPerToken: number
+}
+
+export const MODEL_PRICES: ReadonlyArray<ModelPrice> = [
+  {
+    pattern: /claude-haiku-5-5/,
+    label: 'Claude Haiku 5.5',
+    inputPerToken: CLAUDE_HAIKU_5_5_INPUT_USD_PER_TOKEN,
+    outputPerToken: CLAUDE_HAIKU_5_5_OUTPUT_USD_PER_TOKEN,
+  },
+  {
+    pattern: /claude-haiku-4-5/,
+    label: 'Claude Haiku 4.5',
+    inputPerToken: CLAUDE_HAIKU_4_5_INPUT_USD_PER_TOKEN,
+    outputPerToken: CLAUDE_HAIKU_4_5_OUTPUT_USD_PER_TOKEN,
+  },
+]
+
+export function priceForModel(modelId: string): ModelPrice | null {
+  return MODEL_PRICES.find((p) => p.pattern.test(modelId)) ?? null
+}
+
+/** The model line prices the configured model; an unlisted model shows its id and no price. */
+export function estimateCostPerSentence(
+  modelId: string = DEFAULT_MODEL_ID,
+): CostsSummary['estimate'] {
   const t = TYPICAL_SENTENCE
+  const price = priceForModel(modelId)
   const lines = [
     {
       label: 'Transcribe streaming',
@@ -39,15 +77,17 @@ export function estimateCostPerSentence(): CostsSummary['estimate'] {
     },
     { label: 'Polly neural', usd: t.pollyChars * t.pollyCalls * POLLY_NEURAL_USD_PER_CHAR },
     {
-      label: 'Claude Haiku 5.5',
-      usd:
-        t.modelInputTokens * CLAUDE_HAIKU_5_5_INPUT_USD_PER_TOKEN +
-        t.modelOutputTokens * CLAUDE_HAIKU_5_5_OUTPUT_USD_PER_TOKEN,
+      label: price?.label ?? `${modelId} (no price listed)`,
+      usd: price
+        ? t.modelInputTokens * price.inputPerToken + t.modelOutputTokens * price.outputPerToken
+        : 0,
     },
   ]
   return {
     perSentenceUsd: lines.reduce((sum, l) => sum + l.usd, 0),
     lines,
+    modelId,
+    modelPriced: price !== null,
     priceDate: PRICE_DATE,
   }
 }
