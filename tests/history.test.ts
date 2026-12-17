@@ -18,6 +18,9 @@ function row(over: Partial<PhraseRow>): PhraseRow {
     practice_again: false,
     created_at: '2026-12-16T00:00:00Z',
     last_practiced_at: null,
+    practice_count: 0,
+    interval_days: 0,
+    next_review_at: null,
     ...over,
   }
 }

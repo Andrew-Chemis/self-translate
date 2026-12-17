@@ -14,7 +14,7 @@ export interface BuildStep {
 }
 
 /** Back-chaining: the last chunk, then the last two, and so on to the whole sentence. */
-export function buildUpSteps(chunks: ReadonlyArray<Span>): BuildStep[] {
+export function buildUpSteps(chunks: ReadonlyArray<Span>, rate = 1): BuildStep[] {
   const last = chunks[chunks.length - 1]
   if (!last) return []
   const steps: BuildStep[] = []
@@ -25,36 +25,58 @@ export function buildUpSteps(chunks: ReadonlyArray<Span>): BuildStep[] {
       from,
       to: chunks.length - 1,
       span,
-      pauseMs: Math.round((span.endMs - span.startMs) * PAUSE_FACTOR) + PAUSE_EXTRA_MS,
+      // Slow playback takes longer to hear and to say back, so the pause stretches with it.
+      pauseMs: Math.round(((span.endMs - span.startMs) * PAUSE_FACTOR + PAUSE_EXTRA_MS) / rate),
     })
   }
   return steps
 }
 
-/** A cancel switch that also wakes a sleep in progress. */
+export type Wake = 'elapsed' | 'continue' | 'repeat' | 'cancelled'
+
+/** A cancel switch that also wakes a wait in progress, and tells it why. */
 export class Canceller {
   cancelled = false
-  private wake: (() => void) | null = null
+  private wake: ((why: Wake) => void) | null = null
 
   cancel(): void {
     this.cancelled = true
-    this.wake?.()
+    this.wake?.('cancelled')
+  }
+
+  /** Ends a wait early so the next step starts. Does nothing when nothing is waiting. */
+  proceed(): void {
+    this.wake?.('continue')
+  }
+
+  /** Ends a wait early so the same step plays again. Does nothing when nothing is waiting. */
+  again(): void {
+    this.wake?.('repeat')
+  }
+
+  /** Resolves after `ms` (or only when woken, if `ms` is null), or at once when cancelled. */
+  wait(ms: number | null): Promise<Wake> {
+    if (this.cancelled) return Promise.resolve('cancelled')
+    return new Promise((resolve) => {
+      const timer =
+        ms === null
+          ? undefined
+          : setTimeout(() => {
+              this.wake = null
+              resolve('elapsed')
+            }, ms)
+      this.wake = (why) => {
+        clearTimeout(timer)
+        this.wake = null
+        resolve(why)
+      }
+    })
   }
 
   /** Resolves true after `ms`, or false at once if cancelled. */
-  sleep(ms: number): Promise<boolean> {
-    if (this.cancelled) return Promise.resolve(false)
-    return new Promise((resolve) => {
-      const timer = setTimeout(() => {
-        this.wake = null
-        resolve(true)
-      }, ms)
-      this.wake = () => {
-        clearTimeout(timer)
-        this.wake = null
-        resolve(false)
-      }
-    })
+  async sleep(ms: number): Promise<boolean> {
+    const why = await this.wait(ms)
+    return why === 'elapsed' || why === 'continue'
   }
 }
 
@@ -65,19 +87,26 @@ export async function runBuildUp(opts: {
   play(span: Span): Promise<PlayEnd>
   cancel: Canceller
   onStep(step: number | null, phase: BuildPhase | null): void
+  /** True waits for a tap (proceed or again) instead of the timer. Read at each step. */
+  manual?: () => boolean
 }): Promise<'done' | 'stopped'> {
-  const { steps, play, cancel, onStep } = opts
-  for (const [i, step] of steps.entries()) {
+  const { steps, play, cancel, onStep, manual } = opts
+  let i = 0
+  while (i < steps.length) {
+    const step = steps[i] as BuildStep
     if (cancel.cancelled) break
     onStep(i, 'listen')
     const end = await play(step.span)
     if (end !== 'done' || cancel.cancelled) break
     onStep(i, 'repeat')
-    if (!(await cancel.sleep(step.pauseMs))) break
+    const why = await cancel.wait(manual?.() ? null : step.pauseMs)
+    if (why === 'cancelled') break
+    if (why === 'repeat') continue
     if (i === steps.length - 1) {
       onStep(null, null)
       return 'done'
     }
+    i += 1
   }
   onStep(null, null)
   return 'stopped'

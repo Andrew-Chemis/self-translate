@@ -106,3 +106,46 @@ describe('rows from History', () => {
     expect(rowTimings(row)).toBeNull()
   })
 })
+
+describe('speed in build up', () => {
+  it('stretches the repeat pause by the rate', () => {
+    expect(buildUpSteps(chunks, 0.5).map((s) => s.pauseMs)).toEqual([3000, 4500, 6000])
+  })
+
+  it('repeats a step on request and moves on when told to continue', async () => {
+    vi.useFakeTimers()
+    const cancel = new Canceller()
+    const log: string[] = []
+    const result = runBuildUp({
+      steps: buildUpSteps(chunks),
+      play: async (span) => {
+        log.push(`play ${span.startMs}`)
+        return 'done'
+      },
+      cancel,
+      onStep: (step, phase) => phase === 'repeat' && log.push(`repeat ${step}`),
+      manual: () => true,
+    })
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(log).toEqual(['play 1000', 'repeat 0'])
+    cancel.again()
+    await vi.advanceTimersByTimeAsync(0)
+    cancel.proceed()
+    await vi.advanceTimersByTimeAsync(0)
+    cancel.proceed()
+    await vi.advanceTimersByTimeAsync(0)
+    cancel.proceed()
+    expect(await result).toBe('done')
+    expect(log).toEqual([
+      'play 1000',
+      'repeat 0',
+      'play 1000',
+      'repeat 0',
+      'play 500',
+      'repeat 1',
+      'play 0',
+      'repeat 2',
+    ])
+    vi.useRealTimers()
+  })
+})

@@ -58,6 +58,12 @@ export interface PhraseRow {
   practice_again: boolean
   created_at: string
   last_practiced_at: string | null
+  /** Times Build up finished or Compare played. */
+  practice_count: number
+  /** Review interval in days: 0 before the first grade, then 1 to 60. */
+  interval_days: number
+  /** When the phrase is due again; null until it is first graded. */
+  next_review_at: string | null
 }
 
 export type ApiErrorCode =

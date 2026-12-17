@@ -3,6 +3,8 @@ export type LangCode = 'ja' | 'es'
 export interface LanguageConfig {
   code: LangCode
   label: string
+  /** The language's own name, for the header toggle. */
+  nativeLabel: string
   bcp47: string
   pollyLanguageCode: string
   pollyVoiceId: string
@@ -15,6 +17,7 @@ export const LANGUAGES: Record<LangCode, LanguageConfig> = {
   ja: {
     code: 'ja',
     label: 'Japanese',
+    nativeLabel: '日本語',
     bcp47: 'ja-JP',
     pollyLanguageCode: 'ja-JP',
     pollyVoiceId: 'Kazuha',
@@ -28,6 +31,7 @@ export const LANGUAGES: Record<LangCode, LanguageConfig> = {
   es: {
     code: 'es',
     label: 'Spanish',
+    nativeLabel: 'Español',
     bcp47: 'es-US',
     pollyLanguageCode: 'es-US',
     pollyVoiceId: 'Lupe',
