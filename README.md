@@ -2,7 +2,7 @@
 
 Learn a language by translating your own sentences. Say one or two English sentences, see the live transcript, then get the translation in Japanese or Spanish: a natural version, a literal word-order version, a word-by-word gloss (with kana reading and romaji for Japanese), and audio in a neural voice. Play it, play it slowly, build it up phrase by phrase, record yourself repeating it, and listen to your attempt next to the target. Switch a phrase to **Say it** to say or type it from the English and get a meaning check plus the words the speech engine recognised (a transcript check, not a pronunciation score). Phrases are saved privately per account and come back for spaced review.
 
-Live app: TBD (the first deploy prints the URL; `scripts/first-deploy.sh` and the `deploy.yml` workflow use it)
+Live app: https://self-translate.amplify.app
 
 Built for the AWS "Amplify Your Ideas" competition. Tag: **#AWSAmplifyCompetition**. Category: **#daily-life-enhancement**.
 
