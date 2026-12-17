@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { authErrorMessage, resetPassword, type AuthError } from '../lib/account.ts'
+import { Notice } from '../components/Notice.tsx'
 
 /**
  * The page the reset link lands on: the backend sends the user here with ?token= added.
@@ -43,9 +44,9 @@ export function ResetPassword({ onDone }: { onDone: () => void }) {
     return (
       <section className="card">
         <h2>Password changed</h2>
-        <p role="status" className="notice">
+        <Notice>
           Your password was changed and you were signed out everywhere. Sign in with the new one.
-        </p>
+        </Notice>
         <button className="btn primary wide" onClick={onDone}>
           Go to sign in
         </button>

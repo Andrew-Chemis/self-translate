@@ -12,7 +12,10 @@ export function Notice({
 }) {
   return (
     <div className={kind === 'error' ? 'notice-box error-box' : 'notice-box'}>
-      <p role={kind === 'error' ? 'alert' : 'status'} className={kind === 'error' ? 'error' : ''}>
+      <p
+        role={kind === 'error' ? 'alert' : 'status'}
+        className={kind === 'error' ? 'error' : 'notice'}
+      >
         {children}
       </p>
       {onRetry && (

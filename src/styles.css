@@ -660,10 +660,6 @@ table.costs td {
   border-color: var(--brand);
 }
 
-.sayit-prompt {
-  font-size: 1.15rem;
-  margin: 8px 0;
-}
 .grade {
   font-size: 1.6rem;
   font-weight: 700;

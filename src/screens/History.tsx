@@ -22,6 +22,7 @@ import {
 import { MASTERY_LABEL, isDue, masteryState, sortByDue } from '../lib/review.ts'
 import { buildSentence, scriptLang } from '../lib/script.ts'
 import { playInMode } from '../lib/speed.ts'
+import { Notice } from '../components/Notice.tsx'
 
 const MAX_SESSION_PHRASES = 100
 
@@ -329,11 +330,7 @@ export function History({
         <button className="btn" disabled={starting} onClick={() => void startSession()}>
           {starting ? 'Loading' : 'Review due phrases'}
         </button>
-        {notice && (
-          <p role="status" className="notice">
-            {notice}
-          </p>
-        )}
+        {notice && <Notice>{notice}</Notice>}
         <label className="field">
           <span>Search loaded phrases</span>
           <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} />

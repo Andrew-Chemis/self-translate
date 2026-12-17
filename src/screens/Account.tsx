@@ -7,6 +7,7 @@ import {
   type AuthError,
 } from '../lib/account.ts'
 import { getUsage } from '../lib/api.ts'
+import { Notice } from '../components/Notice.tsx'
 
 function ChangePassword() {
   const [current, setCurrent] = useState('')
@@ -60,11 +61,7 @@ function ChangePassword() {
           {busy ? 'Please wait' : 'Change password'}
         </button>
       </form>
-      {done && (
-        <p role="status" className="notice">
-          Password changed.
-        </p>
-      )}
+      {done && <Notice>Password changed.</Notice>}
       {error && (
         <p role="alert" className="error">
           {error}
@@ -101,9 +98,9 @@ function DeleteAccount() {
         email a confirmation link to your address; nothing is deleted until you open it.
       </p>
       {sent ? (
-        <p role="status" className="notice">
+        <Notice>
           Check your email for the confirmation link. Your account stays as it is until you open it.
-        </p>
+        </Notice>
       ) : confirming ? (
         <div className="row">
           <button className="btn danger" disabled={busy} onClick={() => void send()}>

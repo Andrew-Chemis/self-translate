@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { authErrorMessage, requestPasswordReset, type AuthError } from '../lib/account.ts'
 import { backend } from '../lib/backend.ts'
+import { Notice } from '../components/Notice.tsx'
 
 export type AuthMode = 'sign-in' | 'sign-up' | 'forgot'
 
@@ -110,11 +111,7 @@ export function Auth({
                 : 'Send reset link'}
         </button>
       </form>
-      {notice && (
-        <p role="status" className="notice">
-          {notice}
-        </p>
-      )}
+      {notice && <Notice>{notice}</Notice>}
       {error && (
         <p role="alert" className="error">
           {error}
