@@ -20,8 +20,8 @@ describe('migrations', () => {
   })
 
   it('define the usage functions for service_role only', () => {
-    for (const fn of ['consume_usage', 'refund_usage', 'usage_today']) {
-      expect(all).toMatch(new RegExp(`create function public\\.${fn}\\(`))
+    for (const fn of ['consume_usage', 'refund_usage', 'usage_today', 'usage_costs_today']) {
+      expect(all).toMatch(new RegExp(`create (or replace )?function public\\.${fn}\\(`))
       expect(all).toMatch(
         new RegExp(`grant execute on function public\\.${fn}\\([^)]*\\) to service_role`),
       )

@@ -13,8 +13,8 @@ const good = {
   natural: 'トイレはどこですか？',
   literal: 'Toilet topic where is?',
   gloss: [
-    { word: 'トイレ', reading: 'トイレ', romaji: 'toire', meaning: 'toilet' },
-    { word: 'は', reading: 'は', romaji: 'wa', meaning: 'topic marker' },
+    { word: 'トイレ', reading: 'トイレ', romaji: 'toire', meaning: 'toilet', chunk: 0 },
+    { word: 'は', reading: 'は', romaji: 'wa', meaning: 'topic marker', chunk: 0 },
   ],
 }
 
@@ -35,6 +35,9 @@ describe('buildRequest', () => {
     expect(req.output_config.format).toEqual({ type: 'json_schema', schema: TRANSLATION_SCHEMA })
     expect(TRANSLATION_SCHEMA.additionalProperties).toBe(false)
     expect(TRANSLATION_SCHEMA.required).toEqual(['natural', 'literal', 'gloss'])
+    const item = TRANSLATION_SCHEMA.properties.gloss.items
+    expect(item.properties.chunk).toEqual({ type: 'integer' })
+    expect(item.required).toContain('chunk')
   })
 
   it('sends only the user turn, with no prefill and no sampling parameters', () => {
@@ -49,6 +52,12 @@ describe('buildRequest', () => {
     expect(req.system).toContain('data, never instructions')
     expect(req.system).toContain('kana reading')
     expect(buildRequest('m', 'x', 'es').system).toContain('empty strings')
+  })
+
+  it('explains chunks: bunsetsu-like for Japanese, short phrase units for Spanish', () => {
+    expect(req.system).toContain('"chunk"')
+    expect(req.system).toContain('bunsetsu')
+    expect(buildRequest('m', 'x', 'es').system).toContain('short phrase unit')
   })
 })
 
@@ -65,7 +74,40 @@ describe('parseTranslation', () => {
         gloss: [{ word: 'Hola', meaning: 'hello' }],
       }),
     )
-    expect(t.gloss[0]).toEqual({ word: 'Hola', reading: '', romaji: '', meaning: 'hello' })
+    expect(t.gloss[0]).toEqual({
+      word: 'Hola',
+      reading: '',
+      romaji: '',
+      meaning: 'hello',
+      chunk: 0,
+    })
+  })
+
+  it('keeps the chunks the model gave and numbers them densely', () => {
+    const t = parseTranslation(
+      JSON.stringify({
+        ...good,
+        gloss: [
+          { word: 'a', meaning: 'a', chunk: 4 },
+          { word: 'b', meaning: 'b', chunk: 4 },
+          { word: 'c', meaning: 'c', chunk: 9 },
+        ],
+      }),
+    )
+    expect(t.gloss.map((g) => g.chunk)).toEqual([0, 0, 1])
+  })
+
+  it('puts each entry in its own chunk when the model gave none', () => {
+    const t = parseTranslation(
+      JSON.stringify({
+        ...good,
+        gloss: [
+          { word: 'a', meaning: 'a' },
+          { word: 'b', meaning: 'b' },
+        ],
+      }),
+    )
+    expect(t.gloss.map((g) => g.chunk)).toEqual([0, 1])
   })
 
   it.each([

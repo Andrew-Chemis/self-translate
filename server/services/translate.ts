@@ -2,7 +2,8 @@ import { AnthropicBedrockMantle } from '@anthropic-ai/bedrock-sdk'
 import { ApiError, logProviderError } from '../errors.ts'
 import { bedrockRegion } from '../config.ts'
 import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
-import type { GlossEntry, Translation } from '../../shared/types.ts'
+import { normalizeChunks } from '../../shared/align.ts'
+import type { Translation } from '../../shared/types.ts'
 
 export const TRANSLATION_SCHEMA = {
   type: 'object',
@@ -18,8 +19,9 @@ export const TRANSLATION_SCHEMA = {
           reading: { type: 'string' },
           romaji: { type: 'string' },
           meaning: { type: 'string' },
+          chunk: { type: 'integer' },
         },
-        required: ['word', 'reading', 'romaji', 'meaning'],
+        required: ['word', 'reading', 'romaji', 'meaning', 'chunk'],
         additionalProperties: false,
       },
     },
@@ -58,7 +60,19 @@ export function buildSystemPrompt(lang: LangCode): string {
     `Return "literal": a word-for-word rendering of the natural translation in English, keeping the ${l.label} word order, so the learner sees how the sentence is built.`,
     `Return "gloss": one entry per word or particle of the natural translation, in order. "word" is the ${l.label} token, "meaning" is a short English meaning.`,
     readings,
+    chunkRule(l.label, l.hasReadings),
   ].join('\n')
+}
+
+function chunkRule(label: string, bunsetsu: boolean): string {
+  const unit = bunsetsu
+    ? 'a content word together with the particles that follow it (like a bunsetsu)'
+    : 'a short phrase unit, such as an article with its noun or an auxiliary with its verb'
+  return [
+    `Give each gloss entry an integer "chunk", starting at 0 and rising by 1 per phrase.`,
+    `A chunk is a short phrase a learner can say in one breath: ${unit}.`,
+    `Entries of one chunk are adjacent, and every ${label} word belongs to exactly one chunk.`,
+  ].join(' ')
 }
 
 export function buildRequest(modelId: string, english: string, lang: LangCode) {
@@ -90,7 +104,7 @@ export function parseTranslation(text: string): Translation {
   if (!isString(o.natural) || o.natural.trim() === '') throw new Error('missing natural')
   if (!isString(o.literal)) throw new Error('missing literal')
   if (!Array.isArray(o.gloss)) throw new Error('missing gloss')
-  const gloss: GlossEntry[] = o.gloss.map((g: unknown) => {
+  const gloss = o.gloss.map((g: unknown) => {
     const e = (g ?? {}) as Record<string, unknown>
     if (!isString(e.word) || !isString(e.meaning)) throw new Error('malformed gloss entry')
     return {
@@ -98,9 +112,10 @@ export function parseTranslation(text: string): Translation {
       reading: isString(e.reading) ? e.reading : '',
       romaji: isString(e.romaji) ? e.romaji : '',
       meaning: e.meaning,
+      chunk: e.chunk,
     }
   })
-  return { natural: o.natural.trim(), literal: o.literal.trim(), gloss }
+  return { natural: o.natural.trim(), literal: o.literal.trim(), gloss: normalizeChunks(gloss) }
 }
 
 const MAX_ATTEMPTS = 2

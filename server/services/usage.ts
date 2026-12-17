@@ -1,6 +1,7 @@
 import type { Caps } from '../config.ts'
 
-export type CapReason = 'user' | 'total' | 'anonymous'
+/** 'example' is the shared example budget, whichever of its caps was hit. */
+export type CapReason = 'user' | 'total' | 'anonymous' | 'example'
 
 /** Each kind has its own counters and its own caps. */
 export type UsageKind = 'sentence' | 'presign' | 'example'
@@ -23,6 +24,8 @@ export interface UsageStore {
   refund(owner: string | null, kind?: UsageKind): Promise<void>
   /** Uses counted today for one owner. */
   usedToday(owner: string | null, kind?: UsageKind): Promise<number>
+  /** Today's uses across everyone, per kind. */
+  totalsToday(): Promise<Record<UsageKind, number>>
 }
 
 interface Counters {
@@ -35,7 +38,17 @@ interface Counters {
  * Reference implementation of the cap rules. The SQL function `consume_usage`
  * implements the same rules atomically against `usage_daily`.
  */
-export function decide(counters: Counters, owner: string | null, caps: Caps): UsageDecision {
+export function decide(
+  counters: Counters,
+  owner: string | null,
+  caps: Caps,
+  kind: UsageKind = 'sentence',
+): UsageDecision {
+  const decision = decideCaps(counters, owner, caps)
+  return kind === 'example' && !decision.allowed ? { allowed: false, reason: 'example' } : decision
+}
+
+function decideCaps(counters: Counters, owner: string | null, caps: Caps): UsageDecision {
   if (counters.total >= caps.total) return { allowed: false, reason: 'total' }
   if (owner === null) {
     return counters.anonymous >= caps.anonymous
@@ -82,7 +95,7 @@ export class InMemoryUsageStore implements UsageStore {
     kind: UsageKind = 'sentence',
   ): Promise<UsageDecision> {
     const counters = this.counters(kind)
-    const decision = decide(counters, owner, caps)
+    const decision = decide(counters, owner, caps, kind)
     if (decision.allowed && consume) {
       counters.total += 1
       if (owner === null) counters.anonymous += 1
@@ -104,6 +117,11 @@ export class InMemoryUsageStore implements UsageStore {
     const counters = this.counters(kind)
     return owner === null ? counters.anonymous : (counters.perUser.get(owner) ?? 0)
   }
+
+  async totalsToday(): Promise<Record<UsageKind, number>> {
+    const sum = (kind: UsageKind) => this.counters(kind).total
+    return { sentence: sum('sentence'), presign: sum('presign'), example: sum('example') }
+  }
 }
 
 export const CAP_MESSAGES: Record<CapReason, string> = {
@@ -112,4 +130,6 @@ export const CAP_MESSAGES: Record<CapReason, string> = {
     'The app has reached its daily limit for everyone. It resets at midnight UTC; please try again tomorrow.',
   anonymous:
     'The free try-it limit for today has been used up. Create a free account to keep practising, or come back tomorrow.',
+  example:
+    "Today's shared examples are used up, so no new one can be made. Create a free account to translate your own sentences, or come back tomorrow.",
 }

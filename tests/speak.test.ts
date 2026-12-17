@@ -1,6 +1,11 @@
 import { SynthesizeSpeechCommand } from '@aws-sdk/client-polly'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { buildSynthesizeInput, speak, type PollyLike } from '../server/services/speak.ts'
+import {
+  buildMarksInput,
+  buildSynthesizeInput,
+  speak,
+  type PollyLike,
+} from '../server/services/speak.ts'
 
 afterEach(() => vi.restoreAllMocks())
 
@@ -31,21 +36,75 @@ describe('buildSynthesizeInput', () => {
   })
 })
 
+describe('buildMarksInput', () => {
+  it('asks for json word marks with the same text, voice, engine and language', () => {
+    const marks = buildMarksInput('こんにちは', 'ja')
+    expect(marks).toEqual({
+      ...buildSynthesizeInput('こんにちは', 'ja'),
+      OutputFormat: 'json',
+      SpeechMarkTypes: ['word'],
+    })
+  })
+})
+
+function framed(frames: number): Uint8Array {
+  // MPEG-2 Layer III, 24 kHz, 48 kbps: 144-byte frames of 576 samples.
+  const out = new Uint8Array(frames * 144)
+  for (let i = 0; i < frames; i++) out.set([0xff, 0xf3, 0x64, 0xc0], i * 144)
+  return out
+}
+
 describe('speak', () => {
-  it('sends the command and returns base64 audio with the voice', async () => {
-    const { polly, send } = pollyReturning(Uint8Array.from([0xff, 0xfb, 0x90]))
+  const markLines = ['{"time":0,"type":"word","start":0,"end":15,"value":"こんにちは"}', ''].join(
+    '\n',
+  )
+
+  function pollyWith(audio: Uint8Array, marks: string | Error) {
+    const send = vi.fn(async (cmd: SynthesizeSpeechCommand) => {
+      if (cmd.input.OutputFormat === 'json') {
+        if (marks instanceof Error) throw marks
+        return {
+          AudioStream: { transformToByteArray: async () => new TextEncoder().encode(marks) },
+        }
+      }
+      return { AudioStream: { transformToByteArray: async () => audio } }
+    })
+    return { polly: { send } as PollyLike, send }
+  }
+
+  it('returns base64 audio, its duration and the word marks from a second call', async () => {
+    const audio = framed(100)
+    const { polly, send } = pollyWith(audio, markLines)
     const result = await speak(polly, 'こんにちは', 'ja')
     expect(result).toEqual({
-      audioBase64: Buffer.from([0xff, 0xfb, 0x90]).toString('base64'),
+      audioBase64: Buffer.from(audio).toString('base64'),
       voiceId: 'Kazuha',
+      marks: [{ time: 0, start: 0, end: 15, value: 'こんにちは' }],
+      durationMs: 2400,
     })
-    const command = send.mock.calls[0]?.[0]
-    expect(command).toBeInstanceOf(SynthesizeSpeechCommand)
-    expect(command?.input).toMatchObject({
+    expect(send).toHaveBeenCalledTimes(2)
+    expect(send.mock.calls[0]?.[0]).toBeInstanceOf(SynthesizeSpeechCommand)
+    expect(send.mock.calls[0]?.[0].input).toMatchObject({ OutputFormat: 'mp3', VoiceId: 'Kazuha' })
+    expect(send.mock.calls[1]?.[0].input).toMatchObject({
+      OutputFormat: 'json',
+      SpeechMarkTypes: ['word'],
+      Text: 'こんにちは',
       Engine: 'neural',
-      OutputFormat: 'mp3',
-      VoiceId: 'Kazuha',
     })
+  })
+
+  it('still returns the audio, with null marks, when the marks call fails', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { polly } = pollyWith(framed(10), new Error('boom'))
+    const result = await speak(polly, 'x', 'ja')
+    expect(result.marks).toBeNull()
+    expect(result.audioBase64).not.toBe('')
+    expect(spy).toHaveBeenCalled()
+  })
+
+  it('estimates the duration from the byte count when the MP3 header is unreadable', async () => {
+    const { polly } = pollyWith(new Uint8Array(6000), markLines)
+    expect((await speak(polly, 'x', 'ja')).durationMs).toBe(1000)
   })
 
   it('logs the failure and raises a speech_failed error', async () => {

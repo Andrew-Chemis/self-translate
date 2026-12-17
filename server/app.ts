@@ -1,11 +1,32 @@
-import { Hono } from 'hono'
+import { Hono, type Context, type Next } from 'hono'
 import type { ServerConfig } from './config.ts'
 import { ApiError, describeProviderError, logProviderError } from './errors.ts'
-import type { BackendStatus, PhraseInsert, UserDbFactory, UserSession } from './services/db.ts'
+import { estimateCostPerSentence } from './costs.ts'
+import { clientIp, createIpLimiter } from './rateLimit.ts'
+import type {
+  BackendStatus,
+  ExampleStore,
+  PhraseInsert,
+  UserDbFactory,
+  UserSession,
+} from './services/db.ts'
 import type { SpeechResult } from './services/speak.ts'
-import { CAP_MESSAGES, type UsageKind, type UsageStore } from './services/usage.ts'
+import {
+  CAP_MESSAGES,
+  type UsageDecision,
+  type UsageKind,
+  type UsageStore,
+} from './services/usage.ts'
 import { isLangCode, LANGUAGES, MAX_ENGLISH_CHARS, type LangCode } from '../shared/languages.ts'
-import type { ApiErrorBody, PhraseResult, Translation, UsageSummary } from '../shared/types.ts'
+import { alignTimings, normalizeChunks } from '../shared/align.ts'
+import type {
+  ApiErrorBody,
+  CostsSummary,
+  GlossEntry,
+  PhraseResult,
+  Translation,
+  UsageSummary,
+} from '../shared/types.ts'
 
 export interface AppDeps {
   config: ServerConfig
@@ -13,8 +34,39 @@ export interface AppDeps {
   speak(text: string, lang: LangCode): Promise<SpeechResult>
   presignTranscribe(): Promise<string>
   usage: UsageStore
+  examples: ExampleStore
   users: UserDbFactory
   pingBackend(): Promise<BackendStatus>
+  /** Clock for the per-IP limiter; tests inject one. */
+  now?: () => number
+}
+
+const AUDIO_FAILED_WARNING =
+  'The translation is ready, but the audio could not be made. Tap Retry audio to try again.'
+const MAX_NATURAL_CHARS = 600
+const MAX_GLOSS_ENTRIES = 100
+
+/** One structured line per cap hit: which counter and which cap, never who. */
+function throwCap(kind: UsageKind, reason: NonNullable<UsageDecision['reason']>): never {
+  console.warn(JSON.stringify({ event: 'cap_hit', kind, scope: reason }))
+  throw new ApiError(`cap_${reason}`, 429, CAP_MESSAGES[reason])
+}
+
+function readGloss(value: unknown): GlossEntry[] | null {
+  if (!Array.isArray(value) || value.length > MAX_GLOSS_ENTRIES) return null
+  const entries: Array<Omit<GlossEntry, 'chunk'> & { chunk?: unknown }> = []
+  for (const g of value) {
+    const e = (g ?? {}) as Record<string, unknown>
+    if (typeof e.word !== 'string' || typeof e.meaning !== 'string') return null
+    entries.push({
+      word: e.word,
+      meaning: e.meaning,
+      reading: typeof e.reading === 'string' ? e.reading : '',
+      romaji: typeof e.romaji === 'string' ? e.romaji : '',
+      chunk: e.chunk,
+    })
+  }
+  return normalizeChunks(entries)
 }
 
 function bearer(header: string | undefined): string | null {
@@ -24,6 +76,21 @@ function bearer(header: string | undefined): string | null {
 
 export function createApp(deps: AppDeps): Hono {
   const app = new Hono()
+  const limiter = createIpLimiter(deps.config.ipRequestsPerMinute, deps.now)
+
+  const limitByIp = async (c: Context, next: Next) => {
+    if (!limiter.take(clientIp(c.req.header('x-forwarded-for')))) {
+      throw new ApiError(
+        'rate_limited',
+        429,
+        'Too many requests from your connection. Wait a minute and try again.',
+      )
+    }
+    await next()
+  }
+  for (const path of ['/api/phrases', '/api/examples', '/api/transcribe-url', '/api/speech']) {
+    app.use(path, limitByIp)
+  }
 
   async function sessionFrom(authorization: string | undefined): Promise<UserSession | null> {
     const jwt = bearer(authorization)
@@ -36,11 +103,13 @@ export function createApp(deps: AppDeps): Hono {
     return c.json({ ok: backend !== 'down', backend }, backend === 'down' ? 503 : 200)
   })
 
-  /** Translate and speak one sentence; the caller has already paid for a slot. */
-  async function runPipeline(english: string, lang: LangCode): Promise<PhraseResult> {
-    const translation = await deps.translate(english, lang)
-    const speech = await deps.speak(translation.natural, lang)
-    return {
+  /** Speech for a translation; a speech failure keeps the translation and flags the audio. */
+  async function withAudio(
+    english: string,
+    lang: LangCode,
+    translation: Translation,
+  ): Promise<PhraseResult> {
+    const base = {
       id: null,
       saved: false,
       target_lang: lang,
@@ -48,8 +117,58 @@ export function createApp(deps: AppDeps): Hono {
       natural: translation.natural,
       literal: translation.literal,
       gloss: translation.gloss,
+    }
+    let speech: SpeechResult
+    try {
+      speech = await deps.speak(translation.natural, lang)
+    } catch (err) {
+      if (!(err instanceof ApiError) || err.code !== 'speech_failed') throw err
+      return {
+        ...base,
+        voice_id: LANGUAGES[lang].pollyVoiceId,
+        audio_mp3: '',
+        timings: null,
+        audio_failed: true,
+        warning: AUDIO_FAILED_WARNING,
+      }
+    }
+    return {
+      ...base,
       voice_id: speech.voiceId || LANGUAGES[lang].pollyVoiceId,
       audio_mp3: speech.audioBase64,
+      timings: alignTimings(
+        translation.natural,
+        translation.gloss,
+        speech.marks,
+        speech.durationMs,
+      ),
+    }
+  }
+
+  /** Translate and speak one sentence; the caller has already paid for a slot. */
+  async function runPipeline(english: string, lang: LangCode): Promise<PhraseResult> {
+    return withAudio(english, lang, await deps.translate(english, lang))
+  }
+
+  /** Saves a finished phrase to the signed-in user's history, or notes why it was not. */
+  async function saveFor(session: UserSession | null, result: PhraseResult): Promise<void> {
+    if (!session || result.audio_failed) return
+    const row: PhraseInsert = {
+      target_lang: result.target_lang,
+      english: result.english,
+      natural_text: result.natural,
+      literal_text: result.literal,
+      gloss: result.gloss,
+      timings: result.timings,
+      voice_id: result.voice_id,
+      audio_mp3: result.audio_mp3,
+    }
+    const saved = await session.insertPhrase(row)
+    if (saved) {
+      result.id = saved.id
+      result.saved = true
+    } else {
+      result.warning = 'The phrase could not be saved to your history, but here is the result.'
     }
   }
 
@@ -76,13 +195,9 @@ export function createApp(deps: AppDeps): Hono {
     const owner = session?.userId ?? null
     // Recording is pointless for someone who cannot translate afterwards.
     const sentence = await deps.usage.check(owner, deps.config.caps, false)
-    if (!sentence.allowed && sentence.reason) {
-      throw new ApiError(`cap_${sentence.reason}`, 429, CAP_MESSAGES[sentence.reason])
-    }
+    if (!sentence.allowed && sentence.reason) throwCap('sentence', sentence.reason)
     const decision = await deps.usage.check(owner, deps.config.presignCaps, true, 'presign')
-    if (!decision.allowed && decision.reason) {
-      throw new ApiError(`cap_${decision.reason}`, 429, CAP_MESSAGES[decision.reason])
-    }
+    if (!decision.allowed && decision.reason) throwCap('presign', decision.reason)
     try {
       const url = await deps.presignTranscribe()
       c.header('Cache-Control', 'no-store')
@@ -124,21 +239,43 @@ export function createApp(deps: AppDeps): Hono {
     const cached = exampleCache.get(key)
     if (cached) return c.json(await cached)
 
-    // A miss spends the examples' own small budget, never the anonymous sentence cap.
-    const decision = await deps.usage.check(null, deps.config.exampleCaps, true, 'example')
-    if (!decision.allowed && decision.reason) {
-      throw new ApiError(`cap_${decision.reason}`, 429, CAP_MESSAGES[decision.reason])
-    }
-    const pending = runPipeline(english, lang)
+    const pending = loadExample(lang, index, english)
     exampleCache.set(key, pending)
     try {
-      return c.json(await pending)
+      const result = await pending
+      // A translation without audio is not worth keeping for every later visitor.
+      if (result.audio_failed) exampleCache.delete(key)
+      return c.json(result)
     } catch (err) {
       exampleCache.delete(key)
-      await refundUnlessRefused(null, 'example', err)
       throw err
     }
   })
+
+  /** Stored example, else a fresh one that spends the examples' own budget, never the anonymous cap. */
+  async function loadExample(
+    lang: LangCode,
+    index: number,
+    english: string,
+  ): Promise<PhraseResult> {
+    const stored = await deps.examples.get(lang, index)
+    if (stored) return stored
+    const decision = await deps.usage.check(null, deps.config.exampleCaps, true, 'example')
+    if (!decision.allowed && decision.reason) throwCap('example', decision.reason)
+    let result: PhraseResult
+    try {
+      result = await runPipeline(english, lang)
+    } catch (err) {
+      await refundUnlessRefused(null, 'example', err)
+      throw err
+    }
+    if (result.audio_failed) {
+      await deps.usage.refund(null, 'example')
+    } else {
+      await deps.examples.put(lang, index, result)
+    }
+    return result
+  }
 
   app.get('/api/usage', async (c) => {
     const session = await sessionFrom(c.req.header('authorization'))
@@ -167,9 +304,7 @@ export function createApp(deps: AppDeps): Hono {
 
     const session = await sessionFrom(c.req.header('authorization'))
     const decision = await deps.usage.check(session?.userId ?? null, deps.config.caps, true)
-    if (!decision.allowed && decision.reason) {
-      throw new ApiError(`cap_${decision.reason}`, 429, CAP_MESSAGES[decision.reason])
-    }
+    if (!decision.allowed && decision.reason) throwCap('sentence', decision.reason)
 
     const owner = session?.userId ?? null
     let result: PhraseResult
@@ -180,25 +315,66 @@ export function createApp(deps: AppDeps): Hono {
       throw err
     }
 
-    if (session) {
-      const row: PhraseInsert = {
-        target_lang: result.target_lang,
-        english: result.english,
-        natural_text: result.natural,
-        literal_text: result.literal,
-        gloss: result.gloss,
-        voice_id: result.voice_id,
-        audio_mp3: result.audio_mp3,
-      }
-      const saved = await session.insertPhrase(row)
-      if (saved) {
-        result.id = saved.id
-        result.saved = true
-      } else {
-        result.warning = 'The phrase could not be saved to your history, but here is the result.'
-      }
-    }
+    await saveFor(session, result)
     return c.json(result)
+  })
+
+  // Retry the audio of a translation whose speech failed; it costs one sentence slot, given
+  // back if the audio fails again.
+  app.post('/api/speech', async (c) => {
+    const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null
+    const english = typeof body?.english === 'string' ? body.english.trim() : ''
+    const natural = typeof body?.natural === 'string' ? body.natural.trim() : ''
+    const literal = typeof body?.literal === 'string' ? body.literal : ''
+    const gloss = readGloss(body?.gloss)
+    if (
+      !english ||
+      english.length > MAX_ENGLISH_CHARS ||
+      !natural ||
+      natural.length > MAX_NATURAL_CHARS ||
+      literal.length > 2 * MAX_NATURAL_CHARS ||
+      !gloss ||
+      !isLangCode(body?.targetLang)
+    ) {
+      throw new ApiError('bad_request', 400, 'That phrase cannot be spoken.')
+    }
+    const lang = body.targetLang
+    const session = await sessionFrom(c.req.header('authorization'))
+    const owner = session?.userId ?? null
+    const decision = await deps.usage.check(owner, deps.config.caps, true)
+    if (!decision.allowed && decision.reason) throwCap('sentence', decision.reason)
+
+    const result = await withAudio(english, lang, { natural, literal, gloss }).catch(
+      async (err: unknown) => {
+        await deps.usage.refund(owner, 'sentence')
+        throw err
+      },
+    )
+    if (result.audio_failed) {
+      await deps.usage.refund(owner, 'sentence')
+      throw new ApiError('speech_failed', 502, 'Could not generate the audio. Try again.')
+    }
+    await saveFor(session, result)
+    return c.json(result)
+  })
+
+  app.get('/api/costs', async (c) => {
+    const totals = await deps.usage.totalsToday()
+    const { caps, presignCaps, exampleCaps } = deps.config
+    const body: CostsSummary = {
+      day: new Date((deps.now ?? Date.now)()).toISOString().slice(0, 10),
+      today: { sentences: totals.sentence, recordings: totals.presign, examples: totals.example },
+      limits: {
+        sentencesPerUser: caps.perUser,
+        sentencesAnonymous: caps.anonymous,
+        sentencesTotal: caps.total,
+        recordingsTotal: presignCaps.total,
+        examplesTotal: exampleCaps.total,
+      },
+      estimate: estimateCostPerSentence(),
+    }
+    c.header('Cache-Control', 'public, max-age=30')
+    return c.json(body)
   })
 
   app.onError((err, c) => {

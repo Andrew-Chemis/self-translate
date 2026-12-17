@@ -2,7 +2,12 @@ import { serve } from '@hono/node-server'
 import { fromNodeProviderChain } from '@aws-sdk/credential-providers'
 import { createApp } from './app.ts'
 import { loadConfig } from './config.ts'
-import { createBackendPing, createSqlUsageStore, createUserDbFactory } from './services/db.ts'
+import {
+  createBackendPing,
+  createSqlExampleStore,
+  createSqlUsageStore,
+  createUserDbFactory,
+} from './services/db.ts'
 import { createPolly, speak } from './services/speak.ts'
 import { createBedrockClient, translate } from './services/translate.ts'
 import { presignTranscribeUrl } from './services/transcribeUrl.ts'
@@ -23,6 +28,7 @@ const app = createApp({
       expiresInSeconds: config.presignExpirySeconds,
     }),
   usage: createSqlUsageStore(config),
+  examples: createSqlExampleStore(config),
   users: createUserDbFactory(config),
   pingBackend: createBackendPing(config),
 })

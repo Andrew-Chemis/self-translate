@@ -16,6 +16,8 @@ export interface ServerConfig {
   backendUrl: string
   publishableKey: string
   presignExpirySeconds: number
+  /** Requests a minute per client IP on the paid endpoints; 0 turns the limit off. */
+  ipRequestsPerMinute: number
 }
 
 export const DEFAULT_MODEL_ID = 'anthropic.claude-haiku-5-5'
@@ -49,6 +51,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     },
     backendUrl: env.AMPLIFY_BACKEND_URL ?? '',
     publishableKey: env.AMPLIFY_BACKEND_PUBLISHABLE_KEY ?? '',
+    ipRequestsPerMinute: intFromEnv(env.RATE_LIMIT_PER_IP_PER_MINUTE, 20),
     presignExpirySeconds: Math.min(60, Math.max(15, intFromEnv(env.PRESIGN_EXPIRY_SECONDS, 60))),
   }
 }

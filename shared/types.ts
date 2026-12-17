@@ -5,6 +5,23 @@ export interface GlossEntry {
   reading: string
   romaji: string
   meaning: string
+  /** 0-based speakable phrase this word belongs to; consecutive entries share a chunk. */
+  chunk: number
+}
+
+/** A span of the sentence audio, in milliseconds from its start. */
+export interface Span {
+  startMs: number
+  endMs: number
+}
+
+export interface Timings {
+  /** One span per gloss entry, in gloss order. */
+  words: Span[]
+  /** One span per chunk, indexed by chunk number. */
+  chunks: Span[]
+  /** True when the spans come from character length, not Polly speech marks. */
+  estimated: boolean
 }
 
 export interface Translation {
@@ -21,8 +38,12 @@ export interface PhraseResult extends Translation {
   target_lang: LangCode
   english: string
   voice_id: string
-  /** Base64-encoded MP3. */
+  /** Base64-encoded MP3; empty when speech failed (see audio_failed). */
   audio_mp3: string
+  /** Null when there is no audio or no gloss to time. */
+  timings: Timings | null
+  /** The translation is real but the audio could not be made; retry through /api/speech. */
+  audio_failed?: boolean
 }
 
 export interface PhraseRow {
@@ -30,6 +51,7 @@ export interface PhraseRow {
   natural_text: string
   literal_text: string
   gloss: GlossEntry[]
+  timings: Timings | null
   target_lang: LangCode
   english: string
   voice_id: string
@@ -44,6 +66,8 @@ export type ApiErrorCode =
   | 'cap_user'
   | 'cap_total'
   | 'cap_anonymous'
+  | 'cap_example'
+  | 'rate_limited'
   | 'refused'
   | 'translate_failed'
   | 'speech_failed'
@@ -63,4 +87,23 @@ export interface UsageSummary {
   used: number
   limit: number
   remaining: number
+}
+
+export interface CostsSummary {
+  /** UTC day the counts cover, yyyy-mm-dd. */
+  day: string
+  today: { sentences: number; recordings: number; examples: number }
+  limits: {
+    sentencesPerUser: number
+    sentencesAnonymous: number
+    sentencesTotal: number
+    recordingsTotal: number
+    examplesTotal: number
+  }
+  estimate: {
+    perSentenceUsd: number
+    /** Each line is an estimate the owner confirms against the AWS pricing pages. */
+    lines: Array<{ label: string; usd: number }>
+    priceDate: string
+  }
 }

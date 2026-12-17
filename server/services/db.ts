@@ -2,6 +2,7 @@ import { createClient, type BackendClient } from '@aws-amplifygen3/backend-clien
 import { fromNodeProviderChain } from '@aws-sdk/credential-providers'
 import type { Caps, ServerConfig } from '../config.ts'
 import { ApiError, logProviderError } from '../errors.ts'
+import type { LangCode } from '../../shared/languages.ts'
 import type { PhraseResult } from '../../shared/types.ts'
 import type { UsageDecision, UsageKind, UsageStore } from './usage.ts'
 
@@ -24,6 +25,7 @@ export interface PhraseInsert {
   natural_text: string
   literal_text: string
   gloss: PhraseResult['gloss']
+  timings: PhraseResult['timings']
   voice_id: string
   audio_mp3: string
 }
@@ -65,10 +67,14 @@ export function createUserDbFactory(config: ServerConfig): UserDbFactory {
  * Server-only client signed with the runtime role's AWS credentials; it bypasses RLS.
  * TODO(verify-gen3): rpc() through the signed client is assumed to run consume_usage as service_role.
  */
-export function createSqlUsageStore(config: ServerConfig): UsageStore {
+function adminClient(config: ServerConfig): () => Db {
   let admin: Db | undefined
-  const getAdmin = () =>
+  return () =>
     (admin ??= createClient(config.backendUrl, { awsCredentialsProvider: fromNodeProviderChain() }))
+}
+
+export function createSqlUsageStore(config: ServerConfig): UsageStore {
+  const getAdmin = adminClient(config)
 
   const unavailable = () =>
     new ApiError(
@@ -112,6 +118,18 @@ export function createSqlUsageStore(config: ServerConfig): UsageStore {
       }
     },
 
+    async totalsToday(): Promise<Record<UsageKind, number>> {
+      try {
+        const res = await getAdmin().rpc('usage_costs_today')
+        if (res.error) throw res.error
+        const d = (res.data ?? {}) as Partial<Record<UsageKind, number>>
+        return { sentence: d.sentence ?? 0, presign: d.presign ?? 0, example: d.example ?? 0 }
+      } catch (err) {
+        logProviderError('usage', err)
+        throw unavailable()
+      }
+    },
+
     async usedToday(owner: string | null, kind: UsageKind = 'sentence'): Promise<number> {
       try {
         const res = await getAdmin().rpc('usage_today', { p_owner: owner, p_kind: kind })
@@ -120,6 +138,51 @@ export function createSqlUsageStore(config: ServerConfig): UsageStore {
       } catch (err) {
         logProviderError('usage', err)
         throw unavailable()
+      }
+    },
+  }
+}
+
+/** Generated example phrases, readable and writable only through the server. */
+export interface ExampleStore {
+  get(lang: LangCode, index: number): Promise<PhraseResult | null>
+  put(lang: LangCode, index: number, result: PhraseResult): Promise<void>
+}
+
+export class InMemoryExampleStore implements ExampleStore {
+  private readonly rows = new Map<string, PhraseResult>()
+  async get(lang: LangCode, index: number) {
+    return this.rows.get(`${lang}:${index}`) ?? null
+  }
+  async put(lang: LangCode, index: number, result: PhraseResult) {
+    this.rows.set(`${lang}:${index}`, result)
+  }
+}
+
+/** A storage failure is logged and treated as a miss or a skipped write, never as a user error. */
+export function createSqlExampleStore(config: ServerConfig): ExampleStore {
+  const admin = adminClient(config)
+  return {
+    async get(lang, index) {
+      try {
+        const res = await admin().rpc('example_get', { p_lang: lang, p_index: index })
+        if (res.error) throw res.error
+        return res.data ? (res.data as PhraseResult) : null
+      } catch (err) {
+        logProviderError('example-get', err)
+        return null
+      }
+    },
+    async put(lang, index, result) {
+      try {
+        const res = await admin().rpc('example_put', {
+          p_lang: lang,
+          p_index: index,
+          p_result: result,
+        })
+        if (res.error) throw res.error
+      } catch (err) {
+        logProviderError('example-put', err)
       }
     },
   }

@@ -2,13 +2,22 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp, type AppDeps } from '../server/app.ts'
 import { loadConfig } from '../server/config.ts'
 import { ApiError } from '../server/errors.ts'
-import type { UserSession } from '../server/services/db.ts'
+import { InMemoryExampleStore, type UserSession } from '../server/services/db.ts'
 import { InMemoryUsageStore } from '../server/services/usage.ts'
 
 const translation = {
   natural: 'こんにちは',
   literal: 'Hello',
-  gloss: [{ word: 'こんにちは', reading: 'こんにちは', romaji: 'konnichiwa', meaning: 'hello' }],
+  gloss: [
+    { word: 'こんにちは', reading: 'こんにちは', romaji: 'konnichiwa', meaning: 'hello', chunk: 0 },
+  ],
+}
+
+const speech = {
+  audioBase64: 'QUJD',
+  voiceId: 'Kazuha',
+  marks: [{ time: 0, start: 0, end: 15, value: 'こんにちは' }],
+  durationMs: 900,
 }
 
 function setup(overrides: Partial<AppDeps> = {}) {
@@ -27,13 +36,15 @@ function setup(overrides: Partial<AppDeps> = {}) {
       caps: { perUser: 2, total: 10, anonymous: 1 },
       presignCaps: { perUser: 3, total: 20, anonymous: 2 },
       exampleCaps: { perUser: 4, total: 4, anonymous: 4 },
+      ipRequestsPerMinute: 0,
     },
     translate: vi.fn(async () => translation),
-    speak: vi.fn(async () => ({ audioBase64: 'QUJD', voiceId: 'Kazuha' })),
+    speak: vi.fn(async () => speech),
     presignTranscribe: vi.fn(
       async () => 'wss://transcribestreaming.us-west-2.amazonaws.com:8443/x',
     ),
     usage: new InMemoryUsageStore(() => '2026-12-16'),
+    examples: new InMemoryExampleStore(),
     users: { open },
     pingBackend: vi.fn(async () => 'ok' as const),
     ...overrides,
@@ -182,15 +193,41 @@ describe('POST /api/phrases', () => {
     expect(deps.speak).not.toHaveBeenCalled()
   })
 
-  it('surfaces a Polly failure as 502', async () => {
-    const { app } = setup({
+  it('returns the translation without audio when Polly fails, and does not save it', async () => {
+    const { app, insertPhrase } = setup({
       speak: vi.fn(async () => {
         throw new ApiError('speech_failed', 502, 'Could not generate the audio.')
       }),
     })
-    const res = await post(app, '/api/phrases', { english: 'Hi', targetLang: 'ja' })
-    expect(res.status).toBe(502)
-    expect((await res.json()).error.code).toBe('speech_failed')
+    const res = await post(app, '/api/phrases', { english: 'Hi', targetLang: 'ja' }, 'good-jwt')
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({
+      natural: 'こんにちは',
+      audio_mp3: '',
+      audio_failed: true,
+      saved: false,
+      timings: null,
+    })
+    expect(insertPhrase).not.toHaveBeenCalled()
+  })
+
+  it('returns word timings from the speech marks with the phrase and saves them', async () => {
+    const { app, insertPhrase } = setup()
+    const body = await (
+      await post(app, '/api/phrases', { english: 'Hi', targetLang: 'ja' }, 'good-jwt')
+    ).json()
+    expect(body.timings).toEqual({
+      words: [{ startMs: 0, endMs: 900 }],
+      chunks: [{ startMs: 0, endMs: 900 }],
+      estimated: false,
+    })
+    expect(insertPhrase).toHaveBeenCalledWith(expect.objectContaining({ timings: body.timings }))
+  })
+
+  it('estimates timings and says so when the speech marks are missing', async () => {
+    const { app } = setup({ speak: vi.fn(async () => ({ ...speech, marks: null })) })
+    const body = await (await post(app, '/api/phrases', { english: 'Hi', targetLang: 'ja' })).json()
+    expect(body.timings.estimated).toBe(true)
   })
 
   it('hides unexpected errors behind a generic 500', async () => {
@@ -280,14 +317,13 @@ describe('refunds after a failed phrase', () => {
     expect((await post(app, '/api/phrases', payload)).status).toBe(200)
   })
 
-  it('gives the slot back when speech fails', async () => {
+  it('keeps the slot when only the speech fails, since the translation was paid for', async () => {
     const speak = vi
       .fn()
       .mockRejectedValueOnce(new ApiError('speech_failed', 502, 'down'))
-      .mockResolvedValue({ audioBase64: 'QUJD', voiceId: 'Kazuha' })
+      .mockResolvedValue(speech)
     const { app } = setup({ speak })
     const payload = { english: 'Hi', targetLang: 'ja' }
-    expect((await post(app, '/api/phrases', payload, 'good-jwt')).status).toBe(502)
     expect((await post(app, '/api/phrases', payload, 'good-jwt')).status).toBe(200)
     expect((await post(app, '/api/phrases', payload, 'good-jwt')).status).toBe(200)
     expect((await post(app, '/api/phrases', payload, 'good-jwt')).status).toBe(429)
@@ -361,6 +397,146 @@ describe('POST /api/examples', () => {
     const { app } = setup({ translate })
     expect((await post(app, '/api/examples', { index: 0, targetLang: 'ja' })).status).toBe(502)
     expect((await post(app, '/api/examples', { index: 0, targetLang: 'ja' })).status).toBe(200)
+  })
+})
+
+describe('examples storage and budget', () => {
+  it('reads a stored example without a model call or a budget slot', async () => {
+    const first = setup()
+    await post(first.app, '/api/examples', { index: 0, targetLang: 'ja' })
+    const store = first.deps.examples
+    // A new instance has an empty in-memory cache but the same store.
+    const second = setup({ examples: store, translate: vi.fn(async () => translation) })
+    const res = await post(second.app, '/api/examples', { index: 0, targetLang: 'ja' })
+    expect(res.status).toBe(200)
+    expect(second.deps.translate).not.toHaveBeenCalled()
+    expect(await second.deps.usage.usedToday(null, 'example')).toBe(0)
+  })
+
+  it('stores a generated example, but not one whose audio failed', async () => {
+    const put = vi.fn(async () => {})
+    const examples = { get: async () => null, put }
+    const failing = setup({
+      examples,
+      speak: vi.fn(async () => {
+        throw new ApiError('speech_failed', 502, 'x')
+      }),
+    })
+    const res = await post(failing.app, '/api/examples', { index: 0, targetLang: 'ja' })
+    expect((await res.json()).audio_failed).toBe(true)
+    expect(put).not.toHaveBeenCalled()
+    expect(await failing.deps.usage.usedToday(null, 'example')).toBe(0)
+
+    const working = setup({ examples })
+    await post(working.app, '/api/examples', { index: 1, targetLang: 'ja' })
+    expect(put).toHaveBeenCalledWith('ja', 1, expect.objectContaining({ natural: 'こんにちは' }))
+  })
+
+  it('answers cap_example with its own message when the example budget is spent', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { app } = setup({ examples: new InMemoryExampleStore() })
+    // Budget is 4; two languages with three examples each give six distinct examples.
+    for (const [lang, index] of [
+      ['ja', 0],
+      ['ja', 1],
+      ['ja', 2],
+      ['es', 0],
+    ] as const) {
+      await post(app, '/api/examples', { index, targetLang: lang })
+    }
+    const res = await post(app, '/api/examples', { index: 1, targetLang: 'es' })
+    expect(res.status).toBe(429)
+    const body = await res.json()
+    expect(body.error.code).toBe('cap_example')
+    expect(body.error.message).toContain('examples')
+    expect(warn).toHaveBeenCalledWith(
+      JSON.stringify({ event: 'cap_hit', kind: 'example', scope: 'example' }),
+    )
+  })
+})
+
+describe('POST /api/speech', () => {
+  const phrase = {
+    english: 'Hello',
+    natural: 'こんにちは',
+    literal: 'Hello',
+    gloss: translation.gloss,
+    targetLang: 'ja',
+  }
+
+  it('retries the audio, saves for a signed-in user and counts one slot', async () => {
+    const { app, insertPhrase, deps } = setup()
+    const res = await post(app, '/api/speech', phrase, 'good-jwt')
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({
+      saved: true,
+      audio_mp3: 'QUJD',
+    })
+    expect(insertPhrase).toHaveBeenCalledOnce()
+    expect(deps.translate).not.toHaveBeenCalled()
+    expect(await deps.usage.usedToday('user-1')).toBe(1)
+  })
+
+  it('gives the slot back and answers 502 when the audio fails again', async () => {
+    const { app, deps } = setup({
+      speak: vi.fn(async () => {
+        throw new ApiError('speech_failed', 502, 'x')
+      }),
+    })
+    const res = await post(app, '/api/speech', phrase)
+    expect(res.status).toBe(502)
+    expect((await res.json()).error.code).toBe('speech_failed')
+    expect(await deps.usage.usedToday(null)).toBe(0)
+  })
+
+  it.each([
+    [{ ...phrase, natural: '' }],
+    [{ ...phrase, gloss: 'x' }],
+    [{ ...phrase, targetLang: 'fr' }],
+  ])('rejects %j', async (payload) => {
+    const { app, deps } = setup()
+    expect((await post(app, '/api/speech', payload)).status).toBe(400)
+    expect(deps.speak).not.toHaveBeenCalled()
+  })
+})
+
+describe('GET /api/costs', () => {
+  it('reports today, the limits and an estimate with no sign-in', async () => {
+    const { app } = setup()
+    await post(app, '/api/transcribe-url', {})
+    await post(app, '/api/phrases', { english: 'Hi', targetLang: 'ja' })
+    const res = await app.request('/api/costs')
+    expect(res.status).toBe(200)
+    const body = await res.json()
+    expect(body.today).toEqual({ sentences: 1, recordings: 1, examples: 0 })
+    expect(body.limits).toMatchObject({ sentencesPerUser: 2, sentencesTotal: 10, examplesTotal: 4 })
+    expect(body.estimate.perSentenceUsd).toBeGreaterThan(0)
+    expect(body.estimate.priceDate).toBe('2026-12-17')
+  })
+})
+
+describe('per-IP rate limit', () => {
+  const limited = () =>
+    setup({
+      config: { ...setup().deps.config, ipRequestsPerMinute: 2 },
+      now: () => 1_000_000,
+    })
+  const from = (app: ReturnType<typeof setup>['app'], ip: string) =>
+    app.request('/api/phrases', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-forwarded-for': `${ip}, 10.0.0.1` },
+      body: JSON.stringify({ english: '', targetLang: 'ja' }),
+    })
+
+  it('answers 429 past the limit, per client IP, on the paid endpoints only', async () => {
+    const { app } = limited()
+    expect((await from(app, '1.1.1.1')).status).toBe(400)
+    expect((await from(app, '1.1.1.1')).status).toBe(400)
+    const res = await from(app, '1.1.1.1')
+    expect(res.status).toBe(429)
+    expect((await res.json()).error).toMatchObject({ code: 'rate_limited' })
+    expect((await from(app, '2.2.2.2')).status).toBe(400)
+    expect((await app.request('/api/health')).status).toBe(200)
   })
 })
 
