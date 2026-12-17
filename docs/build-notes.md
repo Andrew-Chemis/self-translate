@@ -81,7 +81,7 @@ Append-only. Facts only. Dates are 2026-12-16 unless stated.
 - Audio: one `HTMLAudioElement` per phrase, unlocked in the first tap, reused; spans are played by setting `currentTime` and stopped by a frame tick with a timer as backup. The silent unlock clip's `ended` and `pause` events are ignored because they only count while a real playback run exists.
 - Not run: no browser or iPhone was available, so build-up, highlight and span seeking are covered by a fake `Audio` in tests only.
 - keep-alive uses `*/3` in the day-of-month field, so the gap is 3 days except around month ends (1 to 2 days).
-- Check timings: `pnpm run test` now 17 files.
+- Check timings: `pnpm run test`: 15 files, 174 tests.
 
 ## TODO(verify-gen3) added
 
