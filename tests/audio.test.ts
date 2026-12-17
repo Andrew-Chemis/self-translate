@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PhraseAudio, SLOW_RATE, base64ToBlobUrl } from '../src/lib/audio.ts'
+import { loadSpeed, playInMode, spanForMode, speedRate } from '../src/lib/speed.ts'
 
 describe('audio helpers', () => {
   it('slow playback is a rate change, not a second synthesis', () => {
@@ -140,5 +141,70 @@ describe('PhraseAudio', () => {
     await vi.advanceTimersByTimeAsync(5)
     el.emit('pause')
     expect(await p).toBe('interrupted')
+  })
+})
+
+describe('speed mode plumbing', () => {
+  beforeEach(() => {
+    vi.stubGlobal('Audio', FakeAudio)
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  const setup = async () => {
+    const audio = new PhraseAudio(async () => Buffer.from([1]).toString('base64'))
+    audio.unlock()
+    return { audio, el: FakeAudio.last }
+  }
+
+  it('maps modes to rates', () => {
+    expect(speedRate('normal')).toBe(1)
+    expect(speedRate('slow')).toBe(SLOW_RATE)
+    expect(loadSpeed({ getItem: () => 'slow' })).toBe('slow')
+    expect(loadSpeed({ getItem: () => 'fast' })).toBe('normal')
+  })
+
+  it('plays the whole sentence, a word and a chunk at the mode rate', async () => {
+    const { audio, el } = await setup()
+    const word = { span: { startMs: 100, endMs: 300 }, kind: 'words' as const }
+    const chunk = { span: { startMs: 100, endMs: 900 }, kind: 'chunks' as const }
+
+    void playInMode(audio, 'slow', null)
+    await vi.advanceTimersByTimeAsync(10)
+    expect(el.playbackRate).toBe(SLOW_RATE)
+    expect(el.currentTime).toBe(0)
+
+    void playInMode(audio, 'slow', word)
+    await vi.advanceTimersByTimeAsync(10)
+    expect(el.playbackRate).toBe(SLOW_RATE)
+    expect(el.currentTime).toBeCloseTo(0.1)
+
+    void playInMode(audio, 'normal', chunk)
+    await vi.advanceTimersByTimeAsync(10)
+    expect(el.playbackRate).toBe(1)
+    audio.stop()
+  })
+
+  it('pads a word by 60 ms in slow mode only', async () => {
+    const word = { startMs: 100, endMs: 300 }
+    expect(spanForMode(word, 'words', 'slow')).toEqual({ startMs: 100, endMs: 360 })
+    expect(spanForMode(word, 'words', 'normal')).toEqual(word)
+    expect(spanForMode(word, 'chunks', 'slow')).toEqual(word)
+  })
+
+  it('stretches the span timer with the rate', async () => {
+    const { audio, el } = await setup()
+    let end: unknown = null
+    void playInMode(audio, 'slow', { span: { startMs: 0, endMs: 700 }, kind: 'chunks' }).then(
+      (e) => (end = e),
+    )
+    await vi.advanceTimersByTimeAsync(500)
+    expect(end).toBeNull()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(end).toBe('done')
+    expect(el.playbackRate).toBe(SLOW_RATE)
   })
 })
