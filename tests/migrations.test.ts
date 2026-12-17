@@ -53,4 +53,14 @@ describe('migrations', () => {
       /grant update \(practice_again, last_practiced_at\) on public\.phrases to authenticated/,
     )
   })
+
+  it('grant the practice-tracking columns the client writes, and the atomic counter', () => {
+    expect(all).toMatch(
+      /grant update \(practice_count, interval_days, next_review_at\) on public\.phrases to authenticated/,
+    )
+    expect(all).toMatch(
+      /grant execute on function public\.record_practice\(uuid\) to authenticated/,
+    )
+    expect(all).toMatch(/phrases_interval_days_range check \(interval_days between 0 and 60\)/)
+  })
 })
