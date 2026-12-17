@@ -27,4 +27,16 @@ describe('migrations', () => {
       )
     }
   })
+
+  it('keeps stored examples out of reach of users and prunes usage after 30 days', () => {
+    expect(all).toMatch(/alter table public\.example_phrases enable row level security/)
+    expect(all).not.toMatch(/create policy[^;]*example_phrases/)
+    expect(all).not.toMatch(/grant [^;]*on public\.example_phrases to (anon|authenticated)/)
+    expect(all).toMatch(/delete from public\.usage_daily where day < [^;]*- 30/)
+    expect(all).toMatch(/perform public\.prune_usage_daily\(\)/)
+  })
+
+  it('adds the timings column without touching earlier migrations', () => {
+    expect(all).toMatch(/alter table public\.phrases add column timings jsonb/)
+  })
 })

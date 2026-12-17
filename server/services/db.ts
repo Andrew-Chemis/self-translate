@@ -159,7 +159,11 @@ export class InMemoryExampleStore implements ExampleStore {
   }
 }
 
-/** A storage failure is logged and treated as a miss or a skipped write, never as a user error. */
+/**
+ * TODO(verify-gen3): example_get, example_put and usage_costs_today go through rpc() on the signed
+ * client and are assumed to run as service_role, like consume_usage.
+ *
+ * A storage failure is logged and treated as a miss or a skipped write, never as a user error. */
 export function createSqlExampleStore(config: ServerConfig): ExampleStore {
   const admin = adminClient(config)
   return {

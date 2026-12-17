@@ -54,6 +54,8 @@ jobs:
         run: aws amplifygen3 var download --env production
 
       - name: Build (adapter packages the app into .amplify)
+        env:
+          VITE_ISSUES_URL: ${{ github.server_url }}/${{ github.repository }}/issues
         run: pnpm run package
 
       - name: Deploy to production

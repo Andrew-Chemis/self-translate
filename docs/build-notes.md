@@ -64,3 +64,25 @@ Append-only. Facts only. Dates are 2026-12-16 unless stated.
 | `pnpm run test` (9 files, 71 tests)           | 1.1 s |
 | `pnpm run build`                              | 0.8 s |
 | `pnpm run package` (build + adapter, offline) | 5.3 s |
+
+## Build-up, costs, examples and limits pass (2026-12-17)
+
+- Gloss entries carry an integer `chunk`; the parser renumbers chunks densely in order, joins only adjacent equal numbers and gives an entry with no valid number its own chunk (`normalizeChunks` in `shared/align.ts`). Rows without chunks get the same treatment on the client.
+- Polly word marks are a second `SynthesizeSpeech` call (`OutputFormat: 'json'`, `SpeechMarkTypes: ['word']`, same text, voice and engine); `start` and `end` are UTF-8 byte offsets, converted to string indexes by `byteToCharIndex`. Marks carry no end time, so each mark runs until the next mark's `time`, the last until the end of the MP3.
+- The MP3 length comes from walking MPEG Layer III frame headers (`server/services/mp3.ts`); with an unreadable header it falls back to 6 bytes per millisecond (about 48 kbps), a guess.
+- A gloss word is located in the natural text ignoring spaces, punctuation, symbols and case, so an emoji or a symbol gloss word matches nothing and forces the estimated fallback. Marks that merge or split words are handled by placing characters linearly inside each mark's interval. Marks failing or no match: timings are estimated by character length and `estimated: true` is returned and shown on the card.
+- Timings are stored in `phrases.timings` (migration `20261217000001`). History uses them only when their word count equals the gloss length.
+- If the marks call fails, the audio is still returned and timings are estimated; a failed audio call no longer fails the request. `/api/phrases` then answers 200 with `audio_failed: true`, empty audio, no timings, and does not save or refund the slot; `POST /api/speech` retries it, costs one sentence slot, refunds it if it fails again, and saves for a signed-in user.
+- Examples persist in `example_phrases` through `example_get` and `example_put` (service_role functions, RLS on, no policies). A spent example budget returns `cap_example`; `decide()` reports `example` for the example kind. An example whose audio failed is neither stored nor cached and its slot is refunded.
+- Every cap hit logs one line `{"event":"cap_hit","kind":...,"scope":...}`.
+- `usage_costs_today()` feeds `GET /api/costs`; prices live in `server/costs.ts`, all estimates dated 2026-12-17 and unverified against the AWS pricing pages.
+- Per-IP limit: token bucket per server instance, first `x-forwarded-for` entry, 20 a minute by default (`RATE_LIMIT_PER_IP_PER_MINUTE`, 0 is off), on `/api/phrases`, `/api/examples`, `/api/transcribe-url` and `/api/speech`. Requests with no header share one bucket.
+- `consume_usage` calls `prune_usage_daily()` on every counted use, deleting rows older than 30 days. Migration `20261217000002` also replaces `consume_usage` (same signature) and was not run: no PostgreSQL server was available here, so none of the new SQL has executed.
+- Audio: one `HTMLAudioElement` per phrase, unlocked in the first tap, reused; spans are played by setting `currentTime` and stopped by a frame tick with a timer as backup. The silent unlock clip's `ended` and `pause` events are ignored because they only count while a real playback run exists.
+- Not run: no browser or iPhone was available, so build-up, highlight and span seeking are covered by a fake `Audio` in tests only.
+- keep-alive uses `*/3` in the day-of-month field, so the gap is 3 days except around month ends (1 to 2 days).
+- Check timings: `pnpm run test` now 17 files.
+
+## TODO(verify-gen3) added
+
+10. `server/services/db.ts`: `example_get`, `example_put` and `usage_costs_today` are called through `rpc()` on the signed client, assuming they run as `service_role` like `consume_usage`.

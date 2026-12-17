@@ -58,6 +58,8 @@ Scripts: `dev`, `dev:server`, `build`, `package` (the adapter build that produce
 
 Requires the AWS CLI v2.44 or later (the `amplifygen3` commands), `gh`, pnpm, and an AWS account you do not use for anything else.
 
+**Before the script, once per AWS account:** fill in the Bedrock use-case form. In the Bedrock console open the model catalog, choose the Claude model the app uses (`anthropic.claude-haiku-5-5` by default), submit Anthropic's use-case form and accept the agreement. Until that is done the first Claude call is refused and the deploy stops.
+
 The main path is one script. It creates the roles, creates the Amplify app, attaches the runtime role to the `production` and `preview` environments, makes the first Claude call so model access is set up, and does the first production deploy:
 
 ```bash
@@ -98,7 +100,7 @@ scripts/first-deploy.sh --profile <aws-profile> --repo <github-org>/<github-repo
 
 </details>
 
-Server configuration, all optional: `TRANSLATE_MODEL_ID` (default `anthropic.claude-haiku-5-5`), `BEDROCK_REGION` / `AWS_REGION` (default `us-west-2`), `CAP_PER_USER_DAILY`, `CAP_TOTAL_DAILY`, `CAP_ANONYMOUS_DAILY` (sentences), `CAP_PRESIGN_PER_USER_DAILY`, `CAP_PRESIGN_TOTAL_DAILY`, `CAP_PRESIGN_ANONYMOUS_DAILY` (Transcribe presigns), `CAP_EXAMPLE_DAILY` (uncached Try it examples), `PRESIGN_EXPIRY_SECONDS` (15 to 60). Build-time `VITE_ISSUES_URL` sets the link on the Privacy and help page.
+Server configuration, all optional: `TRANSLATE_MODEL_ID` (default `anthropic.claude-haiku-5-5`), `BEDROCK_REGION` / `AWS_REGION` (default `us-west-2`), `CAP_PER_USER_DAILY`, `CAP_TOTAL_DAILY`, `CAP_ANONYMOUS_DAILY` (sentences), `CAP_PRESIGN_PER_USER_DAILY`, `CAP_PRESIGN_TOTAL_DAILY`, `CAP_PRESIGN_ANONYMOUS_DAILY` (Transcribe presigns), `CAP_EXAMPLE_DAILY` (uncached Try it examples), `PRESIGN_EXPIRY_SECONDS` (15 to 60), `RATE_LIMIT_PER_IP_PER_MINUTE` (default 20 per server instance on the paid endpoints; 0 turns it off). Build-time `VITE_ISSUES_URL` sets the link on the Privacy and help page.
 
 The deploy role can reach every backend in its account (Amplify's backend actions are not resource-scoped), so deploy into an account you do not use for anything else.
 

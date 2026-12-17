@@ -14,14 +14,24 @@ export function Privacy({ onBack }: { onBack: () => void }) {
           Each sentence you save while signed in: your English text, the translation, the word list,
           and the generated audio.
         </li>
-        <li>How many sentences you used today, so the daily limit works.</li>
+        <li>
+          How many sentences you used today, so the daily limit works. These counts are deleted
+          after 30 days.
+        </li>
       </ul>
       <p>
         Your voice is never stored. Speech is streamed to Amazon Transcribe to produce text and is
         not kept by this app. The attempts you record to compare yourself with the voice stay in
         your browser and are gone when you close the page.
       </p>
-      <p>Without an account nothing is saved. The app has no ads and no third-party trackers.</p>
+      <p>
+        The few built-in examples on the Try it tab are generated once and stored for everyone; they
+        are not tied to any account.
+      </p>
+      <p>
+        Without an account nothing of yours is saved. The app has no ads and no third-party
+        trackers.
+      </p>
 
       <h3>Deleting your data</h3>
       <p>

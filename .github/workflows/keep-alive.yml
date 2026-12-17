@@ -1,9 +1,9 @@
 name: Keep alive
 
-# The free plan pauses a backend that has had no use for 7 days; this pings the app weekly.
+# The free plan pauses a backend that has had no use for 7 days; this pings the app every 3 days.
 on:
   schedule:
-    - cron: '17 6 * * 1'
+    - cron: '17 6 */3 * *'
   workflow_dispatch:
 
 permissions: {}
