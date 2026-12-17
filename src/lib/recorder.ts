@@ -32,7 +32,8 @@ export interface RecorderOptions {
 const SOCKET_OPEN_TIMEOUT_MS = 8000
 const FINAL_WAIT_MS = 3000
 
-function micError(err: unknown): RecorderError {
+/** Maps a getUserMedia failure to a RecorderError with text fit to show. */
+export function micError(err: unknown): RecorderError {
   const name = (err as { name?: string })?.name
   if (name === 'NotAllowedError' || name === 'SecurityError') {
     return new RecorderError(

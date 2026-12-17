@@ -5,6 +5,7 @@ import { getTranscribeUrl } from '../lib/api.ts'
 import type { PhraseAudio } from '../lib/audio.ts'
 import { transcribeAttempt } from '../lib/checkAttempt.ts'
 import { recordMatch } from '../lib/phrases.ts'
+import { micError } from '../lib/recorder.ts'
 import { Notice } from './Notice.tsx'
 import { StatusLine } from './StatusLine.tsx'
 import { WordMarks } from './WordMarks.tsx'
@@ -22,15 +23,6 @@ function pickMimeType(): string | undefined {
   return ['audio/mp4', 'audio/webm;codecs=opus', 'audio/webm'].find((t) =>
     MediaRecorder.isTypeSupported(t),
   )
-}
-
-function describeMicError(err: unknown): string {
-  const name = (err as { name?: string })?.name
-  if (name === 'NotAllowedError' || name === 'SecurityError') {
-    return 'Microphone access was denied. Allow it in your browser settings and try again.'
-  }
-  if (name === 'NotFoundError') return 'No microphone was found on this device.'
-  return 'The microphone could not be started.'
 }
 
 export function AttemptRecorder({
@@ -106,7 +98,7 @@ export function AttemptRecorder({
       setState('recording')
       timerRef.current = setTimeout(stop, MAX_RECORD_SECONDS * 1000)
     } catch (err) {
-      setError(describeMicError(err))
+      setError(micError(err).message)
       setState('idle')
     }
   }

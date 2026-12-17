@@ -1,3 +1,22 @@
+import { ApiRequestError } from './api.ts'
+import { RecorderError } from './recorder.ts'
+
+const FALLBACK = 'Something went wrong. Please try again.'
+
+/**
+ * The one way to turn a thrown value into text for the screen. Errors this app raises carry
+ * their own plain message; anything else (a raw provider or browser error) never reaches it.
+ */
+export function errorMessage(err: unknown): string {
+  if (err instanceof ApiRequestError || err instanceof RecorderError) return err.message
+  return err instanceof Error && err.message ? err.message : FALLBACK
+}
+
+/** The API error code, or an empty string for any other error. */
+export function errorCodeOf(err: unknown): string {
+  return err instanceof ApiRequestError ? err.code : ''
+}
+
 /** Plain text for a database or network error, never the raw message. */
 export function friendlyMessage(
   error: { message?: string; code?: string } | null | undefined,
