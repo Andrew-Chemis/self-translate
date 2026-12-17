@@ -3,6 +3,7 @@ import { LANGUAGES, LANG_CODES, isLangCode, type LangCode } from '../shared/lang
 import { PracticePanel } from './components/PracticePanel.tsx'
 import { backend, initBackend } from './lib/backend.ts'
 import { isResetPath } from './lib/account.ts'
+import { Costs } from './screens/Costs.tsx'
 import { Account } from './screens/Account.tsx'
 import { Auth, type AuthMode } from './screens/Auth.tsx'
 import { Privacy } from './screens/Privacy.tsx'
@@ -10,7 +11,7 @@ import { ResetPassword } from './screens/ResetPassword.tsx'
 import { History } from './screens/History.tsx'
 import { TryIt } from './screens/TryIt.tsx'
 
-type Tab = 'practice' | 'history' | 'try' | 'account' | 'privacy'
+type Tab = 'practice' | 'history' | 'try' | 'account' | 'privacy' | 'costs'
 type Session = { status: 'loading' } | { status: 'out' } | { status: 'in'; email: string }
 
 const LANG_KEY = 'self-translate.lang'
@@ -31,7 +32,7 @@ export function App() {
   const [lang, setLang] = useState<LangCode>(loadLang)
   const [authMode, setAuthMode] = useState<AuthMode>('sign-in')
   const [resetting, setResetting] = useState(() => isResetPath(window.location.pathname))
-  const [privacyFrom, setPrivacyFrom] = useState<Tab>('try')
+  const [infoFrom, setInfoFrom] = useState<Tab>('try')
 
   const refreshSession = useCallback(async () => {
     const { data } = await backend().auth.getSession()
@@ -76,10 +77,11 @@ export function App() {
 
   const signedIn = session.status === 'in'
 
-  const openPrivacy = () => {
-    setPrivacyFrom(tab === 'privacy' ? privacyFrom : tab)
-    setTab('privacy')
+  const openInfo = (next: 'privacy' | 'costs') => {
+    setInfoFrom(tab === 'privacy' || tab === 'costs' ? infoFrom : tab)
+    setTab(next)
   }
+  const openPrivacy = () => openInfo('privacy')
   const goSignUp = () => {
     setAuthMode('sign-up')
     setTab('account')
@@ -129,7 +131,8 @@ export function App() {
         )}
         {!resetting && tab === 'history' && signedIn && <History />}
         {!resetting && tab === 'try' && <TryIt targetLang={lang} onSignUp={goSignUp} />}
-        {!resetting && tab === 'privacy' && <Privacy onBack={() => setTab(privacyFrom)} />}
+        {!resetting && tab === 'privacy' && <Privacy onBack={() => setTab(infoFrom)} />}
+        {!resetting && tab === 'costs' && <Costs onBack={() => setTab(infoFrom)} />}
         {!resetting &&
           tab === 'account' &&
           (signedIn ? (
@@ -157,6 +160,9 @@ export function App() {
       <footer className="foot">
         <button className="link" onClick={openPrivacy}>
           Privacy and help
+        </button>{' '}
+        <button className="link" onClick={() => openInfo('costs')}>
+          Costs
         </button>
       </footer>
 
