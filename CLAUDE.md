@@ -8,7 +8,7 @@ Gen 3. Read `docs/build-notes.md` first; it is append-only and lists what is unv
 - While working: `pnpm verify --quick` (format, lint, typecheck, unit tests, cfn-lint, amplify.jsonc,
   secret scan, hackathon rules; a few seconds, no network).
 - Before every push: `pnpm verify` (adds build, package and the Playwright screenshot suite).
-  The pre-push hook runs the quick form; `pnpm install` wires it through `prepare`.
+  The pre-push hook scans the added lines of every pushed commit for secrets, then runs the quick form; `pnpm install` wires it through `prepare`.
 - Before each deploy: a blind review. A fresh reviewer with no context reads only the press
   release (`.kiro/specs/self-translate-blind-prfaq/press-release.md`) and the screenshots, then
   says what is confusing or missing. Fix, then deploy.
