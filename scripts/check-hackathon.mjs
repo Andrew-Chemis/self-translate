@@ -133,6 +133,8 @@ export async function checkGuards() {
     }
   }
   if (!(config.maxSavedPhrases > 0)) problems.push('MAX_SAVED_PHRASES default must be set above 0')
+  if (!(config.anonymousCheckPerIpDaily > 0))
+    problems.push('the anonymous /api/check per-IP daily cap default must be on')
   if (!(config.ipRequestsPerMinute > 0)) problems.push('the per-IP rate limit default must be on')
   return problems
 }

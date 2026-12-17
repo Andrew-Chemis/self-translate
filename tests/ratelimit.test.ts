@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { clientIp, createIpLimiter } from '../server/rateLimit.ts'
+import { clientIp, createDailyIpCap, createIpLimiter } from '../server/rateLimit.ts'
 
 describe('createIpLimiter', () => {
   it('lets a burst up to the limit through, then refuses', () => {
@@ -37,12 +37,34 @@ describe('createIpLimiter', () => {
 })
 
 describe('clientIp', () => {
-  it('takes the first x-forwarded-for entry', () => {
-    expect(clientIp('203.0.113.9, 10.0.0.1')).toBe('203.0.113.9')
-    expect(clientIp(' 203.0.113.9 ')).toBe('203.0.113.9')
+  it('prefers cloudfront-viewer-address and strips the port', () => {
+    expect(clientIp('203.0.113.9:46532', '198.51.100.1')).toBe('203.0.113.9')
+    expect(clientIp('[2001:db8::1]:46532')).toBe('2001:db8::1')
+    expect(clientIp('2001:db8::1:46532')).toBe('2001:db8::1')
+    expect(clientIp('203.0.113.9')).toBe('203.0.113.9')
   })
-  it('shares one bucket when the header is missing or empty', () => {
-    expect(clientIp(undefined)).toBe('unknown')
-    expect(clientIp('')).toBe('unknown')
+  it('falls back to the last x-forwarded-for entry, the one CloudFront appended', () => {
+    expect(clientIp(undefined, '6.6.6.6, 203.0.113.9')).toBe('203.0.113.9')
+    expect(clientIp(undefined, ' 203.0.113.9 ')).toBe('203.0.113.9')
+    expect(clientIp('', '1.1.1.1, 2.2.2.2')).toBe('2.2.2.2')
+  })
+  it('shares one bucket when both headers are missing or empty', () => {
+    expect(clientIp(undefined, undefined)).toBe('unknown')
+    expect(clientIp('', '')).toBe('unknown')
+  })
+})
+
+describe('createDailyIpCap', () => {
+  it('allows up to the limit per client, then refuses until the next UTC day', () => {
+    let now = Date.parse('2026-12-17T10:00:00Z')
+    const cap = createDailyIpCap(2, () => now)
+    expect([cap.take('a'), cap.take('a'), cap.take('a')]).toEqual([true, true, false])
+    expect(cap.take('b')).toBe(true)
+    now = Date.parse('2026-12-18T00:00:01Z')
+    expect(cap.take('a')).toBe(true)
+  })
+  it('is off at 0', () => {
+    const cap = createDailyIpCap(0)
+    for (let i = 0; i < 100; i++) expect(cap.take('a')).toBe(true)
   })
 })

@@ -73,6 +73,7 @@ export type ApiErrorCode =
   | 'cap_total'
   | 'cap_anonymous'
   | 'cap_example'
+  | 'cap_ip'
   | 'rate_limited'
   | 'refused'
   | 'translate_failed'

@@ -579,7 +579,7 @@ describe('per-IP rate limit', () => {
   const from = (app: ReturnType<typeof setup>['app'], ip: string) =>
     app.request('/api/phrases', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-forwarded-for': `${ip}, 10.0.0.1` },
+      headers: { 'content-type': 'application/json', 'x-forwarded-for': `10.0.0.1, ${ip}` },
       body: JSON.stringify({ english: '', targetLang: 'ja' }),
     })
 
@@ -711,6 +711,30 @@ describe('POST /api/check', () => {
     const res = await post(app, '/api/check', ok)
     expect(res.status).toBe(502)
     expect(await deps.usage.usedToday(null, 'check')).toBe(0)
+  })
+
+  it('caps anonymous checks per IP per day, but not signed-in ones', async () => {
+    const { deps } = setup()
+    deps.config.anonymousCheckPerIpDaily = 2
+    deps.config.checkCaps = { perUser: 50, total: 50, anonymous: 50 }
+    const capped = createApp(deps)
+    const from = (ip: string, jwt?: string) =>
+      capped.request('/api/check', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'cloudfront-viewer-address': `${ip}:4000`,
+          ...(jwt ? { authorization: `Bearer ${jwt}` } : {}),
+        },
+        body: JSON.stringify(ok),
+      })
+    expect((await from('1.1.1.1')).status).toBe(200)
+    expect((await from('1.1.1.1')).status).toBe(200)
+    const res = await from('1.1.1.1')
+    expect(res.status).toBe(429)
+    expect((await res.json()).error).toMatchObject({ code: 'cap_ip' })
+    expect((await from('2.2.2.2')).status).toBe(200)
+    expect((await from('1.1.1.1', 'good-jwt')).status).toBe(200)
   })
 
   it('is limited per IP', async () => {

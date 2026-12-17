@@ -2,7 +2,7 @@ import { Hono, type Context, type Next } from 'hono'
 import type { Caps, ServerConfig } from './config.ts'
 import { ApiError, describeProviderError, logProviderError } from './errors.ts'
 import { estimateCostPerSentence } from './costs.ts'
-import { clientIp, createIpLimiter } from './rateLimit.ts'
+import { clientIp, createDailyIpCap, createIpLimiter } from './rateLimit.ts'
 import type {
   BackendStatus,
   ExampleStore,
@@ -85,9 +85,12 @@ function bearer(header: string | undefined): string | null {
 export function createApp(deps: AppDeps): Hono {
   const app = new Hono()
   const limiter = createIpLimiter(deps.config.ipRequestsPerMinute, deps.now)
+  const anonymousCheckCap = createDailyIpCap(deps.config.anonymousCheckPerIpDaily, deps.now)
+  const ipOf = (c: Context) =>
+    clientIp(c.req.header('cloudfront-viewer-address'), c.req.header('x-forwarded-for'))
 
   const limitByIp = async (c: Context, next: Next) => {
-    if (!limiter.take(clientIp(c.req.header('x-forwarded-for')))) {
+    if (!limiter.take(ipOf(c))) {
       throw new ApiError(
         'rate_limited',
         429,
@@ -398,6 +401,14 @@ export function createApp(deps: AppDeps): Hono {
     const lang = body.lang
     const session = await sessionFrom(c.req.header('authorization'))
     const owner = session?.userId ?? null
+    if (!session && !anonymousCheckCap.take(ipOf(c))) {
+      console.warn(JSON.stringify({ event: 'cap_hit', kind: 'check', scope: 'ip' }))
+      throw new ApiError(
+        'cap_ip',
+        429,
+        'You have used the free checks for today from this connection. Sign in or try again tomorrow.',
+      )
+    }
     await charge(deps.usage, owner, deps.config.checkCaps, 'check')
     try {
       const result = await deps.check(english, transcript, lang)

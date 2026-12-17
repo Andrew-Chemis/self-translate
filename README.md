@@ -115,7 +115,7 @@ scripts/first-deploy.sh --profile <aws-profile> --repo <github-org>/<github-repo
 
 </details>
 
-Server configuration, all optional: `TRANSLATE_MODEL_ID` (default `anthropic.claude-haiku-5-5`), `BEDROCK_REGION` / `AWS_REGION` (default `us-west-2`), `CAP_PER_USER_DAILY`, `CAP_TOTAL_DAILY`, `CAP_ANONYMOUS_DAILY` (sentences), `CAP_PRESIGN_PER_USER_DAILY`, `CAP_PRESIGN_TOTAL_DAILY`, `CAP_PRESIGN_ANONYMOUS_DAILY` (Transcribe presigns), `CAP_CHECK_PER_USER_DAILY`, `CAP_CHECK_TOTAL_DAILY`, `CAP_CHECK_ANONYMOUS_DAILY` (Say it meaning checks), `CAP_EXAMPLE_DAILY` (uncached Try it examples, default 80: enough for every sample phrase in both languages), `PRESIGN_EXPIRY_SECONDS` (15 to 60), `RATE_LIMIT_PER_IP_PER_MINUTE` (default 20 per server instance on the paid endpoints; 0 turns it off), `MAX_SAVED_PHRASES` (saved phrases per user, default 300; past it the result is shown with "History is full: delete some phrases to save new ones" and is not saved). Build-time `VITE_ISSUES_URL` sets the link on the Privacy and help page.
+Server configuration, all optional: `TRANSLATE_MODEL_ID` (default `anthropic.claude-haiku-5-5`), `BEDROCK_REGION` / `AWS_REGION` (default `us-west-2`), `CAP_PER_USER_DAILY`, `CAP_TOTAL_DAILY`, `CAP_ANONYMOUS_DAILY` (sentences), `CAP_PRESIGN_PER_USER_DAILY`, `CAP_PRESIGN_TOTAL_DAILY`, `CAP_PRESIGN_ANONYMOUS_DAILY` (Transcribe presigns), `CAP_CHECK_PER_USER_DAILY`, `CAP_CHECK_TOTAL_DAILY`, `CAP_CHECK_ANONYMOUS_DAILY` (Say it meaning checks), `CAP_EXAMPLE_DAILY` (uncached Try it examples, default 80: enough for every sample phrase in both languages), `PRESIGN_EXPIRY_SECONDS` (15 to 60), `RATE_LIMIT_PER_IP_PER_MINUTE` (default 20 per server instance on the paid endpoints; 0 turns it off), `CAP_CHECK_ANONYMOUS_PER_IP_DAILY` (anonymous Say it checks per IP per day, default 30; 0 turns it off), `MAX_SAVED_PHRASES` (saved phrases per user, default 300; past it the result is shown with "History is full: delete some phrases to save new ones" and is not saved). Build-time `VITE_ISSUES_URL` sets the link on the Privacy and help page.
 
 The deploy role can reach every backend in its account (Amplify's backend actions are not resource-scoped), so deploy into an account you do not use for anything else.
 
@@ -132,6 +132,6 @@ Measured costs: TBD
 
 ## Known limits
 
-- Anonymous callers are limited by a global daily cap, not per IP.
+- Anonymous callers are limited by global daily caps. Per IP there is a per-minute limit on the paid endpoints and a daily cap of 30 on anonymous Say it checks. Both are best-effort: each server instance counts in its own memory, so the real ceiling is the limit times the instances running, and the IP comes from CloudFront headers (`TODO(verify-gen3)`).
 - The 15 s recording limit is enforced in the browser; the presigned URL itself lives for 60 s.
 - Unverified items are marked `TODO(verify-gen3)` in the code and listed in `docs/build-notes.md`.
