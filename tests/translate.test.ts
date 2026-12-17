@@ -4,6 +4,8 @@ import {
   TRANSLATION_SCHEMA,
   buildRequest,
   parseTranslation,
+  supportsEffort,
+  usesRuntimeEndpoint,
   translate,
   type MessageLike,
   type MessagesClient,
@@ -234,5 +236,21 @@ describe('translate', () => {
     const logged = spy.mock.calls.map((c) => c.join(' ')).join('\n')
     expect(logged).not.toContain('MODEL ECHO')
     expect(logged).not.toContain('EXPLANATION')
+  })
+})
+
+describe('model routing', () => {
+  it('sends profile and versioned ids to bedrock-runtime and bare ids to Mantle', () => {
+    expect(usesRuntimeEndpoint('us.anthropic.claude-haiku-4-5-20251001-v1:0')).toBe(true)
+    expect(usesRuntimeEndpoint('global.anthropic.claude-haiku-5-5')).toBe(true)
+    expect(usesRuntimeEndpoint('anthropic.claude-haiku-5-5')).toBe(false)
+  })
+
+  it('leaves effort out for Claude 4.5 models', () => {
+    const old = buildRequest('us.anthropic.claude-haiku-4-5-20251001-v1:0', 'Hi', 'ja')
+    expect(old.output_config).not.toHaveProperty('effort')
+    const cur = buildRequest('anthropic.claude-haiku-5-5', 'Hi', 'ja')
+    expect(cur.output_config).toHaveProperty('effort', 'low')
+    expect(supportsEffort('anthropic.claude-haiku-5-5')).toBe(true)
   })
 })

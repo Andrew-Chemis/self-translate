@@ -13,7 +13,7 @@ import { createBedrockClient, translate } from './services/translate.ts'
 import { presignTranscribeUrl } from './services/transcribeUrl.ts'
 
 const config = loadConfig()
-const bedrock = createBedrockClient()
+const bedrock = createBedrockClient(config.modelId)
 const polly = createPolly(config.region)
 const credentials = fromNodeProviderChain()
 

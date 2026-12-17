@@ -1,4 +1,4 @@
-import { AnthropicBedrockMantle } from '@anthropic-ai/bedrock-sdk'
+import AnthropicBedrock, { AnthropicBedrockMantle } from '@anthropic-ai/bedrock-sdk'
 import { ApiError, logProviderError } from '../errors.ts'
 import { bedrockRegion } from '../config.ts'
 import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
@@ -43,8 +43,22 @@ export interface MessageLike {
   stop_details?: { category?: string | null; explanation?: string | null } | null
 }
 
-export function createBedrockClient(env: NodeJS.ProcessEnv = process.env): MessagesClient {
-  const client = new AnthropicBedrockMantle({ awsRegion: bedrockRegion(env) })
+/**
+ * Inference profile ids (us., global.) and versioned ids (with a colon) only exist on
+ * bedrock-runtime; bare ids such as anthropic.claude-haiku-5-5 go to the Mantle endpoint.
+ */
+export function usesRuntimeEndpoint(modelId: string): boolean {
+  return /^(us|eu|apac|global)\./.test(modelId) || modelId.includes(':')
+}
+
+export function createBedrockClient(
+  modelId: string,
+  env: NodeJS.ProcessEnv = process.env,
+): MessagesClient {
+  const awsRegion = bedrockRegion(env)
+  const client = usesRuntimeEndpoint(modelId)
+    ? new AnthropicBedrock({ awsRegion })
+    : new AnthropicBedrockMantle({ awsRegion })
   return client as unknown as MessagesClient
 }
 
@@ -75,6 +89,10 @@ function chunkRule(label: string, bunsetsu: boolean): string {
   ].join(' ')
 }
 
+export function supportsEffort(modelId: string): boolean {
+  return !/claude-(haiku|sonnet|opus)-4-5/.test(modelId)
+}
+
 export function buildRequest(modelId: string, english: string, lang: LangCode) {
   return {
     model: modelId,
@@ -82,7 +100,8 @@ export function buildRequest(modelId: string, english: string, lang: LangCode) {
     system: buildSystemPrompt(lang),
     messages: [{ role: 'user', content: english }],
     output_config: {
-      effort: 'low',
+      // Claude 4.5 models reject effort.
+      ...(supportsEffort(modelId) ? { effort: 'low' } : {}),
       format: { type: 'json_schema', schema: TRANSLATION_SCHEMA },
     },
   }

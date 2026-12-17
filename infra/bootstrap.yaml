@@ -149,6 +149,14 @@ Resources:
                 Effect: Allow
                 Action: bedrock-mantle:CreateInference
                 Resource: '*'
+              # Profile ids such as us.anthropic.claude-haiku-4-5-... go through bedrock-runtime,
+              # which authorizes the profile and each Region's foundation model it routes to.
+              - Sid: TranslateRuntime
+                Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource:
+                  - !Sub arn:${AWS::Partition}:bedrock:*:${AWS::AccountId}:inference-profile/*anthropic.claude-*
+                  - !Sub arn:${AWS::Partition}:bedrock:*::foundation-model/anthropic.claude-*
               - Sid: BackendConnect
                 Effect: Allow
                 Action: amplifygen3:Connect
