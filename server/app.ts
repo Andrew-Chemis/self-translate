@@ -1,5 +1,6 @@
 import { Hono, type Context, type Next } from 'hono'
-import type { Caps, ServerConfig } from './config.ts'
+import pkg from '../package.json' with { type: 'json' }
+import { bedrockRegion, type Caps, type ServerConfig } from './config.ts'
 import { ApiError, describeProviderError, logProviderError } from './errors.ts'
 import { estimateCostPerSentence } from './costs.ts'
 import { clientIp, createDailyIpCap, createIpLimiter } from './rateLimit.ts'
@@ -10,7 +11,11 @@ import type {
   UserDbFactory,
   UserSession,
 } from './services/db.ts'
-import { DEFAULT_TRANSCRIBE_LANGUAGE, isTranscribeLanguage } from './services/transcribeUrl.ts'
+import {
+  DEFAULT_TRANSCRIBE_LANGUAGE,
+  TRANSCRIBE_LANGUAGES,
+  isTranscribeLanguage,
+} from './services/transcribeUrl.ts'
 import type { SpeechResult } from './services/speak.ts'
 import {
   CAP_MESSAGES,
@@ -82,6 +87,25 @@ function bearer(header: string | undefined): string | null {
   return m?.[1]?.trim() || null
 }
 
+/** What the app runs on, read from config only: no paid call, no secret. */
+export function healthDetails(config: ServerConfig) {
+  const caps = (c: Caps) => ({ perUser: c.perUser, anonymous: c.anonymous, total: c.total })
+  return {
+    version: pkg.version,
+    services: {
+      bedrock: { modelId: config.modelId, region: bedrockRegion() },
+      polly: { voices: Object.values(LANGUAGES).map((l) => l.pollyVoiceId) },
+      transcribe: { languages: [...TRANSCRIBE_LANGUAGES] },
+    },
+    caps: {
+      sentences: caps(config.caps),
+      transcribe: caps(config.presignCaps),
+      checks: caps(config.checkCaps),
+      examplesPerDay: config.exampleCaps.total,
+    },
+  }
+}
+
 export function createApp(deps: AppDeps): Hono {
   const app = new Hono()
   const limiter = createIpLimiter(deps.config.ipRequestsPerMinute, deps.now)
@@ -117,7 +141,10 @@ export function createApp(deps: AppDeps): Hono {
   // A down backend answers 503 so the keep-alive workflow fails visibly.
   app.get('/api/health', async (c) => {
     const backend = await deps.pingBackend()
-    return c.json({ ok: backend !== 'down', backend }, backend === 'down' ? 503 : 200)
+    return c.json(
+      { ok: backend !== 'down', backend, ...healthDetails(deps.config) },
+      backend === 'down' ? 503 : 200,
+    )
   })
 
   /** Speech for a translation; a speech failure keeps the translation and flags the audio. */

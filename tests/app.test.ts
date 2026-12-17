@@ -79,14 +79,27 @@ describe('GET /api/health and /api/config', () => {
     const { app } = setup()
     const res = await app.request('/api/health')
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ ok: true, backend: 'ok' })
+    const body = await res.json()
+    expect(body).toMatchObject({ ok: true, backend: 'ok' })
+  })
+
+  it('reports the configured services and caps, and nothing secret', async () => {
+    const { app } = setup()
+    const body = await (await app.request('/api/health')).json()
+    expect(body.services.bedrock.modelId).toEqual(expect.any(String))
+    expect(body.services.bedrock.region).toEqual(expect.any(String))
+    expect(body.services.polly.voices).toEqual(['Kazuha', 'Lupe'])
+    expect(body.services.transcribe.languages).toEqual(['en-US', 'ja-JP', 'es-US'])
+    expect(body.caps.sentences).toEqual({ perUser: 2, anonymous: 1, total: 10 })
+    expect(body.version).toMatch(/^\d+\.\d+\.\d+/)
+    expect(JSON.stringify(body)).not.toMatch(/backend\.example|publishable|key/i)
   })
 
   it('fails with 503 when the backend ping fails', async () => {
     const { app } = setup({ pingBackend: vi.fn(async () => 'down' as const) })
     const res = await app.request('/api/health')
     expect(res.status).toBe(503)
-    expect(await res.json()).toEqual({ ok: false, backend: 'down' })
+    expect(await res.json()).toMatchObject({ ok: false, backend: 'down' })
   })
 
   it('stays healthy when no backend is configured (local development)', async () => {

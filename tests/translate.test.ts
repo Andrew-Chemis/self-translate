@@ -134,6 +134,17 @@ describe('translate', () => {
     expect(create).toHaveBeenCalledOnce()
   })
 
+  it('logs the usage token counts and no model text', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {})
+    const { client } = clientReturning({
+      stop_reason: 'end_turn',
+      content: [{ type: 'text', text: JSON.stringify(good) }],
+      usage: { input_tokens: 412, output_tokens: 507 },
+    })
+    await translate(client, 'm', 'Where is the toilet?', 'ja')
+    expect(info).toHaveBeenCalledWith('[translate] usage input_tokens=412 output_tokens=507')
+  })
+
   it('maps a refusal stop reason to a 422 refused error', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const { client } = clientReturning({

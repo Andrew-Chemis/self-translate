@@ -218,7 +218,7 @@ export async function makeEnv({
       ? json(r, apiError('internal', 'down'), 500)
       : json(r, { url: BASE + '/bk', publishableKey: 'pk_test' }),
   )
-  await page.route('**/api/health', (r) => json(r, { ok: true, backend: 'up' }))
+  await page.route('**/api/health', (r) => json(r, { ok: true, backend: 'up', version: '0.1.0' }))
   await page.route('**/api/usage', (r) =>
     state.signedIn
       ? json(r, { used: 30 - state.usageRemaining, limit: 30, remaining: state.usageRemaining })

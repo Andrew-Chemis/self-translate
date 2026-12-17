@@ -13,6 +13,7 @@
     "verbatimModuleSyntax": true,
     "erasableSyntaxOnly": true,
     "isolatedModules": true,
+    "resolveJsonModule": true,
     "types": ["node", "vite/client"]
   },
   "include": ["src", "server", "shared", "tests", "vite.config.ts", "vitest.config.ts"]
