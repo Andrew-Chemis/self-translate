@@ -3,6 +3,7 @@
 // an OSI license, a README with the pieces judges look for, no account ID, an anonymous Try it,
 // and the free-tier guards. Pass --final to turn the "app URL not set yet" warning into a failure.
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { ROOT, SKIP_SCAN, readText, repoFiles, scanText } from './lib/repo.mjs'
 
 const read = (file) => readFileSync(`${ROOT}${file}`, 'utf8')
@@ -98,7 +99,7 @@ function noAccountId() {
   return problems
 }
 
-if (import.meta.main) {
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const final = process.argv.includes('--final')
   const problems = []
   const warnings = []

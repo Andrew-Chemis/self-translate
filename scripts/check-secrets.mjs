@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Scans tracked files for account IDs (12-digit numbers), AWS keys, private keys and email
 // addresses. Migration filenames and 14-digit timestamps are not 12-digit numbers, so they pass.
+import { fileURLToPath } from 'node:url'
 import { SKIP_SCAN, readText, repoFiles, scanText } from './lib/repo.mjs'
 
 export function scanRepo() {
@@ -14,7 +15,7 @@ export function scanRepo() {
   return found
 }
 
-if (import.meta.main) {
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const found = scanRepo()
   if (found.length === 0) {
     console.log('No secrets, account IDs or email addresses found.')

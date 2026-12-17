@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // amplify.jsonc must have no trailing commas: the Amplify CLI's parser rejects them.
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { ROOT } from './lib/repo.mjs'
 
 /** Positions of a comma that is followed, ignoring space and comments, by `}` or `]`. */
@@ -38,7 +39,7 @@ export function trailingCommas(text) {
   return found
 }
 
-if (import.meta.main) {
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const text = readFileSync(`${ROOT}amplify.jsonc`, 'utf8')
   const lines = trailingCommas(text)
   if (lines.length === 0) {
