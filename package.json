@@ -2,6 +2,7 @@
   "name": "self-translate",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -13,7 +14,13 @@
     "format": "oxfmt",
     "format:check": "oxfmt --check",
     "typecheck": "tsc --noEmit",
-    "icons": "node scripts/make-icons.mjs"
+    "icons": "node scripts/make-icons.mjs",
+    "check:secrets": "node scripts/check-secrets.mjs",
+    "check:jsonc": "node scripts/check-jsonc.mjs",
+    "check:hackathon": "node scripts/check-hackathon.mjs",
+    "test:visual": "node tests/visual/run.mjs",
+    "verify": "node scripts/verify.mjs",
+    "prepare": "node scripts/install-hooks.mjs"
   },
   "dependencies": {
     "@anthropic-ai/bedrock-sdk": "^1.3.1",

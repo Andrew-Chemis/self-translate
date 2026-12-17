@@ -1,0 +1,5 @@
+#!/bin/sh
+# Runs the quick verification loop before every push. No network access needed.
+# Skip the build, package and screenshot stages here; run `pnpm verify` before pushing a release.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+exec node scripts/verify.mjs --quick

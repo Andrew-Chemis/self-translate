@@ -1,0 +1,90 @@
+import { describe, expect, it } from 'vitest'
+// @ts-expect-error plain .mjs scripts without type declarations
+import { trailingCommas } from '../scripts/check-jsonc.mjs'
+// @ts-expect-error plain .mjs scripts without type declarations
+import { scanText } from '../scripts/lib/repo.mjs'
+import {
+  checkAnonymousRoutes,
+  checkLicense,
+  checkReadme,
+  routeSource,
+  // @ts-expect-error plain .mjs scripts without type declarations
+} from '../scripts/check-hackathon.mjs'
+import { readFileSync } from 'node:fs'
+
+describe('trailingCommas', () => {
+  it('finds a comma before a closing brace or bracket, across lines and comments', () => {
+    expect(trailingCommas('{ "a": 1, }')).toEqual([1])
+    expect(trailingCommas('{\n "a": [1, 2,\n // note\n ],\n "b": 2\n}')).toEqual([2])
+  })
+
+  it('ignores commas in strings and commas between members', () => {
+    expect(trailingCommas('{ "a": "x,}", "b": [1, 2] }')).toEqual([])
+    expect(trailingCommas('{ /* x, */ "a": 1 }')).toEqual([])
+  })
+
+  it('passes the committed amplify.jsonc', () => {
+    const text = readFileSync(new URL('../amplify.jsonc', import.meta.url), 'utf8')
+    expect(trailingCommas(text)).toEqual([])
+  })
+})
+
+describe('scanText', () => {
+  const rules = (text: string) => scanText(text).map((f: { rule: string }) => f.rule)
+
+  it('flags a 12-digit number but not a 14-digit migration timestamp or a 13-digit epoch', () => {
+    expect(rules(`role ${'1234'}${'56789012'} here`)).toEqual(['12-digit number (account ID?)'])
+    expect(rules('20261217000008_usage_check_kind.sql')).toEqual([])
+    expect(rules('Date.now() = 1766000000000')).toEqual([])
+  })
+
+  it('flags AWS access keys and private keys', () => {
+    expect(rules(`key ${'AKIA'}IOSFODNN7EXAMPLE`)).toEqual(['AWS access key id'])
+    expect(rules(`-----BEGIN RSA ${'PRIVATE'} KEY-----`)).toEqual(['private key'])
+  })
+
+  it('flags an email address unless it is a placeholder or a no-reply sender', () => {
+    expect(rules(`write to person${'@'}company.io`)).toEqual(['email address'])
+    expect(rules('sam@example.com noreply@anthropic.com')).toEqual([])
+    expect(rules('pnpm@12.5.1 and @aws-sdk/client-polly')).toEqual([])
+  })
+})
+
+describe('hackathon rules', () => {
+  const app = readFileSync(new URL('../server/app.ts', import.meta.url), 'utf8')
+
+  it('accepts the MIT license and rejects another one', () => {
+    expect(checkLicense(readFileSync(new URL('../LICENSE', import.meta.url), 'utf8'))).toEqual([])
+    expect(checkLicense('All rights reserved.').length).toBeGreaterThan(0)
+  })
+
+  it('wants the README pieces and warns about a missing URL until --final', () => {
+    const ok = [
+      'Live app: https://app.example.com',
+      'Amplify Your Ideas #AWSAmplifyCompetition',
+      '## Architecture',
+      '## Local development',
+      '## Running costs',
+    ].join('\n')
+    expect(checkReadme(ok)).toEqual({ problems: [], warnings: [] })
+    const tbd = ok.replace('https://app.example.com', 'TBD')
+    expect(checkReadme(tbd).warnings).toHaveLength(1)
+    expect(checkReadme(tbd, { final: true }).problems).toHaveLength(1)
+    expect(checkReadme('# Nothing').problems.length).toBeGreaterThanOrEqual(5)
+  })
+
+  it('finds each route and passes the real app', () => {
+    expect(routeSource(app, 'post', '/api/check')).toContain('checkCaps')
+    expect(checkAnonymousRoutes(app)).toEqual([])
+  })
+
+  it('fails a route that demands a session', () => {
+    const broken = app.replace(
+      "app.post('/api/examples', async (c) => {",
+      "app.post('/api/examples', async (c) => {\n    throw new ApiError('unauthorized', 401, 'no')",
+    )
+    expect(checkAnonymousRoutes(broken)).toEqual([
+      '/api/examples requires sign-in; Try it must stay anonymous',
+    ])
+  })
+})
