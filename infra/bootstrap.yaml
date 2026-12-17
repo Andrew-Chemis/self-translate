@@ -1,6 +1,6 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: >-
-  Self-translate bootstrap: GitHub OIDC deploy role and the Amplify Gen 3 runtime role.
+  Self-translate bootstrap: GitHub OIDC deploy role and one Amplify Gen 3 runtime role per environment (production, preview).
   Deploy once per AWS account and Region before the first pipeline run.
 
 Parameters:
@@ -92,8 +92,10 @@ Resources:
                   - !Sub arn:${AWS::Partition}:amplifygen3:${Region}:${AWS::AccountId}:app/${AppName}
                   - !Sub arn:${AWS::Partition}:amplifygen3:${Region}:${AWS::AccountId}:app/${AppName}/*
               # TODO(verify-gen3): the docs say backend deployment actions carry no resource-level
-              # permissions, so they cannot be limited to this app. Replace amplifygen3:* with the
-              # exact action list from "Backend identity-based policy examples" once confirmed.
+              # permissions, so they cannot be limited to this app. The exact action list lives on
+              # the "Backend identity-based policy examples" page, which is not in the references
+              # used for this build; replace amplifygen3:* with it once read. Both statements stay
+              # because ThisAppOnly has no Region condition and this one has no app scoping.
               - Sid: BackendActionsWithoutResourceScoping
                 Effect: Allow
                 Action: amplifygen3:*
@@ -104,16 +106,20 @@ Resources:
               - Sid: PassRuntimeRoleToAmplify
                 Effect: Allow
                 Action: iam:PassRole
-                Resource: !GetAtt RuntimeRole.Arn
+                Resource:
+                  - !GetAtt RuntimeRole.Arn
+                  - !GetAtt RuntimePreviewRole.Arn
                 Condition:
                   StringEquals:
                     iam:PassedToService: amplifygen3.amazonaws.com
 
+  # One runtime role per environment so a change or compromise of preview cannot reach production.
+  # The production role keeps the original logical id and name so the stack updates in place.
   RuntimeRole:
     Type: AWS::IAM::Role
     Properties:
       RoleName: !Sub ${AppName}-runtime
-      Description: Execution role of the app's server code, used in full permissions mode.
+      Description: Execution role of the production environment's server code, used in full permissions mode.
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
@@ -125,7 +131,7 @@ Resources:
               StringEquals:
                 aws:SourceAccount: !Ref AWS::AccountId
               ArnLike:
-                aws:SourceArn: !Sub arn:${AWS::Partition}:amplifygen3:${Region}:${AWS::AccountId}:app/${AppName}/environment/*
+                aws:SourceArn: !Sub arn:${AWS::Partition}:amplifygen3:${Region}:${AWS::AccountId}:app/${AppName}/environment/production
       Policies:
         - PolicyName: runtime
           PolicyDocument:
@@ -160,7 +166,76 @@ Resources:
               - Sid: BackendConnect
                 Effect: Allow
                 Action: amplifygen3:Connect
-                Resource: !Sub arn:${AWS::Partition}:amplifygen3:${Region}:${AWS::AccountId}:app/${AppName}/environment/*/branch/*
+                Resource: !Sub arn:${AWS::Partition}:amplifygen3:${Region}:${AWS::AccountId}:app/${AppName}/environment/production/branch/*
+                Condition:
+                  StringEquals:
+                    aws:ResourceAccount: !Ref AWS::AccountId
+              - Sid: BackendDatabaseToken
+                Effect: Allow
+                Action: signin:CreateOAuth2Token
+                Resource: !Sub arn:${AWS::Partition}:signin:*:*:service-principal/amplifygen3.amazonaws.com
+              # TODO(verify-gen3): the log group naming used by Amplify Gen 3 is not documented in
+              # the references; scope this once it is known.
+              - Sid: Logs
+                Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub arn:${AWS::Partition}:logs:${Region}:${AWS::AccountId}:log-group:*
+
+  RuntimePreviewRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Sub ${AppName}-runtime-preview
+      Description: Execution role of the preview environment's server code, used in full permissions mode.
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: amplifygen3.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnLike:
+                aws:SourceArn: !Sub arn:${AWS::Partition}:amplifygen3:${Region}:${AWS::AccountId}:app/${AppName}/environment/preview
+      Policies:
+        - PolicyName: runtime
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: Speech
+                Effect: Allow
+                Action: polly:SynthesizeSpeech
+                Resource: '*'
+              - Sid: Transcribe
+                Effect: Allow
+                Action:
+                  - transcribe:StartStreamTranscriptionWebSocket
+                  - transcribe:StartStreamTranscription
+                Resource: '*'
+              # The app calls Claude through the bedrock-mantle endpoint, which authorizes
+              # bedrock-mantle:CreateInference (Amazon Bedrock user guide, "bedrock-mantle").
+              # The model ARN format for that action is not documented yet, so it is not scoped;
+              # the server only ever sends TRANSLATE_MODEL_ID.
+              - Sid: Translate
+                Effect: Allow
+                Action: bedrock-mantle:CreateInference
+                Resource: '*'
+              # Profile ids such as us.anthropic.claude-haiku-4-5-... go through bedrock-runtime,
+              # which authorizes the profile and each Region's foundation model it routes to.
+              - Sid: TranslateRuntime
+                Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource:
+                  - !Sub arn:${AWS::Partition}:bedrock:*:${AWS::AccountId}:inference-profile/*anthropic.claude-*
+                  - !Sub arn:${AWS::Partition}:bedrock:*::foundation-model/anthropic.claude-*
+              - Sid: BackendConnect
+                Effect: Allow
+                Action: amplifygen3:Connect
+                Resource: !Sub arn:${AWS::Partition}:amplifygen3:${Region}:${AWS::AccountId}:app/${AppName}/environment/preview/branch/*
                 Condition:
                   StringEquals:
                     aws:ResourceAccount: !Ref AWS::AccountId
@@ -214,5 +289,8 @@ Outputs:
     Description: Set as the AWS_DEPLOY_ROLE_ARN repository secret.
     Value: !GetAtt DeployRole.Arn
   RuntimeRoleArn:
-    Description: Attach to the production environment with aws amplifygen3 env edit --role-arn.
+    Description: Production runtime role (self-translate-runtime). Attach to the production environment with aws amplifygen3 env edit --role-arn.
     Value: !GetAtt RuntimeRole.Arn
+  RuntimePreviewRoleArn:
+    Description: Preview runtime role (self-translate-runtime-preview). Attach to the preview environment with aws amplifygen3 env edit --role-arn.
+    Value: !GetAtt RuntimePreviewRole.Arn
