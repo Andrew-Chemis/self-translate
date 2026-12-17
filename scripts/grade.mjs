@@ -203,7 +203,10 @@ async function pageRecords({ url, deadline, budget }) {
   process.env.VISUAL_BASE_URL = base
   try {
     const links = absoluteLinks(
-      ['README.md', 'docs/article.md'].map((f) => readFileSync(`${ROOT}${f}`, 'utf8')).join('\n'),
+      ['README.md', 'docs/article.md']
+        .filter((f) => existsSync(`${ROOT}${f}`))
+        .map((f) => readFileSync(`${ROOT}${f}`, 'utf8'))
+        .join('\n'),
     ).filter((u) => !/localhost|example\.com|127\.0\.0\.1/.test(u))
     const records = await fetchTier({ base, links, dryRun, deadline })
     records.push(
