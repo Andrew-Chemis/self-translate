@@ -35,6 +35,7 @@ export const SKIP_SCAN = /(^|\/)(pnpm-lock\.yaml|package-lock\.json)$/
 const ACCOUNT_ID = /(?<!\d)\d{12}(?!\d)/g
 const AWS_KEY = /\b(?:AKIA|ASIA|AGPA|AIDA|AROA)[0-9A-Z]{16}\b/g
 const PRIVATE_KEY = /-----BEGIN (?:[A-Z]+ )*PRIVATE KEY-----/g
+/** A value containing EXAMPLE is AWS's own documentation placeholder, not a credential. */
 const SECRET_ASSIGN = /secret[_-]?access[_-]?key['"]?\s*[:=]\s*['"]?[A-Za-z0-9/+=]{20,}/gi
 const TOKEN_PREFIXES = [
   ['Anthropic API key', /\bsk-ant-[A-Za-z0-9_-]{8,}/g],
@@ -66,7 +67,7 @@ export function scanText(text, { accountIds = true } = {}) {
     if (accountIds) hit('12-digit number (account ID?)', ACCOUNT_ID)
     hit('AWS access key id', AWS_KEY)
     hit('private key', PRIVATE_KEY)
-    hit('AWS secret key assignment', SECRET_ASSIGN)
+    hit('AWS secret key assignment', SECRET_ASSIGN, (m) => !/EXAMPLE/.test(m))
     for (const [rule, re] of TOKEN_PREFIXES) hit(rule, re)
     hit('email address', EMAIL, (m) => !EMAIL_ALLOW.some((re) => re.test(m)))
   })

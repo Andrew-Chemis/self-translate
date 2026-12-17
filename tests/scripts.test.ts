@@ -75,6 +75,7 @@ describe('scanText', () => {
       expect(rules(text), text).toEqual(['AWS secret key assignment'])
     }
     expect(rules(`${name.join('_')}: process.env.X`)).toEqual([])
+    expect(rules(`${name.join('_')}=${'wJalr'.repeat(4)}EXAMPLEKEY`)).toEqual([])
   })
 
   it('flags provider token prefixes', () => {
