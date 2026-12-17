@@ -86,3 +86,15 @@ Append-only. Facts only. Dates are 2026-12-16 unless stated.
 ## TODO(verify-gen3) added
 
 10. `server/services/db.ts`: `example_get`, `example_put` and `usage_costs_today` are called through `rpc()` on the signed client, assuming they run as `service_role` like `consume_usage`.
+
+## UI and learning pass (2026-12-17)
+
+- Speed is a mode, not two buttons: `self-translate.speed` (`normal` or `slow`, rate 1 or 0.7) in localStorage, read through `PrefsProvider`. Tapping a segment, the active one included, plays the whole sentence, which replaces any play or Build up in progress, so a mid-play switch restarts. Word, chunk, Build up, Compare and the History row button all go through `playInMode` (`src/lib/speed.ts`). Slow word taps run 60 ms longer. Build up's repeat pause is `(span * 1.5 + 600) / rate`.
+- Script: `self-translate.script` (`kanji`, `kana`, `romaji`), shown only for languages with readings. Kanji keeps `natural` verbatim and cuts it into tappable words with `locateWords`; a word it cannot find (punctuation, emoji) stays plain text. Kana and romaji are built from the gloss. Romaji text is tagged `ja-Latn`. History search also matches `reading`.
+- The language picker is a `日本語 | Español` radio group in the header on the same `self-translate.lang` key. On Try it the open example is derived from `(language, index)`, so a switch loads the same example in the new language. History's language filter starts at the header language and follows it.
+- Migration `20261217000005_practice_tracking.sql` adds `practice_count`, `interval_days`, `next_review_at`, check constraints (NOT VALID, like 000003), a partial index, the column-level update grant for all three, and `record_practice(uuid)`, a security invoker function that adds one practice atomically under RLS. Not run: no PostgreSQL server was available.
+- Practice counts once per phrase per visit to a card (Build up finished or Compare played), so replaying Compare does not inflate it. Anonymous Try it passes no `practiceId`, so nothing is written.
+- Review: Again sets interval 1 and due in 10 minutes; Got it goes 1, 2, 4 and so on to a cap of 60, and unflags. Due means flagged, or `next_review_at` has passed; the session sorts by due date, flagged phrases with no date first. Mastery: New (never practised), Learning (interval under 7), Known (7 or more).
+- The Practice screen's week dots come from `last_practiced_at` on each phrase, so a phrase practised on two days shows only its latest day; no `practice_days` table was added.
+- `/api/costs` reports `modelId` and `modelPriced`; prices are keyed by model id pattern in `server/costs.ts` (Haiku 5.5 and 4.5, both 1 and 5 USD per MTok, estimates dated 2026-12-17). An unlisted model shows its id with no price.
+- Not run: no browser was available, so sticky play bar, focus and scroll, and the dark-mode highlight contrast were checked by reading the CSS only.
