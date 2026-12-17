@@ -6,7 +6,7 @@ import {
   type LangCode,
 } from '../../shared/languages.ts'
 import type { PhraseResult } from '../../shared/types.ts'
-import { ApiRequestError, createPhrase, getTranscribeUrl, retryAudio } from '../lib/api.ts'
+import { createPhrase, retryAudio } from '../lib/api.ts'
 import {
   NO_SPEECH_MESSAGE,
   markPracticed,
@@ -20,25 +20,15 @@ import {
   isRepeat,
   type LastTranslation,
 } from '../lib/translateGate.ts'
-import { RecorderError, TranscribeRecorder } from '../lib/recorder.ts'
+import { errorCodeOf, errorMessage } from '../lib/errors.ts'
+import { PHASE_LABEL, useTranscribe } from '../lib/useTranscribe.ts'
 import { PhraseSession } from './PhraseSession.tsx'
 import { Notice } from './Notice.tsx'
 import { Recorder } from './Recorder.tsx'
 import { Skeleton } from './Skeleton.tsx'
 import { SignUpPrompt } from './SignUpPrompt.tsx'
 
-type Phase = 'idle' | 'connecting' | 'recording' | 'finishing' | 'working'
-
-function messageFor(err: unknown): string {
-  if (err instanceof ApiRequestError || err instanceof RecorderError) return err.message
-  return err instanceof Error && err.message
-    ? err.message
-    : 'Something went wrong. Please try again.'
-}
-
-function codeOf(err: unknown): string {
-  return err instanceof ApiRequestError ? err.code : ''
-}
+const LABEL = { ...PHASE_LABEL, working: 'Translating' }
 
 function SavedControls({ id }: { id: string }) {
   const [again, setAgain] = useState(false)
@@ -55,7 +45,7 @@ function SavedControls({ id }: { id: string }) {
             setAgain(value)
             setPracticeAgain(id, value).catch((err: unknown) => {
               setAgain(!value)
-              setError(messageFor(err))
+              setError(errorMessage(err))
             })
           }}
         />
@@ -67,7 +57,7 @@ function SavedControls({ id }: { id: string }) {
         onClick={() => {
           markPracticed(id)
             .then(() => setPracticed(true))
-            .catch((err: unknown) => setError(messageFor(err)))
+            .catch((err: unknown) => setError(errorMessage(err)))
         }}
       >
         {practiced ? 'Marked as practiced' : 'Mark practiced'}
@@ -95,8 +85,14 @@ export function PracticePanel({
   /** With a label, a finished translation replaces the composer and this button brings it back. */
   backLabel?: string
 }) {
-  const [phase, setPhase] = useState<Phase>('idle')
   const [text, setText] = useState('')
+  const {
+    phase,
+    setPhase,
+    secondsLeft,
+    start: record,
+    stop: stopRecording,
+  } = useTranscribe({ anonymous })
   const [error, setError] = useState('')
   const [errorCode, setErrorCode] = useState('')
   const [transcriptTick, setTranscriptTick] = useState(0)
@@ -108,14 +104,6 @@ export function PracticePanel({
   const [last, setLast] = useState<LastTranslation | null>(null)
   const [retrying, setRetrying] = useState(false)
   const [retryError, setRetryError] = useState('')
-  const [secondsLeft, setSecondsLeft] = useState(MAX_RECORD_SECONDS)
-  const recorder = useRef<TranscribeRecorder | null>(null)
-
-  useEffect(() => {
-    if (phase !== 'recording') return
-    const id = setInterval(() => setSecondsLeft((s) => Math.max(0, s - 1)), 1000)
-    return () => clearInterval(id)
-  }, [phase])
 
   // A finished recording hands focus to Translate, so the next tap is the one that matters.
   useEffect(() => {
@@ -139,12 +127,12 @@ export function PracticePanel({
         setResult(await createPhrase(trimmed, targetLang, { anonymous }))
         setLast({ text: trimmed, lang: targetLang })
       } catch (err) {
-        setError(messageFor(err))
-        setErrorCode(codeOf(err))
+        setError(errorMessage(err))
+        setErrorCode(errorCodeOf(err))
       }
       setPhase('idle')
     },
-    [targetLang, anonymous],
+    [targetLang, anonymous, setPhase],
   )
 
   const retry = async () => {
@@ -154,7 +142,7 @@ export function PracticePanel({
     try {
       setResult(await retryAudio(result, { anonymous }))
     } catch (err) {
-      setRetryError(messageFor(err))
+      setRetryError(errorMessage(err))
     }
     setRetrying(false)
   }
@@ -165,55 +153,27 @@ export function PracticePanel({
     setResult(null)
     setText('')
     setAnnounce('')
-    setPhase('connecting')
-    // TranscribeRecorder.start runs its audio setup synchronously up to the first await,
-    // so this call must stay directly inside the click handler.
-    TranscribeRecorder.start({
-      fetchUrl: () => getTranscribeUrl(anonymous),
+    // The tap must reach record() synchronously: the recorder sets its audio up before awaiting.
+    record({
       onPartial: setText,
-      maxSeconds: MAX_RECORD_SECONDS,
-      onAutoStop: () => setPhase('finishing'),
-    })
-      .then((rec) => {
-        recorder.current = rec
-        setSecondsLeft(MAX_RECORD_SECONDS)
-        setPhase('recording')
-        return rec.done
-      })
-      .then((finalText) => {
-        // Stop at the transcript: the user fixes it, then taps Translate.
-        recorder.current = null
+      // Stop at the transcript: the user fixes it, then taps Translate.
+      onFinal: (finalText) => {
         const outcome = transcriptOutcome(finalText)
         setText(outcome.text)
         setAnnounce(outcome.text ? `Transcript: ${outcome.text}` : '')
         setError(outcome.error)
         setPhase('idle')
         if (outcome.text) setTranscriptTick((n) => n + 1)
-      })
-      .catch((err: unknown) => {
-        recorder.current = null
-        setPhase('idle')
-        setError(messageFor(err))
-        setErrorCode(codeOf(err))
-      })
-  }
-
-  const stopRecording = () => {
-    setPhase('finishing')
-    void recorder.current?.stop()
+      },
+      onError: (err) => {
+        setError(errorMessage(err))
+        setErrorCode(errorCodeOf(err))
+      },
+    })
   }
 
   const busy = phase !== 'idle'
-  const label =
-    phase === 'connecting'
-      ? 'Connecting'
-      : phase === 'recording'
-        ? 'Stop'
-        : phase === 'finishing'
-          ? 'Finishing'
-          : phase === 'working'
-            ? 'Translating'
-            : 'Speak'
+  const label = LABEL[phase] ?? 'Speak'
 
   const collapsed = backLabel !== undefined && result !== null && !busy
 
@@ -298,11 +258,7 @@ export function PracticePanel({
 
       {result && (
         <>
-          {result.warning && !result.audio_failed && (
-            <p role="status" className="notice">
-              {result.warning}
-            </p>
-          )}
+          {result.warning && !result.audio_failed && <Notice>{result.warning}</Notice>}
           <PhraseSession
             key={result.audio_mp3 || 'no-audio'}
             english={result.english}

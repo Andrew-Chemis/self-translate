@@ -1,13 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { GRADE_LABEL, firstChunkHint, reviewGradeFor, type SayItGrade } from '../../shared/grade.ts'
-import {
-  LANGUAGES,
-  MAX_ENGLISH_CHARS,
-  MAX_RECORD_SECONDS,
-  type LangCode,
-} from '../../shared/languages.ts'
+import { LANGUAGES, MAX_ENGLISH_CHARS, type LangCode } from '../../shared/languages.ts'
 import type { CheckVerdict, Translation } from '../../shared/types.ts'
-import { ApiRequestError, checkMeaning, getTranscribeUrl } from '../lib/api.ts'
+import { ApiRequestError, checkMeaning } from '../lib/api.ts'
 import {
   NO_SPEECH_MESSAGE,
   gradePhraseById,
@@ -15,19 +10,14 @@ import {
   recordPractice,
   transcriptOutcome,
 } from '../lib/phrases.ts'
-import { RecorderError, TranscribeRecorder } from '../lib/recorder.ts'
+import { errorMessage } from '../lib/errors.ts'
+import { PHASE_LABEL, useTranscribe } from '../lib/useTranscribe.ts'
 import { gradeAttempt, type SayItOutcome } from '../lib/sayIt.ts'
-
-type Phase = 'idle' | 'connecting' | 'recording' | 'finishing' | 'grading'
-
-function messageFor(err: unknown): string {
-  if (err instanceof ApiRequestError || err instanceof RecorderError) return err.message
-  return 'Something went wrong. Please try again.'
-}
-
 import { Notice } from './Notice.tsx'
 import { Recorder, TranscriptSlot } from './Recorder.tsx'
 import { WordMarks } from './WordMarks.tsx'
+
+const LABEL = { ...PHASE_LABEL, working: 'Checking' }
 
 const MEANING_TEXT: Record<CheckVerdict, string> = {
   correct: 'matches',
@@ -62,8 +52,6 @@ export function SayIt({
   onGraded?: (grade: SayItGrade) => void
 }) {
   const lang = LANGUAGES[targetLang]
-  const [phase, setPhase] = useState<Phase>('idle')
-  const [partial, setPartial] = useState('')
   const [hint, setHint] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -71,14 +59,17 @@ export function SayIt({
   const [source, setSource] = useState<'voice' | 'typed'>('voice')
   const [typing, setTyping] = useState(false)
   const [typed, setTyped] = useState('')
-  const [secondsLeft, setSecondsLeft] = useState(MAX_RECORD_SECONDS)
-  const recorder = useRef<TranscribeRecorder | null>(null)
-
-  useEffect(() => {
-    if (phase !== 'recording') return
-    const id = setInterval(() => setSecondsLeft((s) => Math.max(0, s - 1)), 1000)
-    return () => clearInterval(id)
-  }, [phase])
+  const {
+    phase,
+    setPhase,
+    partial,
+    secondsLeft,
+    start: startRecording,
+    stop,
+  } = useTranscribe({
+    anonymous,
+    bcp47: lang.bcp47,
+  })
 
   // Practice and review are stored for signed-in users with a saved phrase; a failure is silent.
   // In Review the docked bar writes the review grade, so only the practice and the match go here.
@@ -92,7 +83,7 @@ export function SayIt({
   }
 
   const grade = async (text: string, from: 'voice' | 'typed') => {
-    setPhase('grading')
+    setPhase('working')
     let check = null
     let note = ''
     try {
@@ -116,24 +107,9 @@ export function SayIt({
     setError('')
     setNotice('')
     setOutcome(null)
-    setPartial('')
     setTyping(false)
-    setPhase('connecting')
-    // The recorder's audio setup runs synchronously up to its first await, so this stays in the tap.
-    TranscribeRecorder.start({
-      fetchUrl: () => getTranscribeUrl(anonymous, lang.bcp47),
-      onPartial: setPartial,
-      maxSeconds: MAX_RECORD_SECONDS,
-      onAutoStop: () => setPhase('finishing'),
-    })
-      .then((rec) => {
-        recorder.current = rec
-        setSecondsLeft(MAX_RECORD_SECONDS)
-        setPhase('recording')
-        return rec.done
-      })
-      .then(async (finalText) => {
-        recorder.current = null
+    startRecording({
+      onFinal: async (finalText) => {
         const heard = transcriptOutcome(finalText)
         if (!heard.text) {
           setPhase('idle')
@@ -141,17 +117,9 @@ export function SayIt({
           return
         }
         await grade(heard.text, 'voice')
-      })
-      .catch((err: unknown) => {
-        recorder.current = null
-        setPhase('idle')
-        setError(messageFor(err))
-      })
-  }
-
-  const stop = () => {
-    setPhase('finishing')
-    void recorder.current?.stop()
+      },
+      onError: (err) => setError(errorMessage(err)),
+    })
   }
 
   const submitTyped = () => {
@@ -167,13 +135,9 @@ export function SayIt({
   const status =
     phase === 'recording'
       ? `Listening · ${secondsLeft}s left`
-      : phase === 'connecting'
-        ? 'Connecting'
-        : phase === 'finishing'
-          ? 'Finishing'
-          : phase === 'grading'
-            ? 'Checking'
-            : ''
+      : phase === 'idle'
+        ? ''
+        : (LABEL[phase] ?? '')
   const hintText = `Starts with: ${firstChunkHint(targetLang, translation.natural, translation.gloss)}`
 
   return (
@@ -184,19 +148,7 @@ export function SayIt({
         disabled={busy}
         onClick={phase === 'recording' ? stop : start}
         ariaLabel={phase === 'recording' ? 'Stop recording' : `Record your answer in ${lang.label}`}
-        label={
-          phase === 'connecting'
-            ? 'Connecting'
-            : phase === 'recording'
-              ? 'Stop'
-              : phase === 'finishing'
-                ? 'Finishing'
-                : phase === 'grading'
-                  ? 'Checking'
-                  : outcome
-                    ? 'Try again'
-                    : 'Record'
-        }
+        label={LABEL[phase] ?? (outcome ? 'Try again' : 'Record')}
         status={status}
         aside={
           <button className="btn small" onClick={() => setHint(true)} disabled={hint || busy}>
