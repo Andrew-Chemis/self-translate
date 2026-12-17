@@ -60,13 +60,14 @@ Requires the AWS CLI v2.44 or later (the `amplifygen3` commands), `gh`, pnpm, an
 
 **Before the script, once per AWS account:** fill in the Bedrock use-case form. In the Bedrock console open the model catalog, choose the Claude model the app uses (`anthropic.claude-haiku-5-5` by default), submit Anthropic's use-case form and accept the agreement. Until that is done the first Claude call is refused and the deploy stops.
 
-The main path is one script. It creates the roles, creates the Amplify app, attaches the runtime role to the `production` and `preview` environments, makes the first Claude call so model access is set up, and does the first production deploy:
+The main path is one script. It creates the roles, creates the Amplify app, attaches each environment's own runtime role (`self-translate-runtime` to `production`, `self-translate-runtime-preview` to `preview`), makes the first Claude call so model access is set up, sets `TRANSLATE_MODEL_ID` on both environments, and does the first production deploy:
 
 ```bash
 scripts/first-deploy.sh --profile <aws-profile> --repo <github-org>/<github-repo> \
-  [--region us-west-2] [--budget-email <address> [--budget-usd 10]]
+  [--region us-west-2] [--budget-email <address> [--budget-usd 10]] [--model <id>]
 ```
 
+- `--model <id>` is the Claude model the server calls (default `anthropic.claude-haiku-5-5`, the server's default). The script stores it as `TRANSLATE_MODEL_ID` and probes it before deploying; a bare id is probed through its `us.` profile on bedrock-runtime because the AWS CLI has no Mantle call. A new AWS account can have a quota of 0 tokens per minute for new Claude models, which shows up as throttling on the first call. The fallback is `--model us.anthropic.claude-haiku-4-5-20251001-v1:0`.
 - `--budget-email` also creates a monthly cost budget for the whole account (default 10 USD) that emails at 80% spent and at a 100% forecast. Without it no budget is created.
 - Every Amplify app starts with two environments, `production` and `preview`. The script deploys `production`. The `backend user` commands work on `preview` unless you pass `--env production`.
 - **APP_URL**: the production URL is printed by the deploy. To read it again, run `aws amplifygen3 env get --app self-translate --env production`, which shows the environment's details.
@@ -86,12 +87,14 @@ scripts/first-deploy.sh --profile <aws-profile> --repo <github-org>/<github-repo
    aws cloudformation describe-stacks --stack-name self-translate-bootstrap --query 'Stacks[0].Outputs'
    ```
 
-2. Create the Amplify app, switch production to full permissions and attach the runtime role (see "Permissions for an app with a backend" in the Amplify docs):
+2. Create the Amplify app, switch both environments to full permissions and attach each environment's own runtime role (see "Permissions for an app with a backend" in the Amplify docs):
 
    ```bash
    aws amplifygen3 create --name self-translate
    aws amplifygen3 env edit --env production --role-permissions-mode full
    aws amplifygen3 env edit --env production --role-arn <RuntimeRoleArn>
+   aws amplifygen3 env edit --env preview --role-permissions-mode full
+   aws amplifygen3 env edit --env preview --role-arn <RuntimePreviewRoleArn>
    ```
 
 3. Open the Bedrock console once and invoke the chosen Claude model so the AWS Marketplace subscription is in place (the app's role cannot subscribe for itself).

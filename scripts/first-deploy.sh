@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # One-time setup of a fresh AWS account, then the first deploy. Safe to re-run.
 # Usage: scripts/first-deploy.sh --profile <aws-profile> --repo <github-org>/<github-repo> [--region us-west-2]
-#        [--budget-email <address> [--budget-usd 10]]
+#        [--budget-email <address> [--budget-usd 10]] [--model <id>]
 set -euo pipefail
 
 APP_NAME=self-translate
 STACK_NAME=self-translate-bootstrap
 REGION=us-west-2
-MODEL_PROFILE=${MODEL_PROFILE:-us.anthropic.claude-haiku-5-5}
+# Same default as DEFAULT_MODEL_ID in server/config.ts.
+MODEL_ID=${MODEL_ID:-anthropic.claude-haiku-5-5}
 PROFILE=""
 REPO=""
 BUDGET_EMAIL=""
@@ -20,6 +21,7 @@ while [ $# -gt 0 ]; do
     --region) REGION="$2"; shift 2 ;;
     --budget-email) BUDGET_EMAIL="$2"; shift 2 ;;
     --budget-usd) BUDGET_USD="$2"; shift 2 ;;
+    --model) MODEL_ID="$2"; shift 2 ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
 done
@@ -47,21 +49,41 @@ output() {
     --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text
 }
 deploy_role="$(output DeployRoleArn)"
-runtime_role="$(output RuntimeRoleArn)"
+runtime_role_production="$(output RuntimeRoleArn)"
+runtime_role_preview="$(output RuntimePreviewRoleArn)"
 
 step "Amplify app $APP_NAME"
 if ! aws amplifygen3 app get --app "$APP_NAME" >/dev/null 2>&1; then
   aws amplifygen3 create --name "$APP_NAME" --role-permissions-mode full
 fi
-for env in production preview; do
-  aws amplifygen3 env edit --app "$APP_NAME" --env "$env" \
-    --role-arn "$runtime_role" --role-permissions-mode full
-done
+# One runtime role per environment, so preview cannot reach production's backend.
+aws amplifygen3 env edit --app "$APP_NAME" --env production \
+  --role-arn "$runtime_role_production" --role-permissions-mode full
+aws amplifygen3 env edit --app "$APP_NAME" --env preview \
+  --role-arn "$runtime_role_preview" --role-permissions-mode full
 
-step "First call to $MODEL_PROFILE (sets up model access for the account)"
-aws bedrock-runtime converse --model-id "$MODEL_PROFILE" \
+step "First call to $MODEL_ID (sets up model access for the account)"
+# The server sends bare ids (anthropic.claude-haiku-5-5) to the Mantle endpoint and profile or
+# versioned ids to bedrock-runtime (usesRuntimeEndpoint in server/services/translate.ts). The AWS CLI
+# has no Mantle command (verified with aws 2.44), so a bare id is probed through the us. profile of
+# the same model on bedrock-runtime; that triggers the same one-time access setup, but it does not
+# prove the Mantle path or its quota.
+probe_id="$MODEL_ID"
+case "$MODEL_ID" in
+  us.* | eu.* | apac.* | global.* | *:*) ;;
+  *) probe_id="us.$MODEL_ID"; echo "Probing $probe_id on bedrock-runtime (no Mantle call in the AWS CLI)." ;;
+esac
+aws bedrock-runtime converse --model-id "$probe_id" \
   --messages '[{"role":"user","content":[{"text":"Reply with OK."}]}]' \
   --query 'output.message.content[0].text' --output text
+
+step "Model id for the server (TRANSLATE_MODEL_ID)"
+# Plain (non-secret) variable, scope ALL, as in the live deploy. The value goes through stdin.
+# TODO(verify-gen3): the references show stdin only for --secret variables and name no --scope ALL
+# example; confirm that stdin and --scope ALL work for a plaintext variable.
+for env in production preview; do
+  printf %s "$MODEL_ID" | aws amplifygen3 var set TRANSLATE_MODEL_ID --app "$APP_NAME" --scope ALL --env "$env"
+done
 
 step "First deploy to production"
 pnpm install --frozen-lockfile
