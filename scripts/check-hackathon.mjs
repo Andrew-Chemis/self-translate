@@ -6,6 +6,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { repoChecks } from './grade/checks-repo.mjs'
 import { ROOT, SKIP_SCAN, readText, repoFiles, scanText } from './lib/repo.mjs'
 
 const read = (file) => readFileSync(`${ROOT}${file}`, 'utf8')
@@ -153,6 +154,39 @@ function noAccountId() {
   return problems
 }
 
+/** The grader's checks that need no network and no browser: the raw HTML, README and article shape, services, evidence. */
+const GRADER_IDS = new Set([
+  'A3',
+  'E3',
+  'G1',
+  'G2',
+  'G4',
+  'G2a',
+  'B2',
+  'B3',
+  'B4',
+  'B5',
+  'B6',
+  'D5',
+  'F1',
+  'F2',
+  'F5',
+  'F6',
+])
+/** B6 and the video TODO wait on the owner, so they warn here; `pnpm grade` still scores them. */
+const OWNER_ACTION = new Set(['B6', 'G2a'])
+
+export function graderProblems() {
+  const problems = []
+  const warnings = []
+  for (const r of repoChecks(ROOT)) {
+    if (!GRADER_IDS.has(r.id) || r.status === 'PASS') continue
+    const text = `grader ${r.id}: ${r.value} (needs: ${r.threshold})${r.evidence ? ` - ${r.evidence}` : ''}`
+    ;(r.status === 'FAIL' && !OWNER_ACTION.has(r.id) ? problems : warnings).push(text)
+  }
+  return { problems, warnings }
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const final = process.argv.includes('--final')
   const problems = []
@@ -162,6 +196,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   problems.push(...readme.problems)
   warnings.push(...readme.warnings)
   problems.push(...noAccountId())
+  const grader = graderProblems()
+  problems.push(...grader.problems)
+  warnings.push(...grader.warnings)
   problems.push(...(await checkAnonymousAccess()))
   problems.push(...(await checkGuards()))
   const pkg = JSON.parse(read('package.json'))
@@ -169,7 +206,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const w of warnings) console.warn(`WARN ${w}`)
   if (problems.length === 0) {
     console.log(
-      'Hackathon rules: OK (license, README, no account ID, anonymous Try it, default caps).',
+      'Hackathon rules: OK (license, README, no account ID, anonymous Try it, default caps, grader text checks).',
     )
   } else {
     for (const p of problems) console.error(`FAIL ${p}`)

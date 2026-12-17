@@ -24,12 +24,12 @@ A phone-first PWA (React, Vite, TypeScript) on AWS Amplify Gen 3: static hosting
 
 ### AWS services, by file and route
 
-| Service | Role | File | Route |
-| --- | --- | --- | --- |
-| Amazon Transcribe streaming | Live transcript of your speech; the Say it word check | `server/services/transcribeUrl.ts`, `src/lib/useTranscribe.ts` | `POST /api/transcribe-url` |
-| Amazon Bedrock (Claude) | Translation; the Say it meaning check | `server/services/translate.ts`, `server/services/check.ts` | `POST /api/phrases`, `/api/examples`, `/api/check` |
-| Amazon Polly | Neural audio (Kazuha, Lupe) and word marks | `server/services/speak.ts` | `POST /api/speech` |
-| AWS Amplify Gen 3 | Hosting, compute, Postgres with RLS, sign-in | `server/services/db.ts`, `migrations/` | `GET /api/usage`, `/api/health` |
+| Service                     | Role                                                  | File                                                           | Route                                              |
+| --------------------------- | ----------------------------------------------------- | -------------------------------------------------------------- | -------------------------------------------------- |
+| Amazon Transcribe streaming | Live transcript of your speech; the Say it word check | `server/services/transcribeUrl.ts`, `src/lib/useTranscribe.ts` | `POST /api/transcribe-url`                         |
+| Amazon Bedrock (Claude)     | Translation; the Say it meaning check                 | `server/services/translate.ts`, `server/services/check.ts`     | `POST /api/phrases`, `/api/examples`, `/api/check` |
+| Amazon Polly                | Neural audio (Kazuha, Lupe) and word marks            | `server/services/speak.ts`                                     | `POST /api/speech`                                 |
+| AWS Amplify Gen 3           | Hosting, compute, Postgres with RLS, sign-in          | `server/services/db.ts`, `migrations/`                         | `GET /api/usage`, `/api/health`                    |
 
 `GET /api/health` reports the configured model, voices, languages, caps and version, with no secrets.
 
@@ -50,14 +50,14 @@ Before the last two lines, put the `AMPLIFY_BACKEND_URL` and `AMPLIFY_BACKEND_PU
 
 All figures are estimates from `server/costs.ts`: one typical sentence is 6 s of recording, 40 characters of audio and 400 input and 500 output tokens, at prices read on 2026-12-17. The Amplify Basic plan is $0 and the backend pauses past its allowances instead of billing. The server now logs token counts so a billed week can replace these.
 
-| Item (estimate) | Per sentence, Haiku 4.5 (live) | Per sentence, Haiku 5.5 (planned) |
-| --- | --- | --- |
-| Transcribe streaming, 6 s | $0.0010 | $0.0010 |
-| Polly neural, 2 calls | $0.0013 | $0.0013 |
-| Claude | $0.0032 | $0.0003 |
-| **Total** | **$0.0055** | **$0.0026** |
-| Say it check, spoken, at most | $0.0031 | $0.0012 |
-| A full day at every default cap | $5.16 | $2.28 |
+| Item (estimate)                 | Per sentence, Haiku 4.5 (live) | Per sentence, Haiku 5.5 (planned) |
+| ------------------------------- | ------------------------------ | --------------------------------- |
+| Transcribe streaming, 6 s       | $0.0010                        | $0.0010                           |
+| Polly neural, 2 calls           | $0.0013                        | $0.0013                           |
+| Claude                          | $0.0032                        | $0.0003                           |
+| **Total**                       | **$0.0055**                    | **$0.0026**                       |
+| Say it check, spoken, at most   | $0.0031                        | $0.0012                           |
+| A full day at every default cap | $5.16                          | $2.28                             |
 
 Daily caps bound the worst case: 30 sentences per user, 150 anonymous, 600 in total, with Say it checks and examples on their own counters. The Costs page shows today's usage against them.
 

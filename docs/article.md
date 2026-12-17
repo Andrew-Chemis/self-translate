@@ -45,21 +45,21 @@ The Try it examples are generated once after each deploy by `scripts/warm-exampl
 
 The Amplify Basic plan is $0; past its allowances the backend pauses rather than billing. Transcribe, Polly and Bedrock bill at their own rates. These are estimates from the typical-sentence profile in `server/costs.ts` (6 s of recording, 40 characters of translation, 400 input and 500 output tokens) until a billed week replaces them.
 
-| Per use | Claude Haiku 4.5 (live now) | Claude Haiku 5.5 (planned) |
-| --- | --- | --- |
-| Transcribe, 6 s | $0.0010 | $0.0010 |
-| Polly, 2 calls of 40 characters | $0.0013 | $0.0013 |
-| Claude, 400 in and 500 out | $0.0032 | $0.0003 |
-| **One spoken sentence** | **$0.0055** | **$0.0026** |
-| One spoken Say it check (300 output tokens at most) | up to $0.0031 | up to $0.0012 |
+| Per use                                             | Claude Haiku 4.5 (live now) | Claude Haiku 5.5 (planned) |
+| --------------------------------------------------- | --------------------------- | -------------------------- |
+| Transcribe, 6 s                                     | $0.0010                     | $0.0010                    |
+| Polly, 2 calls of 40 characters                     | $0.0013                     | $0.0013                    |
+| Claude, 400 in and 500 out                          | $0.0032                     | $0.0003                    |
+| **One spoken sentence**                             | **$0.0055**                 | **$0.0026**                |
+| One spoken Say it check (300 output tokens at most) | up to $0.0031               | up to $0.0012              |
 
 I'm on Haiku 4.5 because Haiku 5.5's tokens-per-minute quota was 0 in every account I checked; I've asked for 11M. The daily caps bound the worst case: 30 sentences per user, 150 anonymous and 600 in total, with Say it checks on their own counter (600 in total) so they never drain the sentence pool.
 
-| Month | Use | Haiku 4.5 | Haiku 5.5 |
-| --- | --- | --- | --- |
-| Quiet | 10 sentences and 10 checks a day | $2.58 | $1.14 |
-| Busy | 100 sentences and 100 checks a day | $25.80 | $11.40 |
-| Ceiling | every cap full, every day | $154.80 | $68.40 |
+| Month   | Use                                | Haiku 4.5 | Haiku 5.5 |
+| ------- | ---------------------------------- | --------- | --------- |
+| Quiet   | 10 sentences and 10 checks a day   | $2.58     | $1.14     |
+| Busy    | 100 sentences and 100 checks a day | $25.80    | $11.40    |
+| Ceiling | every cap full, every day          | $154.80   | $68.40    |
 
 Warming the 64 examples costs about $0.35 each time. Polly's free tier (1M characters a month for 12 months) covers about 12,500 sentences.
 

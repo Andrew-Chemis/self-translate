@@ -89,3 +89,13 @@ scripts/first-deploy.sh --profile <aws-profile> --repo <github-org>/<github-repo
 Server configuration, all optional: `TRANSLATE_MODEL_ID` (default `anthropic.claude-haiku-5-5`), `BEDROCK_REGION` / `AWS_REGION` (default `us-west-2`), `CAP_PER_USER_DAILY`, `CAP_TOTAL_DAILY`, `CAP_ANONYMOUS_DAILY` (sentences), `CAP_PRESIGN_PER_USER_DAILY`, `CAP_PRESIGN_TOTAL_DAILY`, `CAP_PRESIGN_ANONYMOUS_DAILY` (Transcribe presigns), `CAP_CHECK_PER_USER_DAILY`, `CAP_CHECK_TOTAL_DAILY`, `CAP_CHECK_ANONYMOUS_DAILY` (Say it meaning checks), `CAP_EXAMPLE_DAILY` (uncached Try it examples, default 80: enough for every sample phrase in both languages), `PRESIGN_EXPIRY_SECONDS` (15 to 60), `RATE_LIMIT_PER_IP_PER_MINUTE` (default 20 per server instance on the paid endpoints; 0 turns it off), `CAP_CHECK_ANONYMOUS_PER_IP_DAILY` (anonymous Say it checks per IP per day, default 30; 0 turns it off), `MAX_SAVED_PHRASES` (saved phrases per user, default 300; past it the result is shown with "History is full: delete some phrases to save new ones" and is not saved). Build-time `VITE_ISSUES_URL` sets the link on the Privacy and help page.
 
 The deploy role can reach every backend in its account (Amplify's backend actions are not resource-scoped), so deploy into an account you do not use for anything else.
+
+## The grader scan
+
+`pnpm grade` scores what an automated scorer could see of this entry. It runs the repo checks and the built `dist/` against the mock layer in under 15 s, and writes `grade-out/report.json` (one record per check), `summary.md` and `meta.json`. `grade-out/` is git-ignored. It exits 0 unless `--strict` is passed.
+
+- `pnpm grade --live <url>` adds a fetch tier (timing, https, the served HTML, absolute links, `/about`, `/api/health`, `/api/costs`) and a real-browser tier. A live run spends at most 2 cached examples, 1 typed translate and 1 typed check (about 1 cent), finishes in 90 s and is cut off at 110 s. Without Playwright every browser check reports SKIP. A localhost URL is a dry run: it uses the mock layer and spends nothing.
+- `--voice` adds the voice path (fake media and one Transcribe presign).
+- `pnpm grade --judge-pack` writes `grade-out/judge/` (the prompt, README, article and six screenshots) to paste into a model from a different family. `--judge bedrock --profile <p>` runs the pack through Bedrock on your machine; it is off by default and never part of verify or CI.
+
+Owner actions the scan cannot do for you: commit a real aws-amplify skill log (see `docs/agent-evidence/README.md`), add the demo video and article URLs, make the repository public, and run PageSpeed once on the public URL after the last deploy.

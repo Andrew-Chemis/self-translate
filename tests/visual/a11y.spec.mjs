@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
 import { launch, makeEnv } from './helpers.mjs'
-import { STATES, axeAvailable, seriousViolations } from './axe.mjs'
+import { STATES, axeAvailable, describeViolation, seriousViolations } from './axe.mjs'
 
 let browser
 before(async () => {
@@ -28,7 +28,8 @@ describe(
             const problems = []
             for (const [state, open] of STATES) {
               await open(e)
-              for (const v of await seriousViolations(e.page)) problems.push(`${state}: ${v}`)
+              for (const v of await seriousViolations(e.page))
+                problems.push(`${state}: ${describeViolation(v)}`)
             }
             assert.deepEqual(problems, [])
           } finally {

@@ -20,6 +20,7 @@
     "check:pushed": "node scripts/check-pushed.mjs",
     "check:jsonc": "node scripts/check-jsonc.mjs",
     "check:hackathon": "node scripts/check-hackathon.mjs",
+    "grade": "node scripts/grade.mjs",
     "test:visual": "node tests/visual/run.mjs",
     "verify": "node scripts/verify.mjs",
     "prepare": "node scripts/install-hooks.mjs"

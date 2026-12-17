@@ -12,10 +12,10 @@ try {
 }
 export const axeAvailable = source !== null
 
-/** The states a visitor can reach without an account. Each opens from a fresh page. */
+/** The states a visitor can reach without an account; the third item marks a state that opens a model-backed example (a live run spends on it). */
 export const STATES = [
-  ['try-list', async (e) => e.go('/')],
-  ['example-learn', async (e) => openExample(e)],
+  ['try-list', async (e) => e.go('/'), false],
+  ['example-learn', async (e) => openExample(e), true],
   [
     'say-it-recording',
     async (e) => {
@@ -24,6 +24,7 @@ export const STATES = [
       await e.page.locator('.sayit .record').click()
       await e.page.getByText('Listening ·').waitFor() // the active (red) recording button
     },
+    true,
   ],
   [
     'own-sentence',
@@ -32,6 +33,7 @@ export const STATES = [
       await e.page.getByRole('button', { name: 'Say your own sentence' }).click()
       await e.page.waitForSelector('.record')
     },
+    false,
   ],
   [
     'costs',
@@ -40,6 +42,7 @@ export const STATES = [
       await e.page.getByRole('button', { name: 'Costs' }).click()
       await e.page.getByRole('heading', { level: 2 }).first().waitFor()
     },
+    false,
   ],
   [
     'privacy',
@@ -48,10 +51,11 @@ export const STATES = [
       await e.page.getByRole('button', { name: 'Privacy and help' }).click()
       await e.page.getByRole('heading', { name: 'Privacy and help' }).waitFor()
     },
+    false,
   ],
 ]
 
-/** Serious and critical violations on the current page, as short strings. */
+/** Serious and critical violations on the current page: `{id, impact, count, nodes}`. */
 export async function seriousViolations(page) {
   await page.addScriptTag({ content: source })
   await settle(page)
@@ -66,5 +70,7 @@ export async function seriousViolations(page) {
         count: v.nodes.length,
       }))
   })
-  return found.map((v) => `${v.id} (${v.impact}, ${v.count}): ${v.nodes.join(' | ')}`)
+  return found
 }
+
+export const describeViolation = (v) => `${v.id} (${v.impact}, ${v.count}): ${v.nodes.join(' | ')}`
