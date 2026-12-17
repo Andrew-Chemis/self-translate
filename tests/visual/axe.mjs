@@ -57,7 +57,7 @@ export const STATES = [
 
 /** Serious and critical violations on the current page: `{id, impact, count, nodes}`. */
 export async function seriousViolations(page) {
-  await page.addScriptTag({ content: source })
+  if (!(await page.evaluate(() => 'axe' in window))) await page.addScriptTag({ content: source })
   await settle(page)
   const found = await page.evaluate(async () => {
     const r = await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'] })
@@ -74,3 +74,30 @@ export async function seriousViolations(page) {
 }
 
 export const describeViolation = (v) => `${v.id} (${v.impact}, ${v.count}): ${v.nodes.join(' | ')}`
+
+/** Both colour schemes at both widths, in the order that needs the fewest changes. */
+export const COMBOS = [
+  ['light', 390, 844],
+  ['dark', 390, 844],
+  ['dark', 1280, 800],
+  ['light', 1280, 800],
+]
+
+export const setCombo = async (page, [scheme, w, h]) => {
+  await page.emulateMedia({ colorScheme: scheme })
+  await page.setViewportSize({ width: w, height: h })
+}
+
+/**
+ * Scans the page as it is in every combo (colour scheme and width change on the open page, so a
+ * state is opened once, not four times). Leaves the page in the last combo.
+ */
+export async function scanCombos(page) {
+  const found = []
+  for (const combo of COMBOS) {
+    await setCombo(page, combo)
+    for (const v of await seriousViolations(page))
+      found.push({ where: `${combo[0]} ${combo[1]}`, v })
+  }
+  return found
+}

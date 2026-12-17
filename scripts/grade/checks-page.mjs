@@ -419,29 +419,29 @@ const NAME_RULES = new Set([
 
 /** E1, E4, E5: axe (wcag2a, wcag2aa) over the states in both schemes at 390 and 1280. */
 async function accessibility({ browser, mocks, base, live }) {
-  const { STATES, axeAvailable, describeViolation, seriousViolations } =
+  const { COMBOS, STATES, axeAvailable, describeViolation, scanCombos, setCombo } =
     await import('../../tests/visual/axe.mjs')
   if (!axeAvailable) return skipAll(['E1', 'E4', 'E5'], 'axe-core is not installed')
   const states = STATES.filter(([, , spends]) => !(live && spends))
-  const combos = [
-    ['light', 390, 844],
-    ['dark', 390, 844],
-    ['light', 1280, 800],
-    ['dark', 1280, 800],
-  ]
   const found = []
+  // Two pages scan half the states each; a state is opened once and scanned in all four combos.
+  const halves = [states.filter((_, i) => i % 2 === 0), states.filter((_, i) => i % 2 === 1)]
   await Promise.all(
-    combos.map(async ([scheme, w, h]) => {
-      const e = await openEnv({ browser, mocks, base, scheme, w, h })
+    halves.map(async (half, i) => {
+      const e = await openEnv({ browser, mocks, base, scheme: 'light' })
       try {
-        for (const [name, open] of states) {
+        for (const [name, open] of half) {
+          await setCombo(e.page, COMBOS[0])
           await open(e)
-          for (const v of await seriousViolations(e.page))
-            found.push({ where: `${name} ${scheme} ${w}`, v })
+          for (const { where, v } of await scanCombos(e.page))
+            found.push({ where: `${name} ${where}`, v })
         }
-        await e.page.goto(`${base}/about.html`)
-        for (const v of await seriousViolations(e.page))
-          found.push({ where: `about ${scheme} ${w}`, v })
+        if (i === 0) {
+          await setCombo(e.page, COMBOS[0])
+          await e.page.goto(`${base}/about.html`)
+          for (const { where, v } of await scanCombos(e.page))
+            found.push({ where: `about ${where}`, v })
+        }
       } finally {
         await e.close()
       }
