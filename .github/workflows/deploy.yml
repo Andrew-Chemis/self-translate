@@ -8,8 +8,7 @@ on:
       - '**/*.md'
 
 permissions:
-  id-token: write
-  contents: write
+  contents: read
 
 concurrency:
   group: deploy-production
@@ -19,18 +18,27 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
+          persist-credentials: false
 
-      - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION || 'us-west-2' }}
+          node-version: '24'
+          cache: pnpm
 
-      # amplifygen3 shipped in AWS CLI 2.44; the runner image may carry an older CLI.
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run test
+
+      # amplifygen3 shipped in AWS CLI 2.44; the runner image may carry an older CLI. Installed
+      # before credentials exist, so the downloaded installer never runs with them.
+      # TODO: verify the installer's GPG signature (AWS publishes a .sig file and a public key);
+      # the key block is not pinned here, so the download is trusted over TLS only.
       - name: Ensure the AWS CLI has amplifygen3
         shell: bash
         run: |
@@ -41,14 +49,11 @@ jobs:
           fi
           aws --version
 
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
-          node-version: '24'
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm run test
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-west-2' }}
 
       - name: Download environment variables
         run: aws amplifygen3 var download --env production
@@ -60,6 +65,17 @@ jobs:
 
       - name: Deploy to production
         run: aws amplifygen3 deploy --env production --prebuilt
+
+  tag:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
 
       - name: Tag the release
         shell: bash
