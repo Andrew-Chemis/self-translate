@@ -52,11 +52,35 @@ describe('Japanese match', () => {
     expect(r.words.map((w) => w.matched)).toEqual([true, true, true, false, null])
   })
 
-  it('lowers the score when the transcript has kanji for a kana target', () => {
+  it('counts a transcript in kanji as a match, by surface form', () => {
     const r = scoreMatch('ja', station, '駅はどこですか')
-    expect(r.percent).toBeLessThan(100)
-    expect(r.percent).toBeGreaterThan(50)
-    expect(r.words[0]).toEqual({ text: '駅', matched: false })
+    expect(r.percent).toBe(100)
+    expect(r.words.map((w) => w.matched)).toEqual([true, true, true, true, null])
+  })
+
+  it('takes the better of the kana and surface comparisons for a mixed transcript', () => {
+    // 駅 as kanji, the rest as kana: the surface form covers 駅, the readings cover the rest.
+    const r = scoreMatch('ja', station, '駅はどこですか')
+    const kana = scoreMatch('ja', station, 'えきはどこですか')
+    expect(kana.percent).toBe(100)
+    expect(r.percent).toBeGreaterThanOrEqual(kana.percent)
+    const mixed = scoreMatch('ja', station, 'えきはどこです')
+    expect(mixed.percent).toBeLessThan(100)
+    expect(mixed.words[3]?.matched).toBe(false)
+  })
+
+  it('counts a word when either its reading or its surface form was heard', () => {
+    const r = scoreMatch('ja', station, '駅 は どこ')
+    expect(r.words.slice(0, 3).map((w) => w.matched)).toEqual([true, true, true])
+    // The same words heard only as readings are still matched.
+    const k = scoreMatch('ja', station, 'えき は どこ')
+    expect(k.words.slice(0, 3).map((w) => w.matched)).toEqual([true, true, true])
+  })
+
+  it('does not call an unrelated kanji transcript a match', () => {
+    const r = scoreMatch('ja', station, '私は学生です')
+    expect(r.percent).toBeLessThan(50)
+    expect(r.words[0]?.matched).toBe(false)
   })
 
   it('uses the word itself when an entry has no reading', () => {

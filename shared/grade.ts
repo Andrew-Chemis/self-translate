@@ -11,7 +11,7 @@ export const CLOSE_MATCH_PERCENT = 50
 export const GRADE_LABEL: Record<SayItGrade, string> = {
   correct: 'Correct',
   close: 'Close',
-  'try-again': 'Try again',
+  'try-again': 'Not yet',
 }
 
 /**

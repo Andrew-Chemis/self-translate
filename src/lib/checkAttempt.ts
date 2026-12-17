@@ -63,7 +63,7 @@ export function streamPcm(
       try {
         const message = decodeTranscribeMessage(new Uint8Array(e.data))
         if (message.kind === 'exception') {
-          fail(`Transcription error: ${message.message}`, 'transcribe_error')
+          fail('No sound came through, so we stopped listening.', 'transcribe_error')
           return
         }
         for (const r of message.results) accumulator.push(r)

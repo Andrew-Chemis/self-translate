@@ -216,7 +216,13 @@ export class TranscribeRecorder {
     try {
       const message = decodeTranscribeMessage(new Uint8Array(data))
       if (message.kind === 'exception') {
-        this.fail(new RecorderError('transcribe_error', `Transcription error: ${message.message}`))
+        // The provider's own text is never shown; "no audio for 15 seconds" is the usual cause.
+        this.fail(
+          new RecorderError(
+            'transcribe_error',
+            'No sound came through, so we stopped listening. Tap Speak to try again.',
+          ),
+        )
         return
       }
       for (const r of message.results) this.accumulator.push(r)

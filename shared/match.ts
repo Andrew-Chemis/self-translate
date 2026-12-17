@@ -83,35 +83,53 @@ export function lcsMarks<T>(a: readonly T[], b: readonly T[]): boolean[] {
 const percentOf = (common: number, a: number, b: number): number =>
   a === 0 && b === 0 ? 0 : Math.round((100 * common) / Math.max(a, b))
 
-/**
- * Japanese: the target's kana comes from the gloss readings (the word itself when it has no
- * reading), the transcript is folded to hiragana, and both are compared character by
- * character. Kanji in the transcript match nothing, which lowers the score.
- */
-function matchJapanese(gloss: readonly GlossEntry[], transcript: string): MatchResult {
+/** Per-entry hit flags and the overall percent for one way of spelling both sides. */
+function japaneseByForm(
+  gloss: readonly GlossEntry[],
+  transcript: string,
+  spell: (entry: GlossEntry) => string,
+): { percent: number; hit: boolean[]; comparable: boolean[] } {
   const heard = [...normalizeKana(transcript)]
   const owners: number[] = []
   const chars: string[] = []
   gloss.forEach((entry, index) => {
-    for (const ch of normalizeKana(entry.reading || entry.word)) {
+    for (const ch of normalizeKana(spell(entry))) {
       chars.push(ch)
       owners.push(index)
     }
   })
   const marks = lcsMarks(chars, heard)
   const total = new Map<number, number>()
-  const hit = new Map<number, number>()
+  const matched = new Map<number, number>()
   marks.forEach((m, k) => {
     const o = owners[k] as number
     total.set(o, (total.get(o) ?? 0) + 1)
-    if (m) hit.set(o, (hit.get(o) ?? 0) + 1)
+    if (m) matched.set(o, (matched.get(o) ?? 0) + 1)
   })
   const common = marks.filter(Boolean).length
   return {
     percent: percentOf(common, chars.length, heard.length),
-    words: gloss.map((entry, index) => ({
+    hit: gloss.map((_, i) => total.has(i) && matched.get(i) === total.get(i)),
+    comparable: gloss.map((_, i) => total.has(i)),
+  }
+}
+
+/**
+ * Japanese: speech engines return kanji, kana or a mix, so the transcript is compared with the
+ * target twice, once as the readings (kana) and once as the surface words. A word counts when
+ * either comparison matched it, and the percentage is the better of the two.
+ */
+function matchJapanese(gloss: readonly GlossEntry[], transcript: string): MatchResult {
+  const byReading = japaneseByForm(gloss, transcript, (e) => e.reading || e.word)
+  const bySurface = japaneseByForm(gloss, transcript, (e) => e.word)
+  return {
+    percent: Math.max(byReading.percent, bySurface.percent),
+    words: gloss.map((entry, i) => ({
       text: entry.word,
-      matched: total.has(index) ? hit.get(index) === total.get(index) : null,
+      matched:
+        byReading.comparable[i] || bySurface.comparable[i]
+          ? Boolean(byReading.hit[i] || bySurface.hit[i])
+          : null,
     })),
   }
 }
