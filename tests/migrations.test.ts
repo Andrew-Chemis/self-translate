@@ -71,4 +71,13 @@ describe('migrations', () => {
       /grant execute on function public\.example_put\(text, text, jsonb\) to service_role/,
     )
   })
+
+  it('add a checked best_match column with a column grant and an atomic raise', () => {
+    expect(all).toMatch(/add column best_match smallint/)
+    expect(all).toMatch(/phrases_best_match_range check \(best_match between 0 and 100\)/)
+    expect(all).toMatch(/grant update \(best_match\) on public\.phrases to authenticated/)
+    expect(all).toMatch(
+      /grant execute on function public\.record_match\(uuid, smallint\) to authenticated/,
+    )
+  })
 })

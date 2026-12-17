@@ -71,6 +71,13 @@ export async function recordPractice(id: string): Promise<void> {
   if (error) fail('Could not update the phrase', error)
 }
 
+/** Raises the phrase's best match; it never lowers it. Signed-in users only. */
+export async function recordMatch(id: string, percent: number): Promise<void> {
+  const value = Math.min(100, Math.max(0, Math.round(percent)))
+  const { error } = await backend().rpc('record_match', { p_id: id, p_percent: value })
+  if (error) fail('Could not save your match', error)
+}
+
 export async function markPracticed(id: string): Promise<string> {
   await recordPractice(id)
   return new Date().toISOString()

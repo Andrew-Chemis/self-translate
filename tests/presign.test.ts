@@ -64,3 +64,16 @@ describe('escapeUri', () => {
     expect(escapeUri("a!b'c(d)e*f")).toBe('a%21b%27c%28d%29e%2Af')
   })
 })
+
+describe('presignTranscribeUrl language', () => {
+  it.each(['ja-JP', 'es-US'])('signs the %s language code', async (languageCode) => {
+    const raw = await presignTranscribeUrl({
+      region: 'us-west-2',
+      credentials,
+      expiresInSeconds: 60,
+      languageCode,
+      now: new Date('2026-12-16T10:00:00Z'),
+    })
+    expect(new URL(raw).searchParams.get('language-code')).toBe(languageCode)
+  })
+})

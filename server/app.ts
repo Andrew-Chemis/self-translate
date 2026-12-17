@@ -10,6 +10,7 @@ import type {
   UserDbFactory,
   UserSession,
 } from './services/db.ts'
+import { DEFAULT_TRANSCRIBE_LANGUAGE, isTranscribeLanguage } from './services/transcribeUrl.ts'
 import type { SpeechResult } from './services/speak.ts'
 import {
   CAP_MESSAGES,
@@ -34,7 +35,7 @@ export interface AppDeps {
   config: ServerConfig
   translate(english: string, lang: LangCode): Promise<Translation>
   speak(text: string, lang: LangCode): Promise<SpeechResult>
-  presignTranscribe(): Promise<string>
+  presignTranscribe(languageCode: string): Promise<string>
   usage: UsageStore
   examples: ExampleStore
   users: UserDbFactory
@@ -193,13 +194,18 @@ export function createApp(deps: AppDeps): Hono {
   })
 
   app.post('/api/transcribe-url', async (c) => {
+    const body = (await c.req.json().catch(() => null)) as { language?: unknown } | null
+    const language = body?.language === undefined ? DEFAULT_TRANSCRIBE_LANGUAGE : body.language
+    if (!isTranscribeLanguage(language)) {
+      throw new ApiError('bad_request', 400, 'Unsupported recognition language.')
+    }
     const session = await sessionFrom(c.req.header('authorization'))
     const owner = session?.userId ?? null
     // Recording is pointless for someone who cannot translate afterwards.
     await charge(deps.usage, owner, deps.config.caps, 'sentence', false)
     await charge(deps.usage, owner, deps.config.presignCaps, 'presign')
     try {
-      const url = await deps.presignTranscribe()
+      const url = await deps.presignTranscribe(language)
       c.header('Cache-Control', 'no-store')
       return c.json({ url, expiresInSeconds: deps.config.presignExpirySeconds })
     } catch (err) {

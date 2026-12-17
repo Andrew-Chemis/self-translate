@@ -21,11 +21,12 @@ const app = createApp({
   config,
   translate: (english, lang) => translate(bedrock, config.modelId, english, lang),
   speak: (text, lang) => speak(polly, text, lang),
-  presignTranscribe: () =>
+  presignTranscribe: (languageCode) =>
     presignTranscribeUrl({
       region: config.region,
       credentials,
       expiresInSeconds: config.presignExpirySeconds,
+      languageCode,
     }),
   usage: createSqlUsageStore(config),
   examples: createSqlExampleStore(config),

@@ -278,7 +278,7 @@ export class TranscribeRecorder {
   }
 }
 
-function openSocket(url: string): Promise<WebSocket> {
+export function openSocket(url: string): Promise<WebSocket> {
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(url)
     socket.binaryType = 'arraybuffer'

@@ -68,8 +68,13 @@ export function createPhrase(
   return post<PhraseResult>('/api/phrases', { english, targetLang }, opts.anonymous)
 }
 
-export async function getTranscribeUrl(anonymous: boolean): Promise<string> {
-  const { url } = await post<{ url: string }>('/api/transcribe-url', {}, anonymous)
+/** `language` is a Transcribe code: en-US (the default) or a target language's. */
+export async function getTranscribeUrl(anonymous: boolean, language?: string): Promise<string> {
+  const { url } = await post<{ url: string }>(
+    '/api/transcribe-url',
+    language ? { language } : {},
+    anonymous,
+  )
   return url
 }
 

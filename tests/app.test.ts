@@ -278,6 +278,35 @@ describe('POST /api/transcribe-url', () => {
     expect((await res.json()).error.code).toBe('cap_user')
   })
 
+  it('signs for the requested language, defaulting to English', async () => {
+    const { app, deps } = setup()
+    await post(app, '/api/transcribe-url', {}, 'good-jwt')
+    await post(app, '/api/transcribe-url', { language: 'ja-JP' }, 'good-jwt')
+    await post(app, '/api/transcribe-url', { language: 'es-US' }, 'good-jwt')
+    expect(vi.mocked(deps.presignTranscribe).mock.calls.map((c) => c[0])).toEqual([
+      'en-US',
+      'ja-JP',
+      'es-US',
+    ])
+  })
+
+  it('refuses other languages without spending a presign slot', async () => {
+    const { app, deps } = setup()
+    for (const language of ['fr-FR', 'ja', 7, null]) {
+      expect((await post(app, '/api/transcribe-url', { language })).status).toBe(400)
+    }
+    expect(deps.presignTranscribe).not.toHaveBeenCalled()
+    expect((await post(app, '/api/transcribe-url', { language: 'ja-JP' })).status).toBe(200)
+    expect((await post(app, '/api/transcribe-url', {})).status).toBe(200)
+  })
+
+  it('counts a target-language presign against the same cap', async () => {
+    const { app } = setup()
+    expect((await post(app, '/api/transcribe-url', { language: 'ja-JP' })).status).toBe(200)
+    expect((await post(app, '/api/transcribe-url', { language: 'es-US' })).status).toBe(200)
+    expect((await post(app, '/api/transcribe-url', {})).status).toBe(429)
+  })
+
   it('refuses once the caller is already over their sentence cap', async () => {
     const { app } = setup()
     await post(app, '/api/phrases', { english: 'Hi', targetLang: 'ja' })
