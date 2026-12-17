@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { spanAt } from '../../shared/align.ts'
 import type { LangCode } from '../../shared/languages.ts'
 import type { Timings, Translation } from '../../shared/types.ts'
 import { PhraseAudio, audioErrorMessage } from '../lib/audio.ts'
 import { Canceller, buildUpSteps, runBuildUp } from '../lib/buildup.ts'
+import { createPlayback } from '../lib/playback.ts'
 import { usePrefs } from '../lib/prefs.tsx'
+import { useLatest } from '../lib/useLatest.ts'
 import { recordPractice } from '../lib/phrases.ts'
 import { playInMode, speedRate, type SpeedMode } from '../lib/speed.ts'
 import type { SayItGrade } from '../../shared/grade.ts'
@@ -55,26 +57,15 @@ export function PhraseSession(props: PhraseSessionProps) {
   const [buildDone, setBuildDone] = useState(false)
   const audioRef = useRef<PhraseAudio | null>(null)
   const cancelRef = useRef<Canceller | null>(null)
-  const timingsRef = useRef(timings)
-  const speedRef = useRef<SpeedMode>(speed)
+  const timingsRef = useLatest(timings)
+  const speedRef = useLatest<SpeedMode>(speed)
   const manualRef = useRef(false)
   const practicedRef = useRef(false)
-  const [playing, setPlaying] = useState(false)
-  const [activeWord, setActiveWord] = useState(-1)
+  // Ticks and the playing flag change many times a second; only the parts that show them subscribe.
+  const [playback] = useState(createPlayback)
   const [build, setBuild] = useState<BuildState | null>(null)
   const [manualBuild, setManualBuild] = useState(false)
   const [audioError, setAudioError] = useState('')
-  const hasSteps = useMemo(
-    () => (timings ? buildUpSteps(timings.chunks).length > 0 : false),
-    [timings],
-  )
-
-  useEffect(() => {
-    timingsRef.current = timings
-  }, [timings])
-  useEffect(() => {
-    speedRef.current = speed
-  }, [speed])
 
   // Created on first use, inside a tap, so the one element is unlocked by the gesture.
   const audio = (): PhraseAudio => {
@@ -82,7 +73,7 @@ export function PhraseSession(props: PhraseSessionProps) {
       const created = new PhraseAudio(getAudio)
       created.setOnTick((ms) => {
         const words = timingsRef.current?.words
-        setActiveWord(ms === null || !words ? -1 : spanAt(words, ms))
+        playback.set({ activeWord: ms === null || !words ? -1 : spanAt(words, ms) })
       })
       created.unlock()
       audioRef.current = created
@@ -100,7 +91,7 @@ export function PhraseSession(props: PhraseSessionProps) {
   )
 
   const fail = (err: unknown) => {
-    setPlaying(false)
+    playback.set({ playing: false })
     setBuild(null)
     setAudioError(audioErrorMessage(err))
   }
@@ -131,10 +122,10 @@ export function PhraseSession(props: PhraseSessionProps) {
     setSpeed(next)
     endBuild()
     setAudioError('')
-    setPlaying(true)
+    playback.set({ playing: true })
     try {
       const end = await playInMode(player, next, null)
-      if (end !== 'stopped') setPlaying(false)
+      if (end !== 'stopped') playback.set({ playing: false })
     } catch (err) {
       fail(err)
     }
@@ -145,7 +136,7 @@ export function PhraseSession(props: PhraseSessionProps) {
     const player = audio()
     if (!span) return
     endBuild()
-    setPlaying(false)
+    playback.set({ playing: false })
     setAudioError('')
     try {
       await playInMode(player, speedRef.current, { span, kind })
@@ -159,7 +150,7 @@ export function PhraseSession(props: PhraseSessionProps) {
     const steps = timings ? buildUpSteps(timings.chunks, speedRate(speedRef.current)) : []
     if (steps.length === 0) return
     endBuild()
-    setPlaying(false)
+    playback.set({ playing: false })
     setAudioError('')
     const cancel = new Canceller()
     cancelRef.current = cancel
@@ -191,6 +182,8 @@ export function PhraseSession(props: PhraseSessionProps) {
     audioRef.current?.stop()
   }
 
+  const hasSteps = timings ? buildUpSteps(timings.chunks).length > 0 : false
+
   return (
     <PhraseCard
       english={english}
@@ -213,45 +206,42 @@ export function PhraseSession(props: PhraseSessionProps) {
           onGraded={onSayItGraded}
         />
       ) : (
-        <>
-          <ResultCard
-            {...card}
-            focusOnMount={focusOnMount}
-            timings={timings}
-            speed={speed}
-            script={script}
-            playing={playing}
-            activeWord={activeWord}
-            build={hasSteps ? build : null}
-            buildDone={buildDone}
-            manualBuild={manualBuild}
-            audioError={audioError}
-            onSpeed={(m) => void chooseSpeed(m)}
-            onPlayWord={(i) => void playSpanOf(i, 'words')}
-            onPlayChunk={(i) => void playSpanOf(i, 'chunks')}
-            onBuildUp={startBuild}
-            onStopBuild={stopBuild}
-            onManualBuild={(manual) => {
-              manualRef.current = manual
-              setManualBuild(manual)
-            }}
-            onRepeatStep={() => cancelRef.current?.again()}
-            onNextStep={() => cancelRef.current?.proceed()}
-            aside={
-              <AttemptRecorder
-                getTarget={audio}
-                getRate={() => speedRate(speedRef.current)}
-                onCompare={practised}
-                check={{
-                  lang: props.targetLang,
-                  target: props.translation,
-                  anonymous,
-                  savedId: practiceId,
-                }}
-              />
-            }
-          />
-        </>
+        <ResultCard
+          {...card}
+          focusOnMount={focusOnMount}
+          timings={timings}
+          speed={speed}
+          script={script}
+          playback={playback}
+          build={hasSteps ? build : null}
+          buildDone={buildDone}
+          manualBuild={manualBuild}
+          audioError={audioError}
+          onSpeed={(m) => void chooseSpeed(m)}
+          onPlayWord={(i) => void playSpanOf(i, 'words')}
+          onPlayChunk={(i) => void playSpanOf(i, 'chunks')}
+          onBuildUp={startBuild}
+          onStopBuild={stopBuild}
+          onManualBuild={(manual) => {
+            manualRef.current = manual
+            setManualBuild(manual)
+          }}
+          onRepeatStep={() => cancelRef.current?.again()}
+          onNextStep={() => cancelRef.current?.proceed()}
+          aside={
+            <AttemptRecorder
+              getTarget={audio}
+              getRate={() => speedRate(speedRef.current)}
+              onCompare={practised}
+              check={{
+                lang: props.targetLang,
+                target: props.translation,
+                anonymous,
+                savedId: practiceId,
+              }}
+            />
+          }
+        />
       )}
     </PhraseCard>
   )

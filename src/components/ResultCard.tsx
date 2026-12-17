@@ -3,6 +3,7 @@ import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
 import type { GlossEntry, Timings, Translation } from '../../shared/types.ts'
 import type { BuildPhase } from '../lib/buildup.ts'
 import { arrowTarget } from '../lib/keys.ts'
+import { usePlayback, type Playback } from '../lib/playback.ts'
 import {
   chunkForms,
   buildSentence,
@@ -35,9 +36,8 @@ export interface ResultCardProps {
   timings: Timings | null
   speed: SpeedMode
   script: Script
-  playing: boolean
-  /** Index of the gloss entry sounding now, or -1. */
-  activeWord: number
+  /** Playing flag and the sounding word; subscribed to by the parts that show them. */
+  playback: Playback
   build: BuildState | null
   /** Build up ran to the end and nothing has replaced that yet. */
   buildDone: boolean
@@ -83,7 +83,7 @@ const TABS: Array<[Tab, string]> = [
 ]
 
 export function ResultCard(props: ResultCardProps) {
-  const { targetLang, translation, timings, speed, script, playing, activeWord } = props
+  const { targetLang, translation, timings, speed, script, playback } = props
   const { build, buildDone, manualBuild, audioError, audioFailed, focusOnMount, footer, aside } =
     props
   const { onSpeed, onPlayWord, onPlayChunk, onBuildUp, onStopBuild } = props
@@ -94,36 +94,22 @@ export function ResultCard(props: ResultCardProps) {
   const lang = LANGUAGES[targetLang]
   const chunks = groupChunks(translation.gloss)
   const timed = timings !== null && !audioFailed
-  const activeChunk = activeWord >= 0 ? (translation.gloss[activeWord]?.chunk ?? -1) : -1
   const tagFor = (s: Script) => (lang.hasReadings ? scriptLang(s, lang.bcp47) : lang.bcp47)
   const shownScript: Script = lang.hasReadings ? script : 'kanji'
-  const parts = sentenceParts(translation.natural, translation.gloss, shownScript)
 
   useEffect(() => {
     if (focusOnMount) sentence.current?.focus({ preventScroll: true })
   }, [focusOnMount])
 
-  const sentenceView =
-    timed || shownScript !== 'kanji' ? (
-      parts.map((p, i) =>
-        p.word !== null && timed ? (
-          <button
-            key={i}
-            className={
-              p.word === activeWord ? 'sentence-word word-btn now' : 'sentence-word word-btn'
-            }
-            aria-label={`Hear ${translation.gloss[p.word]?.meaning || p.text}`}
-            onClick={() => onPlayWord(p.word as number)}
-          >
-            {p.text}
-          </button>
-        ) : (
-          <span key={i}>{p.text}</span>
-        ),
-      )
-    ) : (
-      <span>{buildSentence(translation.natural, translation.gloss, 'kanji')}</span>
-    )
+  const sentenceView = (
+    <SentenceView
+      playback={playback}
+      translation={translation}
+      script={shownScript}
+      timed={timed}
+      onPlayWord={onPlayWord}
+    />
+  )
 
   return (
     <div className="result" aria-label="Translation result" role="group">
@@ -172,46 +158,22 @@ export function ResultCard(props: ResultCardProps) {
             </p>
           )}
           {tab === 'gloss' && (
-            <ul className="gloss">
-              {translation.gloss.map((g, i) => (
-                <li key={`${g.word}-${i}`} className={i === activeWord ? 'now' : undefined}>
-                  {timed ? (
-                    <button
-                      className="gloss-word word-btn"
-                      lang={tagFor(shownScript)}
-                      aria-label={`Hear ${g.word}`}
-                      onClick={() => onPlayWord(i)}
-                    >
-                      {displayWord(g, shownScript)}
-                    </button>
-                  ) : (
-                    <span className="gloss-word" lang={tagFor(shownScript)}>
-                      {displayWord(g, shownScript)}
-                    </span>
-                  )}
-                  {lang.hasReadings && (
-                    <span className="gloss-reading">
-                      {otherForms(g, shownScript).map((form, k) => (
-                        <span key={form}>
-                          {k > 0 && ' / '}
-                          <span lang={form === g.romaji ? 'ja-Latn' : lang.bcp47}>{form}</span>
-                        </span>
-                      ))}
-                    </span>
-                  )}
-                  <span className="gloss-meaning">{g.meaning}</span>
-                </li>
-              ))}
-            </ul>
+            <GlossList
+              playback={playback}
+              translation={translation}
+              script={shownScript}
+              lang={lang}
+              tag={tagFor(shownScript)}
+              timed={timed}
+              onPlayWord={onPlayWord}
+            />
           )}
         </div>
         <MachineNote />
 
         {audioFailed ? (
           <div className="row">
-            <p role="status" className="notice">
-              The audio could not be made. The translation above is still good.
-            </p>
+            <Notice>The audio could not be made. The translation above is still good.</Notice>
             <button
               className="btn primary"
               disabled={audioFailed.busy}
@@ -223,19 +185,7 @@ export function ResultCard(props: ResultCardProps) {
           </div>
         ) : (
           <div className="row playbar">
-            <Segmented
-              label="Speed. Tap to play the sentence."
-              value={speed}
-              onSelect={onSpeed}
-              icon={speedIcon(playing, speed)}
-              options={[
-                { value: 'normal', label: 'Normal' },
-                { value: 'slow', label: 'Slow' },
-              ]}
-            />
-            <span className="sr-only" role="status" aria-live="polite">
-              {playing ? 'Playing' : ''}
-            </span>
+            <SpeedPicker playback={playback} speed={speed} onSpeed={onSpeed} />
             {timed && (
               <button
                 className={build ? 'btn danger buildbtn' : 'btn buildbtn'}
@@ -254,39 +204,16 @@ export function ResultCard(props: ResultCardProps) {
               Word order, phrase by phrase. Tap a phrase to hear it.
               {timings.estimated ? ' Timings are approximate for this phrase.' : ''}
             </p>
-            <ol className="chunks" aria-labelledby="chunks-label">
-              {chunks.map((c) => {
-                const inStep = build !== null && c.index >= build.from && c.index <= build.to
-                const classes = [
-                  'chunk',
-                  inStep ? 'in-step' : '',
-                  build?.from === c.index ? 'added' : '',
-                  activeChunk === c.index ? 'now' : '',
-                ]
-                  .filter(Boolean)
-                  .join(' ')
-                const forms = chunkForms(
-                  c.entries.map((e) => e.entry),
-                  shownScript,
-                  lang.hasReadings,
-                )
-                return (
-                  <li key={c.index} className={classes}>
-                    <button className="chunk-btn" onClick={() => onPlayChunk(c.index)}>
-                      <span className="chunk-target" lang={tagFor(shownScript)}>
-                        {forms.headline}
-                      </span>
-                      {forms.others.length > 0 && (
-                        <span className="chunk-other muted small">{forms.others.join(' / ')}</span>
-                      )}
-                      <span className="chunk-literal" lang="en">
-                        {c.entries.map((e) => e.entry.meaning).join(' ')}
-                      </span>
-                    </button>
-                  </li>
-                )
-              })}
-            </ol>
+            <ChunkList
+              playback={playback}
+              translation={translation}
+              chunks={chunks}
+              build={build}
+              script={shownScript}
+              lang={lang}
+              tag={tagFor(shownScript)}
+              onPlayChunk={onPlayChunk}
+            />
             <label className="check">
               <input
                 type="checkbox"
@@ -325,6 +252,181 @@ export function ResultCard(props: ResultCardProps) {
         {aside}
       </div>
     </div>
+  )
+}
+
+function SentenceView({
+  playback,
+  translation,
+  script,
+  timed,
+  onPlayWord,
+}: {
+  playback: Playback
+  translation: Translation
+  script: Script
+  timed: boolean
+  onPlayWord: (index: number) => void
+}) {
+  const activeWord = usePlayback(playback, (p) => p.activeWord)
+  if (!timed && script === 'kanji') {
+    return <span>{buildSentence(translation.natural, translation.gloss, 'kanji')}</span>
+  }
+  const parts = sentenceParts(translation.natural, translation.gloss, script)
+  return parts.map((p, i) =>
+    p.word !== null && timed ? (
+      <button
+        key={i}
+        className={p.word === activeWord ? 'sentence-word word-btn now' : 'sentence-word word-btn'}
+        aria-label={`Hear ${translation.gloss[p.word]?.meaning || p.text}`}
+        onClick={() => onPlayWord(p.word as number)}
+      >
+        {p.text}
+      </button>
+    ) : (
+      <span key={i}>{p.text}</span>
+    ),
+  )
+}
+
+function GlossList({
+  playback,
+  translation,
+  script,
+  lang,
+  tag,
+  timed,
+  onPlayWord,
+}: {
+  playback: Playback
+  translation: Translation
+  script: Script
+  lang: (typeof LANGUAGES)[LangCode]
+  tag: string
+  timed: boolean
+  onPlayWord: (index: number) => void
+}) {
+  const activeWord = usePlayback(playback, (p) => p.activeWord)
+  return (
+    <ul className="gloss">
+      {translation.gloss.map((g, i) => (
+        <li key={`${g.word}-${i}`} className={i === activeWord ? 'now' : undefined}>
+          {timed ? (
+            <button
+              className="gloss-word word-btn"
+              lang={tag}
+              aria-label={`Hear ${g.word}`}
+              onClick={() => onPlayWord(i)}
+            >
+              {displayWord(g, script)}
+            </button>
+          ) : (
+            <span className="gloss-word" lang={tag}>
+              {displayWord(g, script)}
+            </span>
+          )}
+          {lang.hasReadings && (
+            <span className="gloss-reading">
+              {otherForms(g, script).map((form, k) => (
+                <span key={form}>
+                  {k > 0 && ' / '}
+                  <span lang={form === g.romaji ? 'ja-Latn' : lang.bcp47}>{form}</span>
+                </span>
+              ))}
+            </span>
+          )}
+          <span className="gloss-meaning">{g.meaning}</span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function ChunkList({
+  playback,
+  translation,
+  chunks,
+  build,
+  script,
+  lang,
+  tag,
+  onPlayChunk,
+}: {
+  playback: Playback
+  translation: Translation
+  chunks: ChunkView[]
+  build: BuildState | null
+  script: Script
+  lang: (typeof LANGUAGES)[LangCode]
+  tag: string
+  onPlayChunk: (index: number) => void
+}) {
+  const activeChunk = usePlayback(playback, (p) =>
+    p.activeWord >= 0 ? (translation.gloss[p.activeWord]?.chunk ?? -1) : -1,
+  )
+  return (
+    <ol className="chunks" aria-labelledby="chunks-label">
+      {chunks.map((c) => {
+        const inStep = build !== null && c.index >= build.from && c.index <= build.to
+        const classes = [
+          'chunk',
+          inStep ? 'in-step' : '',
+          build?.from === c.index ? 'added' : '',
+          activeChunk === c.index ? 'now' : '',
+        ]
+          .filter(Boolean)
+          .join(' ')
+        const forms = chunkForms(
+          c.entries.map((e) => e.entry),
+          script,
+          lang.hasReadings,
+        )
+        return (
+          <li key={c.index} className={classes}>
+            <button className="chunk-btn" onClick={() => onPlayChunk(c.index)}>
+              <span className="chunk-target" lang={tag}>
+                {forms.headline}
+              </span>
+              {forms.others.length > 0 && (
+                <span className="chunk-other muted small">{forms.others.join(' / ')}</span>
+              )}
+              <span className="chunk-literal" lang="en">
+                {c.entries.map((e) => e.entry.meaning).join(' ')}
+              </span>
+            </button>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+function SpeedPicker({
+  playback,
+  speed,
+  onSpeed,
+}: {
+  playback: Playback
+  speed: SpeedMode
+  onSpeed: (mode: SpeedMode) => void
+}) {
+  const playing = usePlayback(playback, (p) => p.playing)
+  return (
+    <>
+      <Segmented
+        label="Speed. Tap to play the sentence."
+        value={speed}
+        onSelect={onSpeed}
+        icon={speedIcon(playing, speed)}
+        options={[
+          { value: 'normal', label: 'Normal' },
+          { value: 'slow', label: 'Slow' },
+        ]}
+      />
+      <span className="sr-only" role="status" aria-live="polite">
+        {playing ? 'Playing' : ''}
+      </span>
+    </>
   )
 }
 
