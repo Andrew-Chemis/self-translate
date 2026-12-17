@@ -83,55 +83,91 @@ export function lcsMarks<T>(a: readonly T[], b: readonly T[]): boolean[] {
 const percentOf = (common: number, a: number, b: number): number =>
   a === 0 && b === 0 ? 0 : Math.round((100 * common) / Math.max(a, b))
 
-/** Per-entry hit flags and the overall percent for one way of spelling both sides. */
-function japaneseByForm(
-  gloss: readonly GlossEntry[],
-  transcript: string,
-  spell: (entry: GlossEntry) => string,
-): { percent: number; hit: boolean[]; comparable: boolean[] } {
-  const heard = [...normalizeKana(transcript)]
-  const owners: number[] = []
-  const chars: string[] = []
-  gloss.forEach((entry, index) => {
-    for (const ch of normalizeKana(spell(entry))) {
-      chars.push(ch)
-      owners.push(index)
-    }
-  })
-  const marks = lcsMarks(chars, heard)
-  const total = new Map<number, number>()
-  const matched = new Map<number, number>()
-  marks.forEach((m, k) => {
-    const o = owners[k] as number
-    total.set(o, (total.get(o) ?? 0) + 1)
-    if (m) matched.set(o, (matched.get(o) ?? 0) + 1)
-  })
-  const common = marks.filter(Boolean).length
-  return {
-    percent: percentOf(common, chars.length, heard.length),
-    hit: gloss.map((_, i) => total.has(i) && matched.get(i) === total.get(i)),
-    comparable: gloss.map((_, i) => total.has(i)),
-  }
+const COMMON = 1_000_000
+
+/** The ways a word may be heard: its reading, and its surface form when that differs. */
+function spellings(entry: GlossEntry): string[][] {
+  const reading = normalizeKana(entry.reading || entry.word)
+  const surface = normalizeKana(entry.word)
+  const forms = reading === surface ? [reading] : [reading, surface]
+  return forms.filter(Boolean).map((form) => [...form])
 }
 
 /**
- * Japanese: speech engines return kanji, kana or a mix, so the transcript is compared with the
- * target twice, once as the readings (kana) and once as the surface words. A word counts when
- * either comparison matched it, and the percentage is the better of the two.
+ * Japanese: speech engines return kanji, kana or a mix, so each target word may be matched by its
+ * reading or by its surface form. One alignment over the whole sentence picks, per word, the form
+ * the transcript supports; the percentage and the per-word marks come from that same pass. A
+ * score packs two things: the characters matched (high part) and, to break ties, how few target
+ * characters were passed over (a shorter path scores higher).
  */
 function matchJapanese(gloss: readonly GlossEntry[], transcript: string): MatchResult {
-  const byReading = japaneseByForm(gloss, transcript, (e) => e.reading || e.word)
-  const bySurface = japaneseByForm(gloss, transcript, (e) => e.word)
-  return {
-    percent: Math.max(byReading.percent, bySurface.percent),
-    words: gloss.map((entry, i) => ({
-      text: entry.word,
-      matched:
-        byReading.comparable[i] || bySurface.comparable[i]
-          ? Boolean(byReading.hit[i] || bySurface.hit[i])
-          : null,
-    })),
+  const heard = [...normalizeKana(transcript)]
+  const m = heard.length
+  const words = gloss.map(spellings)
+  // rows[i][f][p][t]: best score for the rest of word i spelled f, from char p and transcript t on.
+  const rows: Float64Array[][][] = new Array(gloss.length)
+  let next = new Float64Array(m + 1)
+  for (let i = gloss.length - 1; i >= 0; i--) {
+    const tables: Float64Array[][] = []
+    const best = new Float64Array(m + 1).fill(Number.NEGATIVE_INFINITY)
+    for (const chars of words[i] as string[][]) {
+      const h: Float64Array[] = new Array(chars.length + 1)
+      h[chars.length] = next
+      for (let p = chars.length - 1; p >= 0; p--) {
+        const row = new Float64Array(m + 1)
+        const below = h[p + 1] as Float64Array
+        row[m] = (below[m] as number) - 1
+        for (let t = m - 1; t >= 0; t--) {
+          let v = Math.max(row[t + 1] as number, (below[t] as number) - 1)
+          if (chars[p] === heard[t]) v = Math.max(v, (below[t + 1] as number) + COMMON - 1)
+          row[t] = v
+        }
+        h[p] = row
+      }
+      tables.push(h)
+      const top = h[0] as Float64Array
+      for (let t = 0; t <= m; t++)
+        if ((top[t] as number) > (best[t] as number)) best[t] = top[t] as number
+    }
+    rows[i] = tables
+    next = words[i]?.length ? best : next
   }
+
+  const out: MatchedWord[] = []
+  let common = 0
+  let length = 0
+  let t = 0
+  gloss.forEach((entry, i) => {
+    const forms = words[i] as string[][]
+    if (forms.length === 0) {
+      out.push({ text: entry.word, matched: null })
+      return
+    }
+    const tables = rows[i] as Float64Array[][]
+    let pick = 0
+    forms.forEach((_, f) => {
+      const here = (tables[f]?.[0]?.[t] as number) ?? Number.NEGATIVE_INFINITY
+      if (here > ((tables[pick]?.[0]?.[t] as number) ?? Number.NEGATIVE_INFINITY)) pick = f
+    })
+    const h = tables[pick] as Float64Array[]
+    const chars = forms[pick] as string[]
+    let p = 0
+    let hit = 0
+    while (p < chars.length) {
+      const v = (h[p] as Float64Array)[t] as number
+      if (t < m && v === ((h[p] as Float64Array)[t + 1] as number)) t++
+      else if (v === ((h[p + 1] as Float64Array)[t] as number) - 1) p++
+      else {
+        hit++
+        p++
+        t++
+      }
+    }
+    common += hit
+    length += chars.length
+    out.push({ text: entry.word, matched: hit === chars.length })
+  })
+  return { percent: percentOf(common, length, m), words: out }
 }
 
 /** Spanish: whole words, compared with accents and case removed. */

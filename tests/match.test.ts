@@ -41,6 +41,26 @@ describe('lcsMarks', () => {
 })
 
 describe('Japanese match', () => {
+  it('accepts a different form for each word in one transcript, from the same alignment', () => {
+    const target = { natural: '今日駅', gloss: [g('今日', 'きょう'), g('駅', 'えき')] }
+    for (const heard of ['今日えき', 'きょう駅', '今日駅', 'きょうえき']) {
+      const r = scoreMatch('ja', target, heard)
+      expect(r.percent, heard).toBe(100)
+      expect(r.words.map((w) => w.matched)).toEqual([true, true])
+    }
+    const half = scoreMatch('ja', target, '今日')
+    expect(half.words.map((w) => w.matched)).toEqual([true, false])
+    expect(half.percent).toBeLessThan(100)
+  })
+
+  it('compares a word whose reading equals its surface once', () => {
+    const kana = { natural: 'ありがとう', gloss: [g('ありがとう', 'ありがとう')] }
+    expect(scoreMatch('ja', kana, 'ありがとう')).toEqual({
+      percent: 100,
+      words: [{ text: 'ありがとう', matched: true }],
+    })
+  })
+
   it('is 100 when the transcript is the target in kana, katakana or with punctuation', () => {
     expect(scoreMatch('ja', station, 'えきはどこですか').percent).toBe(100)
     expect(scoreMatch('ja', station, 'エキハドコデスカ。').percent).toBe(100)
