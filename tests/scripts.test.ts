@@ -4,10 +4,9 @@ import { trailingCommas } from '../scripts/check-jsonc.mjs'
 // @ts-expect-error plain .mjs scripts without type declarations
 import { scanText } from '../scripts/lib/repo.mjs'
 import {
-  checkAnonymousRoutes,
+  checkAnonymousAccess,
   checkLicense,
   checkReadme,
-  routeSource,
   // @ts-expect-error plain .mjs scripts without type declarations
 } from '../scripts/check-hackathon.mjs'
 import { execFileSync } from 'node:child_process'
@@ -99,8 +98,6 @@ describe('scanText', () => {
 })
 
 describe('hackathon rules', () => {
-  const app = readFileSync(new URL('../server/app.ts', import.meta.url), 'utf8')
-
   it('accepts the MIT license and rejects another one', () => {
     expect(checkLicense(readFileSync(new URL('../LICENSE', import.meta.url), 'utf8'))).toEqual([])
     expect(checkLicense('All rights reserved.').length).toBeGreaterThan(0)
@@ -121,19 +118,8 @@ describe('hackathon rules', () => {
     expect(checkReadme('# Nothing').problems.length).toBeGreaterThanOrEqual(5)
   })
 
-  it('finds each route and passes the real app', () => {
-    expect(routeSource(app, 'post', '/api/check')).toContain('checkCaps')
-    expect(checkAnonymousRoutes(app)).toEqual([])
-  })
-
-  it('fails a route that demands a session', () => {
-    const broken = app.replace(
-      "app.post('/api/examples', async (c) => {",
-      "app.post('/api/examples', async (c) => {\n    throw new ApiError('unauthorized', 401, 'no')",
-    )
-    expect(checkAnonymousRoutes(broken)).toEqual([
-      '/api/examples requires sign-in; Try it must stay anonymous',
-    ])
+  it('passes the real app: anonymous POSTs to every Try it route are not 401', async () => {
+    expect(await checkAnonymousAccess()).toEqual([])
   })
 })
 

@@ -1,21 +1,14 @@
 #!/usr/bin/env node
 // Checks the repo against the AWS "Amplify Your Ideas" entry rules that a repository can show:
-// an OSI license, a README with the pieces judges look for, no account ID, an anonymous Try it,
-// and the free-tier guards. Pass --final to turn the "app URL not set yet" warning into a failure.
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
+// an OSI license, a README with the pieces judges look for, no account ID, an anonymous Try it (checked against the real app),
+// and the default caps. Pass --final to turn the "app URL not set yet" warning into a failure.
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { ROOT, SKIP_SCAN, readText, repoFiles, scanText } from './lib/repo.mjs'
 
 const read = (file) => readFileSync(`${ROOT}${file}`, 'utf8')
-
-/** The source of the handler registered for one route, up to the next route. */
-export function routeSource(appSource, method, path) {
-  const start = appSource.indexOf(`app.${method}('${path}'`)
-  if (start < 0) return null
-  const rest = appSource.slice(start + 1)
-  const next = rest.search(/\n\s*app\.(?:get|post|put|delete|use|onError|notFound)\(/)
-  return next < 0 ? rest : rest.slice(0, next)
-}
 
 export function checkLicense(license) {
   const problems = []
@@ -47,22 +40,81 @@ export function checkReadme(readme, { final = false } = {}) {
   return { problems, warnings }
 }
 
-/** The routes judges use without an account must not demand a session. */
-export function checkAnonymousRoutes(appSource) {
-  const problems = []
-  const routes = [
-    ['post', '/api/examples'],
-    ['post', '/api/phrases'],
-    ['post', '/api/check'],
-  ]
-  for (const [method, path] of routes) {
-    const body = routeSource(appSource, method, path)
-    if (body === null) problems.push(`server/app.ts has no ${method.toUpperCase()} ${path}`)
-    else if (/ApiError\(\s*'unauthorized'/.test(body))
-      problems.push(`${path} requires sign-in; Try it must stay anonymous`)
+/**
+ * The routes Try it uses without an account must not demand a session: build the real app with
+ * fake dependencies and send each one an anonymous POST.
+ */
+export async function checkAnonymousAccess() {
+  // Bundled first: the server's AWS dependencies do not all resolve under plain Node ESM.
+  const { build } = await import('esbuild')
+  const out = await build({
+    stdin: {
+      contents: `export { createApp } from './server/app.ts'
+export { loadConfig } from './server/config.ts'
+export { InMemoryExampleStore } from './server/services/db.ts'
+export { InMemoryUsageStore } from './server/services/usage.ts'`,
+      resolveDir: ROOT,
+      loader: 'ts',
+    },
+    bundle: true,
+    write: false,
+    platform: 'node',
+    format: 'esm',
+    banner: {
+      js: "import { createRequire as __cr } from 'node:module'; const require = __cr(import.meta.url);",
+    },
+    logLevel: 'silent',
+  })
+  const dir = mkdtempSync(join(tmpdir(), 'hackathon-'))
+  let mod
+  try {
+    const file = join(dir, 'app.mjs')
+    writeFileSync(file, out.outputFiles[0].text)
+    mod = await import(pathToFileURL(file).href)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
   }
-  if (!/sessionFrom\(c\.req\.header\('authorization'\)\)/.test(appSource)) {
-    problems.push('server/app.ts no longer reads an optional session (sessionFrom)')
+  const { createApp, loadConfig, InMemoryExampleStore, InMemoryUsageStore } = mod
+  const gloss = [{ word: 'hola', reading: '', romaji: '', meaning: 'hello', chunk: 0 }]
+  const translation = { natural: 'hola', literal: 'hello', gloss }
+  const app = createApp({
+    config: { ...loadConfig({}), ipRequestsPerMinute: 0 },
+    translate: async () => translation,
+    speak: async () => ({ audioBase64: 'QUJD', voiceId: 'Lupe', marks: null, durationMs: 500 }),
+    presignTranscribe: async () => 'wss://transcribe.invalid/x',
+    check: async () => ({ back_translation: 'hello', verdict: 'correct', note: 'ok' }),
+    usage: new InMemoryUsageStore(),
+    examples: new InMemoryExampleStore(),
+    users: {
+      open: async () => {
+        throw new Error('anonymous requests must not open a session')
+      },
+    },
+    pingBackend: async () => 'ok',
+  })
+  const routes = {
+    '/api/examples': { phraseId: 'b-nice-to-meet-you', targetLang: 'es' },
+    '/api/phrases': { english: 'Hello', targetLang: 'es' },
+    '/api/check': { english: 'Hello', transcript: 'hola', lang: 'es' },
+    '/api/transcribe-url': { language: 'es-US' },
+    '/api/speech': { english: 'Hello', natural: 'hola', literal: 'hello', gloss, targetLang: 'es' },
+  }
+  const problems = []
+  const quiet = console.warn
+  console.warn = () => {}
+  try {
+    for (const [path, body] of Object.entries(routes)) {
+      const res = await app.request(path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+      if (res.status === 401) problems.push(`${path} requires sign-in; Try it must stay anonymous`)
+      else if (res.status >= 500)
+        problems.push(`${path} answered ${res.status} to an anonymous POST`)
+    }
+  } finally {
+    console.warn = quiet
   }
   return problems
 }
@@ -108,14 +160,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   problems.push(...readme.problems)
   warnings.push(...readme.warnings)
   problems.push(...noAccountId())
-  problems.push(...checkAnonymousRoutes(read('server/app.ts')))
+  problems.push(...(await checkAnonymousAccess()))
   problems.push(...(await checkGuards()))
   const pkg = JSON.parse(read('package.json'))
   if (pkg.license !== 'MIT') problems.push('package.json license must be "MIT"')
   for (const w of warnings) console.warn(`WARN ${w}`)
   if (problems.length === 0) {
     console.log(
-      'Hackathon rules: OK (license, README, no account ID, anonymous Try it, free-tier guards).',
+      'Hackathon rules: OK (license, README, no account ID, anonymous Try it, default caps).',
     )
   } else {
     for (const p of problems) console.error(`FAIL ${p}`)
