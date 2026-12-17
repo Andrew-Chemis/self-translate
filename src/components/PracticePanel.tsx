@@ -293,6 +293,7 @@ export function PracticePanel({
             }
             getAudio={() => Promise.resolve(result.audio_mp3)}
             focusOnMount
+            anonymous={anonymous}
             practiceId={result.saved && result.id ? result.id : undefined}
             footer={result.saved && result.id ? <SavedControls id={result.id} /> : null}
           />

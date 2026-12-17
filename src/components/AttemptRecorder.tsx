@@ -1,8 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
-import { MAX_RECORD_SECONDS } from '../../shared/languages.ts'
+import { LANGUAGES, MAX_RECORD_SECONDS, type LangCode } from '../../shared/languages.ts'
+import { scoreMatch, type MatchResult, type MatchTarget } from '../../shared/match.ts'
+import { getTranscribeUrl } from '../lib/api.ts'
 import type { PhraseAudio } from '../lib/audio.ts'
+import { transcribeAttempt } from '../lib/checkAttempt.ts'
+import { recordMatch } from '../lib/phrases.ts'
 
 type State = 'idle' | 'recording' | 'recorded'
+
+type Check =
+  | { status: 'none' }
+  | { status: 'checking' }
+  | { status: 'failed' }
+  | { status: 'done'; heard: string; match: MatchResult }
 
 function pickMimeType(): string | undefined {
   if (typeof MediaRecorder === 'undefined') return undefined
@@ -24,16 +34,27 @@ export function AttemptRecorder({
   getTarget,
   getRate = () => 1,
   onCompare,
+  check,
 }: {
   getTarget: () => PhraseAudio
   /** The playback rate of the current speed mode, read when the target plays. */
   getRate?: () => number
   /** Called when the target and the attempt play back to back. */
   onCompare?: () => void
+  /** Enables the optional "Heard as" step for this phrase. */
+  check?: {
+    lang: LangCode
+    target: MatchTarget
+    anonymous: boolean
+    /** A saved phrase's id; its best match is stored. Anonymous users store nothing. */
+    savedId?: string
+  }
 }) {
   const [state, setState] = useState<State>('idle')
   const [error, setError] = useState('')
   const [url, setUrl] = useState<string | null>(null)
+  const blobRef = useRef<Blob | null>(null)
+  const [heard, setHeard] = useState<Check>({ status: 'none' })
   const recorderRef = useRef<MediaRecorder | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
@@ -55,6 +76,7 @@ export function AttemptRecorder({
 
   const start = async () => {
     setError('')
+    setHeard({ status: 'none' })
     if (typeof MediaRecorder === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
       setError('This browser cannot record your attempt.')
       return
@@ -69,6 +91,7 @@ export function AttemptRecorder({
       recorder.onstop = () => {
         stream.getTracks().forEach((t) => t.stop())
         const blob = new Blob(chunks, { type: recorder.mimeType || mimeType || 'audio/mp4' })
+        blobRef.current = blob
         setUrl((old) => {
           if (old) URL.revokeObjectURL(old)
           return URL.createObjectURL(blob)
@@ -82,6 +105,25 @@ export function AttemptRecorder({
     } catch (err) {
       setError(describeMicError(err))
       setState('idle')
+    }
+  }
+
+  const checkAttempt = async () => {
+    const blob = blobRef.current
+    if (!blob || !check) return
+    setHeard({ status: 'checking' })
+    try {
+      const text = await transcribeAttempt(blob, () =>
+        getTranscribeUrl(check.anonymous, LANGUAGES[check.lang].bcp47),
+      )
+      const match = scoreMatch(check.lang, check.target, text)
+      setHeard({ status: 'done', heard: text.trim(), match })
+      // Stored for signed-in users only; a failed save does not change what is shown.
+      if (!check.anonymous && check.savedId) {
+        void recordMatch(check.savedId, match.percent).catch(() => {})
+      }
+    } catch {
+      setHeard({ status: 'failed' })
     }
   }
 
@@ -139,6 +181,15 @@ export function AttemptRecorder({
             <button className="btn" onClick={compare}>
               Target then yours
             </button>
+            {check && (
+              <button
+                className="btn"
+                disabled={heard.status === 'checking'}
+                onClick={() => void checkAttempt()}
+              >
+                {heard.status === 'checking' ? 'Checking' : 'Check what was heard'}
+              </button>
+            )}
           </>
         )}
       </div>
@@ -150,6 +201,38 @@ export function AttemptRecorder({
           {error}
         </p>
       )}
+      <div aria-live="polite">
+        {heard.status === 'failed' && <p className="error">Couldn't check this time</p>}
+        {heard.status === 'done' && <HeardAs heard={heard.heard} match={heard.match} />}
+      </div>
+    </div>
+  )
+}
+
+function HeardAs({ heard, match }: { heard: string; match: MatchResult }) {
+  return (
+    <div className="heard">
+      <p>
+        Heard as: <strong lang="und">{heard || 'nothing'}</strong>
+      </p>
+      <p>
+        Match: <strong>{match.percent}%</strong>
+      </p>
+      <p className="heard-words">
+        {match.words.map((w, i) => (
+          <span
+            key={i}
+            className={w.matched === null ? undefined : w.matched ? 'word-hit' : 'word-miss'}
+          >
+            {w.text}
+            {w.matched === false && <span className="sr-only"> (missed)</span>}{' '}
+          </span>
+        ))}
+      </p>
+      <p className="muted small">
+        This is what the speech engine understood, not a pronunciation grade. A match can be lower
+        when it writes a word differently from the target.
+      </p>
     </div>
   )
 }

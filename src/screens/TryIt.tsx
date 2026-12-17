@@ -135,6 +135,7 @@ export function TryIt({ targetLang, onSignUp }: { targetLang: LangCode; onSignUp
             timings={active.timings}
             getAudio={() => Promise.resolve(active.audio_mp3)}
             focusOnMount
+            anonymous
           />
         </>
       )}

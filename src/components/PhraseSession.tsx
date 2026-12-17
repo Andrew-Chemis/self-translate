@@ -23,11 +23,13 @@ export interface PhraseSessionProps {
   /** Scroll to the sentence and focus it when the result appears. */
   focusOnMount?: boolean
   footer?: React.ReactNode
+  /** True on Try it and for a signed-out visitor: the attempt check stores nothing. */
+  anonymous?: boolean
 }
 
 /** One phrase: the result card plus the repeat-and-compare recorder, sharing one audio player. */
 export function PhraseSession(props: PhraseSessionProps) {
-  const { getAudio, timings, practiceId, onPracticed, ...card } = props
+  const { getAudio, timings, practiceId, onPracticed, anonymous = false, ...card } = props
   const { speed, script, setSpeed, setScript } = usePrefs()
   const audioRef = useRef<PhraseAudio | null>(null)
   const cancelRef = useRef<Canceller | null>(null)
@@ -192,6 +194,12 @@ export function PhraseSession(props: PhraseSessionProps) {
         getTarget={audio}
         getRate={() => speedRate(speedRef.current)}
         onCompare={practised}
+        check={{
+          lang: props.targetLang,
+          target: props.translation,
+          anonymous,
+          savedId: practiceId,
+        }}
       />
     </>
   )
