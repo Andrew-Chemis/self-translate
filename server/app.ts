@@ -46,6 +46,8 @@ export interface AppDeps {
 
 const AUDIO_FAILED_WARNING =
   'The translation is ready, but the audio could not be made. Tap Retry audio to try again.'
+export const HISTORY_FULL_MESSAGE =
+  'History is full: delete some phrases to save new ones. Here is the result.'
 const MAX_NATURAL_CHARS = 600
 const MAX_GLOSS_ENTRIES = 100
 
@@ -153,6 +155,15 @@ export function createApp(deps: AppDeps): Hono {
     return withAudio(english, lang, await deps.translate(english, lang))
   }
 
+  /** A count that fails is treated as not full: RLS and the insert still decide. */
+  async function historyIsFull(session: UserSession): Promise<boolean> {
+    try {
+      return (await session.countPhrases()) >= deps.config.maxSavedPhrases
+    } catch {
+      return false
+    }
+  }
+
   /** Saves a finished phrase to the signed-in user's history, or notes why it was not. */
   async function saveFor(session: UserSession | null, result: PhraseResult): Promise<void> {
     if (!session || result.audio_failed) return
@@ -165,6 +176,11 @@ export function createApp(deps: AppDeps): Hono {
       timings: result.timings,
       voice_id: result.voice_id,
       audio_mp3: result.audio_mp3,
+    }
+    const full = await historyIsFull(session)
+    if (full) {
+      result.warning = HISTORY_FULL_MESSAGE
+      return
     }
     const saved = await session.insertPhrase(row)
     if (saved) {

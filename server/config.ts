@@ -18,9 +18,12 @@ export interface ServerConfig {
   presignExpirySeconds: number
   /** Requests a minute per client IP on the paid endpoints; 0 turns the limit off. */
   ipRequestsPerMinute: number
+  /** Saved phrases one user may keep; saving past it shows the result without storing it. */
+  maxSavedPhrases: number
 }
 
 export const DEFAULT_MODEL_ID = 'anthropic.claude-haiku-5-5'
+export const DEFAULT_MAX_SAVED_PHRASES = 300
 export const DEFAULT_REGION = 'us-west-2'
 
 function intFromEnv(value: string | undefined, fallback: number): number {
@@ -52,6 +55,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     backendUrl: env.AMPLIFY_BACKEND_URL ?? '',
     publishableKey: env.AMPLIFY_BACKEND_PUBLISHABLE_KEY ?? '',
     ipRequestsPerMinute: intFromEnv(env.RATE_LIMIT_PER_IP_PER_MINUTE, 20),
+    maxSavedPhrases: intFromEnv(env.MAX_SAVED_PHRASES, DEFAULT_MAX_SAVED_PHRASES),
     presignExpirySeconds: Math.min(60, Math.max(15, intFromEnv(env.PRESIGN_EXPIRY_SECONDS, 60))),
   }
 }

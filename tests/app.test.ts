@@ -24,7 +24,8 @@ const speech = {
 
 function setup(overrides: Partial<AppDeps> = {}) {
   const insertPhrase = vi.fn(async () => ({ id: 'p1', created_at: '2026-12-16T00:00:00Z' }))
-  const session: UserSession = { userId: 'user-1', insertPhrase }
+  const countPhrases = vi.fn(async () => 0)
+  const session: UserSession = { userId: 'user-1', insertPhrase, countPhrases }
   const open = vi.fn(async (jwt: string) => {
     if (jwt !== 'good-jwt') throw new ApiError('unauthorized', 401, 'Your session has expired.')
     return session
@@ -51,7 +52,7 @@ function setup(overrides: Partial<AppDeps> = {}) {
     pingBackend: vi.fn(async () => 'ok' as const),
     ...overrides,
   }
-  return { app: createApp(deps), deps, insertPhrase, open }
+  return { app: createApp(deps), deps, insertPhrase, countPhrases, open }
 }
 
 function post(app: ReturnType<typeof setup>['app'], path: string, body: unknown, jwt?: string) {
@@ -132,7 +133,13 @@ describe('POST /api/phrases', () => {
 
   it('returns the result with a warning when the save fails', async () => {
     const { app } = setup({
-      users: { open: async () => ({ userId: 'u', insertPhrase: async () => null }) },
+      users: {
+        open: async () => ({
+          userId: 'u',
+          insertPhrase: async () => null,
+          countPhrases: async () => 0,
+        }),
+      },
     })
     const res = await post(app, '/api/phrases', { english: 'Hello', targetLang: 'ja' }, 'x')
     const body = await res.json()
@@ -597,5 +604,34 @@ describe('GET /api/usage', () => {
     const { app } = setup()
     expect((await get(app)).status).toBe(401)
     expect((await get(app, 'bad')).status).toBe(401)
+  })
+})
+
+describe('saved phrase cap', () => {
+  it('defaults to 300 and reads MAX_SAVED_PHRASES', () => {
+    expect(loadConfig({}).maxSavedPhrases).toBe(300)
+    expect(loadConfig({ MAX_SAVED_PHRASES: '5' }).maxSavedPhrases).toBe(5)
+    expect(loadConfig({ MAX_SAVED_PHRASES: 'x' }).maxSavedPhrases).toBe(300)
+  })
+
+  it('shows the result with a clear message and skips the insert when history is full', async () => {
+    const { app, insertPhrase, countPhrases, deps } = setup()
+    deps.config.maxSavedPhrases = 2
+    countPhrases.mockResolvedValue(2)
+    const res = await post(app, '/api/phrases', { english: 'Hello', targetLang: 'ja' }, 'good-jwt')
+    const body = await res.json()
+    expect(res.status).toBe(200)
+    expect(body).toMatchObject({ saved: false, id: null, natural: 'こんにちは' })
+    expect(body.warning).toContain('History is full: delete some phrases to save new ones')
+    expect(insertPhrase).not.toHaveBeenCalled()
+  })
+
+  it('saves when one slot is left', async () => {
+    const { app, insertPhrase, countPhrases, deps } = setup()
+    deps.config.maxSavedPhrases = 2
+    countPhrases.mockResolvedValue(1)
+    const res = await post(app, '/api/phrases', { english: 'Hello', targetLang: 'ja' }, 'good-jwt')
+    expect(await res.json()).toMatchObject({ saved: true })
+    expect(insertPhrase).toHaveBeenCalledOnce()
   })
 })

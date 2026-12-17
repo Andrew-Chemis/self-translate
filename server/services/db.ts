@@ -16,6 +16,8 @@ function dbErrorSummary(res: { status?: number; error?: unknown }): Record<strin
 
 export interface UserSession {
   userId: string
+  /** Saved phrases this user owns. */
+  countPhrases(): Promise<number>
   insertPhrase(row: PhraseInsert): Promise<{ id: string; created_at: string } | null>
 }
 
@@ -50,6 +52,14 @@ export function createUserDbFactory(config: ServerConfig): UserDbFactory {
       }
       return {
         userId: who.data,
+        async countPhrases() {
+          const res = await db.from('phrases').select('id', { count: 'exact', head: true })
+          if (res.error) {
+            console.error('[db] count failed', JSON.stringify(dbErrorSummary(res)))
+            throw new Error('phrase count failed')
+          }
+          return res.count ?? 0
+        },
         async insertPhrase(row) {
           const res = await db.from('phrases').insert(row).select('id, created_at').single()
           if (res.error) {
