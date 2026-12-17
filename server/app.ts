@@ -377,7 +377,7 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(result)
   })
 
-  // The meaning check for Say it: one small model call that counts as one sentence.
+  // The meaning check for Say it: one small model call, counted on its own `check` counter.
   app.post('/api/check', async (c) => {
     const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null
     const english = typeof body?.english === 'string' ? body.english.trim() : ''
@@ -398,29 +398,35 @@ export function createApp(deps: AppDeps): Hono {
     const lang = body.lang
     const session = await sessionFrom(c.req.header('authorization'))
     const owner = session?.userId ?? null
-    await charge(deps.usage, owner, deps.config.caps, 'sentence')
+    await charge(deps.usage, owner, deps.config.checkCaps, 'check')
     try {
       const result = await deps.check(english, transcript, lang)
       c.header('Cache-Control', 'no-store')
       return c.json(result)
     } catch (err) {
-      await refundUnlessRefused(owner, 'sentence', err)
+      await refundUnlessRefused(owner, 'check', err)
       throw err
     }
   })
 
   app.get('/api/costs', async (c) => {
     const totals = await deps.usage.totalsToday()
-    const { caps, presignCaps, exampleCaps } = deps.config
+    const { caps, presignCaps, exampleCaps, checkCaps } = deps.config
     const body: CostsSummary = {
       day: new Date((deps.now ?? Date.now)()).toISOString().slice(0, 10),
-      today: { sentences: totals.sentence, recordings: totals.presign, examples: totals.example },
+      today: {
+        sentences: totals.sentence,
+        recordings: totals.presign,
+        examples: totals.example,
+        checks: totals.check,
+      },
       limits: {
         sentencesPerUser: caps.perUser,
         sentencesAnonymous: caps.anonymous,
         sentencesTotal: caps.total,
         recordingsTotal: presignCaps.total,
         examplesTotal: exampleCaps.total,
+        checksTotal: checkCaps.total,
       },
       estimate: estimateCostPerSentence(deps.config.modelId),
     }

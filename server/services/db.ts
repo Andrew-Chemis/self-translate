@@ -133,7 +133,12 @@ export function createSqlUsageStore(config: ServerConfig): UsageStore {
         const res = await getAdmin().rpc('usage_costs_today')
         if (res.error) throw res.error
         const d = (res.data ?? {}) as Partial<Record<UsageKind, number>>
-        return { sentence: d.sentence ?? 0, presign: d.presign ?? 0, example: d.example ?? 0 }
+        return {
+          sentence: d.sentence ?? 0,
+          presign: d.presign ?? 0,
+          example: d.example ?? 0,
+          check: d.check ?? 0,
+        }
       } catch (err) {
         logProviderError('usage', err)
         throw unavailable()

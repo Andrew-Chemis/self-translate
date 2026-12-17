@@ -11,6 +11,8 @@ export interface ServerConfig {
   caps: Caps
   /** Transcribe presigns. */
   presignCaps: Caps
+  /** Say it's meaning check; its own counter, so it never drains the sentence pool. */
+  checkCaps: Caps
   /** Server-cached example phrases; separate from the anonymous sentence cap. */
   exampleCaps: Caps
   backendUrl: string
@@ -46,6 +48,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
       perUser: intFromEnv(env.CAP_PRESIGN_PER_USER_DAILY, 60),
       total: intFromEnv(env.CAP_PRESIGN_TOTAL_DAILY, 1200),
       anonymous: intFromEnv(env.CAP_PRESIGN_ANONYMOUS_DAILY, 300),
+    },
+    checkCaps: {
+      perUser: intFromEnv(env.CAP_CHECK_PER_USER_DAILY, 60),
+      total: intFromEnv(env.CAP_CHECK_TOTAL_DAILY, 600),
+      anonymous: intFromEnv(env.CAP_CHECK_ANONYMOUS_DAILY, 150),
     },
     exampleCaps: {
       perUser: intFromEnv(env.CAP_EXAMPLE_DAILY, 80),

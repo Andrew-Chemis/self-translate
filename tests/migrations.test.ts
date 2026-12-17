@@ -80,4 +80,14 @@ describe('migrations', () => {
       /grant execute on function public\.record_match\(uuid, smallint\) to authenticated/,
     )
   })
+
+  it('allow the check kind in usage_daily and total it in usage_costs_today', () => {
+    const file = files.find((f) => f.includes('usage_check_kind')) as string
+    const sql = readFileSync(new URL(file, dir), 'utf8')
+    expect(sql).toMatch(/kind in \('sentence', 'presign', 'example', 'check'\)/)
+    expect(sql).toMatch(
+      /'check', coalesce\(pg_catalog\.sum\(count\) filter \(where kind = 'check'\)/,
+    )
+    expect(Number(file.split('_')[0])).toBeGreaterThan(20261217000007)
+  })
 })

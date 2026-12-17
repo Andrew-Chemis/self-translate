@@ -38,6 +38,7 @@ function setup(overrides: Partial<AppDeps> = {}) {
       }),
       caps: { perUser: 2, total: 10, anonymous: 1 },
       presignCaps: { perUser: 3, total: 20, anonymous: 2 },
+      checkCaps: { perUser: 2, total: 10, anonymous: 1 },
       exampleCaps: { perUser: 4, total: 4, anonymous: 4 },
       ipRequestsPerMinute: 0,
     },
@@ -551,7 +552,7 @@ describe('GET /api/costs', () => {
     const res = await app.request('/api/costs')
     expect(res.status).toBe(200)
     const body = await res.json()
-    expect(body.today).toEqual({ sentences: 1, recordings: 1, examples: 0 })
+    expect(body.today).toEqual({ sentences: 1, recordings: 1, examples: 0, checks: 0 })
     expect(body.limits).toMatchObject({ sentencesPerUser: 2, sentencesTotal: 10, examplesTotal: 4 })
     expect(body.estimate.perSentenceUsd).toBeGreaterThan(0)
     expect(body.estimate.priceDate).toBe('2026-12-17')
@@ -644,7 +645,7 @@ describe('saved phrase cap', () => {
 describe('POST /api/check', () => {
   const ok = { english: 'Hello', transcript: 'こんにちは', lang: 'ja' }
 
-  it('returns the check and counts one sentence', async () => {
+  it('returns the check and counts one check, not a sentence', async () => {
     const { app, deps } = setup()
     const res = await post(app, '/api/check', ok)
     expect(res.status).toBe(200)
@@ -654,7 +655,8 @@ describe('POST /api/check', () => {
       note: 'Well said.',
     })
     expect(deps.check).toHaveBeenCalledWith('Hello', 'こんにちは', 'ja')
-    expect(await deps.usage.usedToday(null)).toBe(1)
+    expect(await deps.usage.usedToday(null, 'check')).toBe(1)
+    expect(await deps.usage.usedToday(null, 'sentence')).toBe(0)
   })
 
   it.each([
@@ -669,7 +671,16 @@ describe('POST /api/check', () => {
     const res = await post(app, '/api/check', body)
     expect(res.status).toBe(400)
     expect(deps.check).not.toHaveBeenCalled()
-    expect(await deps.usage.usedToday(null)).toBe(0)
+    expect(await deps.usage.usedToday(null, 'check')).toBe(0)
+  })
+
+  it('does not drain the visitor sentence pool, and the sentence pool does not drain it', async () => {
+    const { app } = setup()
+    expect((await post(app, '/api/check', ok)).status).toBe(200)
+    // The anonymous sentence cap is 1 and is still whole after a check.
+    expect((await post(app, '/api/phrases', { english: 'Hi', targetLang: 'ja' })).status).toBe(200)
+    expect((await post(app, '/api/phrases', { english: 'Hi', targetLang: 'ja' })).status).toBe(429)
+    expect((await post(app, '/api/check', ok)).status).toBe(429)
   })
 
   it('answers 429 over the anonymous cap without calling the model', async () => {
@@ -688,7 +699,7 @@ describe('POST /api/check', () => {
     }
     const res = await post(app, '/api/check', ok, 'good-jwt')
     expect((await res.json()).error.code).toBe('cap_user')
-    expect(await deps.usage.usedToday('user-1')).toBe(2)
+    expect(await deps.usage.usedToday('user-1', 'check')).toBe(2)
   })
 
   it('refunds the slot when the check fails', async () => {
@@ -699,7 +710,7 @@ describe('POST /api/check', () => {
     })
     const res = await post(app, '/api/check', ok)
     expect(res.status).toBe(502)
-    expect(await deps.usage.usedToday(null)).toBe(0)
+    expect(await deps.usage.usedToday(null, 'check')).toBe(0)
   })
 
   it('is limited per IP', async () => {

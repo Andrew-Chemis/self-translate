@@ -4,7 +4,7 @@ import type { Caps } from '../config.ts'
 export type CapReason = 'user' | 'total' | 'anonymous' | 'example'
 
 /** Each kind has its own counters and its own caps. */
-export type UsageKind = 'sentence' | 'presign' | 'example'
+export type UsageKind = 'sentence' | 'presign' | 'example' | 'check'
 
 export interface UsageDecision {
   allowed: boolean
@@ -120,7 +120,12 @@ export class InMemoryUsageStore implements UsageStore {
 
   async totalsToday(): Promise<Record<UsageKind, number>> {
     const sum = (kind: UsageKind) => this.counters(kind).total
-    return { sentence: sum('sentence'), presign: sum('presign'), example: sum('example') }
+    return {
+      sentence: sum('sentence'),
+      presign: sum('presign'),
+      example: sum('example'),
+      check: sum('check'),
+    }
   }
 }
 

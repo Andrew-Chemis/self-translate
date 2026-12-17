@@ -58,6 +58,11 @@ export function Costs({ onBack }: { onBack: () => void }) {
                 <td>{costs.limits.recordingsTotal}</td>
               </tr>
               <tr>
+                <th scope="row">Say it meaning checks</th>
+                <td>{costs.today.checks}</td>
+                <td>{costs.limits.checksTotal}</td>
+              </tr>
+              <tr>
                 <th scope="row">Examples generated</th>
                 <td>{costs.today.examples}</td>
                 <td>{costs.limits.examplesTotal}</td>
@@ -67,6 +72,12 @@ export function Costs({ onBack }: { onBack: () => void }) {
 
           <h3>Estimated cost of one spoken sentence</h3>
           <table className="costs">
+            <thead>
+              <tr>
+                <th scope="col">Part</th>
+                <th scope="col">Cost</th>
+              </tr>
+            </thead>
             <tbody>
               {costs.estimate.lines.map((l) => (
                 <tr key={l.label}>
@@ -74,7 +85,7 @@ export function Costs({ onBack }: { onBack: () => void }) {
                   <td>{usd(l.usd)}</td>
                 </tr>
               ))}
-              <tr>
+              <tr className="total">
                 <th scope="row">Total</th>
                 <td>{usd(costs.estimate.perSentenceUsd)}</td>
               </tr>
