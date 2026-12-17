@@ -14,6 +14,12 @@ import {
   setPracticeAgain,
   transcriptOutcome,
 } from '../lib/phrases.ts'
+import {
+  SAME_TEXT_HINT,
+  canTranslate,
+  isRepeat,
+  type LastTranslation,
+} from '../lib/translateGate.ts'
 import { RecorderError, TranscribeRecorder } from '../lib/recorder.ts'
 import { PhraseSession } from './PhraseSession.tsx'
 import { Skeleton } from './Skeleton.tsx'
@@ -91,6 +97,8 @@ export function PracticePanel({
   const [announce, setAnnounce] = useState('')
   const translateButton = useRef<HTMLButtonElement | null>(null)
   const [result, setResult] = useState<PhraseResult | null>(null)
+  // Set when a translation succeeds; Translate stays off until the text changes.
+  const [last, setLast] = useState<LastTranslation | null>(null)
   const [retrying, setRetrying] = useState(false)
   const [secondsLeft, setSecondsLeft] = useState(MAX_RECORD_SECONDS)
   const recorder = useRef<TranscribeRecorder | null>(null)
@@ -120,6 +128,7 @@ export function PracticePanel({
       setResult(null)
       try {
         setResult(await createPhrase(trimmed, targetLang, { anonymous }))
+        setLast({ text: trimmed, lang: targetLang })
       } catch (err) {
         setError(messageFor(err))
         setErrorCode(codeOf(err))
@@ -245,11 +254,16 @@ export function PracticePanel({
       <button
         ref={translateButton}
         className="btn primary wide"
-        disabled={busy || !text.trim()}
+        disabled={!canTranslate(text, targetLang, last, busy)}
         onClick={() => void submit(text)}
       >
         {phase === 'working' ? 'Translating' : `Translate to ${LANGUAGES[targetLang].label}`}
       </button>
+      {!busy && isRepeat(text, targetLang, last) && (
+        <p className="muted small" role="status">
+          {SAME_TEXT_HINT}
+        </p>
+      )}
 
       {phase === 'working' && <Skeleton lines={4} />}
       {error && (
