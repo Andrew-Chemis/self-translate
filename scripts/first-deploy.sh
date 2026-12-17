@@ -78,11 +78,9 @@ aws bedrock-runtime converse --model-id "$probe_id" \
   --query 'output.message.content[0].text' --output text
 
 step "Model id for the server (TRANSLATE_MODEL_ID)"
-# Plain (non-secret) variable, scope ALL, as in the live deploy. The value goes through stdin.
-# TODO(verify-gen3): the references show stdin only for --secret variables and name no --scope ALL
-# example; confirm that stdin and --scope ALL work for a plaintext variable.
+# A plaintext variable takes its value as an argument; only --secret reads stdin.
 for env in production preview; do
-  printf %s "$MODEL_ID" | aws amplifygen3 var set TRANSLATE_MODEL_ID --app "$APP_NAME" --scope ALL --env "$env"
+  aws amplifygen3 var set TRANSLATE_MODEL_ID "$MODEL_ID" --app "$APP_NAME" --scope ALL --env "$env"
 done
 
 step "First deploy to production"
