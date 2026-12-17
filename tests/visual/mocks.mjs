@@ -115,6 +115,24 @@ export const launch = () =>
     ],
   })
 
+/**
+ * Waits until the page stops moving: fonts loaded, and the scroll position and document height
+ * unchanged across a few animation frames. Use it instead of a fixed sleep.
+ */
+export function settle(page, frames = 3) {
+  return page.evaluate(async (n) => {
+    await document.fonts.ready
+    let last = ''
+    let stable = 0
+    while (stable < n) {
+      await new Promise((resolve) => requestAnimationFrame(resolve))
+      const now = `${scrollX},${scrollY},${document.documentElement.scrollHeight}`
+      stable = now === last ? stable + 1 : 0
+      last = now
+    }
+  }, frames)
+}
+
 /** One browser context and page with every route mocked. `state` holds knobs the routes read per request. */
 export async function makeEnv({
   browser,
@@ -123,7 +141,7 @@ export async function makeEnv({
   w = 390,
   h = 844,
   seed = 7,
-  reducedMotion = 'no-preference',
+  reducedMotion = 'reduce',
 } = {}) {
   const ctx = await browser.newContext({
     viewport: { width: w, height: h },
@@ -150,6 +168,7 @@ export async function makeEnv({
     checkError: null,
     checkResult: null,
     speechFail: false,
+    speechDelay: 0,
     phrasesAudioFailed: false,
     transcribeUrlError: null,
     phrasesDelay: 0,
@@ -274,7 +293,7 @@ export async function makeEnv({
   })
   await page.route('**/api/speech', async (r) => {
     const b = r.request().postDataJSON()
-    await sleep(600)
+    if (state.speechDelay) await sleep(state.speechDelay)
     if (state.speechFail)
       return json(r, apiError('speech_failed', 'The audio could not be made. Try again.'), 502)
     json(r, phraseResult(b.english, b.targetLang))
@@ -445,7 +464,7 @@ export async function makeEnv({
     async go(path = '/') {
       await page.goto(BASE + path)
       await page.waitForSelector('.shell .top, .shell [role=alert]', { timeout: 8000 })
-      await page.waitForTimeout(300)
+      await settle(page)
     },
     /** Page-absolute box of the first match, or null. */
     async rect(sel, nth = 0) {

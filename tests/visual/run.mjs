@@ -4,6 +4,7 @@
 import { spawn } from 'node:child_process'
 import { existsSync, readdirSync } from 'node:fs'
 import { createServer } from 'node:net'
+import { availableParallelism } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { available } from './playwright.mjs'
 
@@ -71,7 +72,12 @@ const specs = readdirSync(specDir)
   .map((f) => `${specDir}${f}`)
 const test = spawn(
   process.execPath,
-  ['--test', '--test-concurrency=3', '--test-timeout=120000', ...specs],
+  [
+    '--test',
+    `--test-concurrency=${Math.min(specs.length, availableParallelism())}`,
+    '--test-timeout=120000',
+    ...specs,
+  ],
   { cwd: root, stdio: 'inherit', env: { ...process.env, VISUAL_BASE_URL: base } },
 )
 test.on('exit', (code) => {

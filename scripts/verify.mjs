@@ -39,7 +39,7 @@ function visual() {
     console.error('dist/ is missing: the build stage did not run.')
     return 1
   }
-  return run(process.execPath, [`${ROOT}tests/visual/run.mjs`, '--trace', 'off'])
+  return run(process.execPath, [`${ROOT}tests/visual/run.mjs`])
 }
 
 const stages = [

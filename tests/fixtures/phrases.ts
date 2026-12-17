@@ -4,7 +4,8 @@ import type { LangCode } from '../../shared/languages.ts'
 import type { GlossEntry, PhraseResult, Span } from '../../shared/types.ts'
 import { silentMp3 } from './frames.ts'
 
-export const AUDIO_MS = 3000
+/** Long enough to sample every state, short enough that a whole Build up stays quick. */
+export const AUDIO_MS = 1500
 export const MP3 = silentMp3(AUDIO_MS).toString('base64')
 
 type Row = [word: string, reading: string, romaji: string, meaning: string, chunk: number]

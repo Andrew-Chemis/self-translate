@@ -33,8 +33,15 @@ async function say(e, final) {
   e.state.ws.final = final
   e.state.ws.partial = final.slice(0, 4)
   await e.page.locator('.sayit .record').click()
+  await heardPartial(e)
+}
+
+/** Listening has started and the mock's partial transcript is in the slot. */
+async function heardPartial(e) {
   await e.page.getByText('Listening ·').waitFor()
-  await e.page.waitForTimeout(700)
+  await e.page.waitForFunction(
+    () => !/appears here/.test(document.querySelector('.sayit .slot')?.innerText ?? 'appears here'),
+  )
 }
 
 async function stopAndGrade(e) {
@@ -115,9 +122,8 @@ describe('Say it', () => {
       note: '',
     }
     await e.page.locator('.sayit .record').click()
-    await e.page.getByText('Listening ·').waitFor()
     e.state.ws.final = '窓際の席をください'
-    await e.page.waitForTimeout(500)
+    await heardPartial(e)
     await stopAndGrade(e)
     assert.equal(await e.page.locator('.grade').innerText(), 'Correct')
     assert.equal(await e.page.locator('.word-miss').count(), 0)
@@ -130,9 +136,8 @@ describe('Say it', () => {
       note: 'Missing the polite ending.',
     }
     await e.page.locator('.sayit .record').click()
-    await e.page.getByText('Listening ·').waitFor()
     e.state.ws.final = '窓際の席'
-    await e.page.waitForTimeout(500)
+    await heardPartial(e)
     await stopAndGrade(e)
     await shot(e, 'sayit-close')
     assert.equal(await e.page.locator('.grade').innerText(), 'Close')
@@ -142,9 +147,8 @@ describe('Say it', () => {
   it('grades Not yet when the meaning is off', async () => {
     e.state.checkResult = { back_translation: 'Hello.', verdict: 'off', note: '' }
     await e.page.locator('.sayit .record').click()
-    await e.page.getByText('Listening ·').waitFor()
     e.state.ws.final = 'こんにちは'
-    await e.page.waitForTimeout(500)
+    await heardPartial(e)
     await stopAndGrade(e)
     await shot(e, 'sayit-not-yet')
     assert.equal(await e.page.locator('.grade').innerText(), 'Not yet')
@@ -160,7 +164,6 @@ describe('Say it', () => {
     e.state.ws.mode = 'silent'
     await e.page.locator('.sayit .record').click()
     await e.page.getByText('Listening ·').waitFor()
-    await e.page.waitForTimeout(500)
     await e.page.getByRole('button', { name: 'Stop recording' }).click()
     await e.page.getByRole('alert').waitFor()
     await shot(e, 'sayit-no-speech')

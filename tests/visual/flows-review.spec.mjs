@@ -1,0 +1,102 @@
+import assert from 'node:assert/strict'
+import { after, before, describe, it } from 'node:test'
+import { launch, MOBILE, makeEnv, recordCount, settle, shot, wrappedButtons } from './helpers.mjs'
+
+let browser
+before(async () => {
+  browser = await launch()
+})
+after(async () => {
+  await browser?.close()
+})
+
+describe('Review', () => {
+  it('opens on Say it with Again and Got it docked inside the viewport', async () => {
+    const e = await makeEnv({ browser, ...MOBILE, signedIn: true })
+    try {
+      await e.go('/')
+      await e.page.getByRole('button', { name: /Review \d+ due/ }).click()
+      await e.page.getByRole('button', { name: 'Got it' }).waitFor()
+      await e.page.locator('.phrase .sayit').waitFor()
+      await settle(e.page)
+      await shot(e, 'review-phrase-1')
+      const inside = await e.page.evaluate(() =>
+        ['Again', 'Got it'].map((name) => {
+          const b = [...document.querySelectorAll('.actionbar button')].find(
+            (x) => x.textContent === name,
+          )
+          const r = b.getBoundingClientRect()
+          return r.top >= 0 && r.bottom <= innerHeight
+        }),
+      )
+      assert.deepEqual(inside, [true, true])
+      assert.ok((await recordCount(e.page)) <= 1)
+      // The bar is above the tab bar and does not cover it.
+      const bar = await e.rect('.actionbar')
+      const nav = await e.rect('.tabbar')
+      assert.ok(bar.y + bar.h <= nav.y + 0.5)
+      assert.deepEqual(await wrappedButtons(e.page), [])
+    } finally {
+      await e.close()
+    }
+  })
+
+  it('suggests a grade after Say it and says when the next phrase is due', async () => {
+    const e = await makeEnv({ browser, ...MOBILE, signedIn: true })
+    try {
+      await e.go('/')
+      await e.page.getByRole('button', { name: /Review \d+ due/ }).click()
+      await e.page.locator('.phrase .sayit').waitFor()
+      e.state.ws.final = 'こんにちは'
+      await e.page.getByRole('button', { name: 'Type it instead' }).click()
+      await e.page.getByLabel(/Type your answer/).fill('xyz')
+      e.state.checkResult = { back_translation: 'Hello.', verdict: 'off', note: '' }
+      await e.page.getByRole('button', { name: 'Check', exact: true }).click()
+      await e.page.locator('.grade:not(:empty)').waitFor()
+      assert.equal(
+        await e.page.getByRole('button', { name: 'Again' }).getAttribute('aria-pressed'),
+        'true',
+      )
+      await e.page.getByRole('button', { name: 'Again' }).click()
+      await e.page.getByText(/Last phrase: back in/).waitFor()
+    } finally {
+      await e.close()
+    }
+  })
+})
+
+describe('History', () => {
+  it('is a list; Details opens the phrase full screen with Delete in its header', async () => {
+    const e = await makeEnv({ browser, ...MOBILE, signedIn: true })
+    try {
+      await e.go('/')
+      await e.page.getByRole('button', { name: 'History', exact: true }).click()
+      await e.page.locator('.row-card').first().waitFor()
+      assert.equal(await e.page.locator('.phrase').count(), 0)
+      await shot(e, 'history-list')
+      await e.page.getByRole('button', { name: 'Details' }).first().click()
+      await e.page.locator('.phrase .result').waitFor()
+      assert.equal(await e.page.locator('.row-card').count(), 0, 'the list is gone')
+      assert.equal(
+        await e.page.locator('.detail-head').getByRole('button', { name: 'Delete' }).count(),
+        1,
+      )
+      await e.page.getByRole('button', { name: '< History' }).click()
+      await e.page.locator('.row-card').first().waitFor()
+    } finally {
+      await e.close()
+    }
+  })
+
+  it('uses one spelling: practiced', async () => {
+    const e = await makeEnv({ browser, ...MOBILE, signedIn: true })
+    try {
+      await e.go('/')
+      await e.page.getByRole('button', { name: 'History', exact: true }).click()
+      await e.page.locator('.row-card').first().waitFor()
+      assert.doesNotMatch(await e.page.locator('main').innerText(), /ractised/)
+    } finally {
+      await e.close()
+    }
+  })
+})

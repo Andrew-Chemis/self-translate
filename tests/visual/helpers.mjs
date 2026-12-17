@@ -1,6 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { launch, makeEnv } from './mocks.mjs'
+import { launch, makeEnv, settle } from './mocks.mjs'
 
 /** Screenshots go to an ignored folder; the geometric assertions are the gate. */
 export const OUT = fileURLToPath(new URL('./out/', import.meta.url))
@@ -9,7 +9,7 @@ mkdirSync(OUT, { recursive: true })
 export const MOBILE = { w: 390, h: 844, scheme: 'dark' }
 export const DESKTOP = { w: 1280, h: 800, scheme: 'dark' }
 
-export { launch, makeEnv }
+export { launch, makeEnv, settle }
 
 export async function shot(e, name) {
   await e.page.screenshot({ path: `${OUT}${name}.png` })
@@ -22,7 +22,7 @@ export async function openExample(e, index = 0) {
   await e.go('/')
   await e.page.locator('.example-btn').nth(index).click()
   await e.page.waitForSelector('.phrase .result .playbar')
-  await e.page.waitForTimeout(700) // the scroll to the top of the card settles
+  await settle(e.page) // the scroll to the top of the card settles
 }
 
 /** The things that must not move while a sentence plays or Build up runs. */

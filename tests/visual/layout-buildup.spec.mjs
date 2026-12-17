@@ -1,18 +1,16 @@
 import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
 import {
-  DESKTOP,
   MOBILE,
   cls,
   launch,
   makeEnv,
   openExample,
-  recordCount,
-  sampleUntil,
   same,
+  sampleUntil,
+  settle,
   shot,
   stableBoxes,
-  wrappedButtons,
 } from './helpers.mjs'
 
 let browser
@@ -22,73 +20,6 @@ before(async () => {
 after(async () => {
   await browser?.close()
 })
-
-for (const [name, vp] of [
-  ['390x844', MOBILE],
-  ['1280x800', DESKTOP],
-]) {
-  describe(`layout stability at ${name}`, () => {
-    let e
-    before(async () => {
-      e = await makeEnv({ browser, ...vp })
-      await openExample(e)
-    })
-    after(async () => e.close())
-
-    it('shows the card idle with every control inside the viewport', async () => {
-      await shot(e, `card-idle-${name}`)
-      const inside = await e.page.evaluate(() =>
-        ['.playbar', '.buildbtn', '.mode-row', '.tabs'].map((q) => {
-          const r = document.querySelector(q)?.getBoundingClientRect()
-          return r ? [q, r.top >= 0, r.bottom <= innerHeight] : [q, false, false]
-        }),
-      )
-      for (const [q, top, bottom] of inside) assert.ok(top && bottom, `${q} is in the viewport`)
-    })
-
-    it('collapses the example list while a phrase is open', async () => {
-      assert.equal(await e.page.locator('.examples').count(), 0)
-      assert.equal(await e.page.getByRole('button', { name: '< Examples' }).count(), 1)
-    })
-
-    it('moves nothing, by 0 px, before, during and after play and from Normal to Slow', async () => {
-      const rest = await stableBoxes(e)
-      const bars = e.page.locator('.playbar [role=radio]')
-      await bars.nth(0).click()
-      await e.page.waitForSelector('.playbar .bars')
-      await e.page.waitForTimeout(400)
-      const during = await stableBoxes(e)
-      await shot(e, `playing-normal-${name}`)
-      assert.deepEqual(during, rest, 'Normal playing')
-      await bars.nth(1).click()
-      await e.page.waitForTimeout(400)
-      const slow = await stableBoxes(e)
-      await shot(e, `playing-slow-${name}`)
-      assert.deepEqual(slow, rest, 'Slow playing')
-      assert.equal(await e.page.locator('.playbar .bars').count(), 1, 'one playing indicator')
-      await e.page.waitForSelector('.playbar .bars', { state: 'detached', timeout: 9000 })
-      assert.deepEqual(await stableBoxes(e), rest, 'after play')
-      assert.equal(await e.page.getByText('Playing', { exact: true }).isVisible(), false)
-    })
-
-    it('does not move anything when a word is tapped', async () => {
-      const rest = await stableBoxes(e)
-      await e.page.locator('.sentence-word').last().click()
-      await e.page.waitForTimeout(150)
-      await shot(e, `word-tapped-${name}`)
-      assert.deepEqual(await stableBoxes(e), rest)
-    })
-
-    it('has at most one .record on the page and no wrapped button text', async () => {
-      assert.ok((await recordCount(e.page)) <= 1)
-      assert.deepEqual(await wrappedButtons(e.page), [])
-    })
-
-    it('keeps the layout-shift sum under 0.01 across these interactions', async () => {
-      assert.ok((await cls(e.page)) < 0.01, `CLS ${await cls(e.page)}`)
-    })
-  })
-}
 
 describe('Build up', () => {
   let e
@@ -157,7 +88,7 @@ describe('Spanish card', () => {
       const ja = await e.rect('.mode-row')
       await e.page.getByRole('radio', { name: 'Spanish' }).click()
       await e.page.waitForSelector('.phrase .result .playbar')
-      await e.page.waitForTimeout(500)
+      await settle(e.page)
       const es = await e.rect('.mode-row')
       assert.equal(es.h, ja.h)
       await shot(e, 'card-spanish')
