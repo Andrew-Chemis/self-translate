@@ -1,4 +1,5 @@
 import { SynthesizeSpeechCommand } from '@aws-sdk/client-polly'
+import { mpegFrames } from './fixtures/frames.ts'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   buildMarksInput,
@@ -48,12 +49,8 @@ describe('buildMarksInput', () => {
   })
 })
 
-function framed(frames: number): Uint8Array {
-  // MPEG-2 Layer III, 24 kHz, 48 kbps: 144-byte frames of 576 samples.
-  const out = new Uint8Array(frames * 144)
-  for (let i = 0; i < frames; i++) out.set([0xff, 0xf3, 0x64, 0xc0], i * 144)
-  return out
-}
+// MPEG-2 Layer III, 24 kHz, 48 kbps: 144-byte frames of 576 samples.
+const framed = (frames: number) => mpegFrames(frames, [0xff, 0xf3, 0x64, 0xc0], 144)
 
 describe('speak', () => {
   const markLines = ['{"time":0,"type":"word","start":0,"end":15,"value":"こんにちは"}', ''].join(

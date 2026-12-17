@@ -6,21 +6,10 @@ import {
   decodeTranscribeMessage,
   encodeAudioEvent,
 } from '../src/lib/eventstream.ts'
+import { jsonFrame } from './fixtures/frames.ts'
 import { isTranscribeUrl } from '../src/lib/transcribeUrl.ts'
 
 const codec = new EventStreamCodec(toUtf8, fromUtf8)
-
-function serverFrame(messageType: string, headers: Record<string, string>, body: unknown) {
-  return codec.encode({
-    headers: {
-      ':message-type': { type: 'string', value: messageType },
-      ...Object.fromEntries(
-        Object.entries(headers).map(([k, v]) => [k, { type: 'string' as const, value: v }]),
-      ),
-    },
-    body: fromUtf8(JSON.stringify(body)),
-  })
-}
 
 describe('encodeAudioEvent', () => {
   it('frames PCM as an AudioEvent with the required headers', () => {
@@ -39,7 +28,7 @@ describe('encodeAudioEvent', () => {
 
 describe('decodeTranscribeMessage', () => {
   it('reads partial and final results', () => {
-    const frame = serverFrame(
+    const frame = jsonFrame(
       'event',
       { ':event-type': 'TranscriptEvent' },
       {
@@ -61,7 +50,7 @@ describe('decodeTranscribeMessage', () => {
   })
 
   it('surfaces exception frames with their type and message', () => {
-    const frame = serverFrame(
+    const frame = jsonFrame(
       'exception',
       { ':exception-type': 'BadRequestException' },
       {

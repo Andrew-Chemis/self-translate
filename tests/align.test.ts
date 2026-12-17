@@ -12,6 +12,7 @@ import {
 } from '../shared/align.ts'
 import type { GlossEntry } from '../shared/types.ts'
 import { mp3DurationMs } from '../server/services/mp3.ts'
+import { mpegFrames } from './fixtures/frames.ts'
 
 const entry = (word: string, chunk: number): GlossEntry => ({
   word,
@@ -240,18 +241,13 @@ describe('estimateTimings and spanAt', () => {
 })
 
 describe('mp3DurationMs', () => {
-  function frames(n: number, header: number[], size: number): Uint8Array {
-    const out = new Uint8Array(n * size)
-    for (let i = 0; i < n; i++) out.set(header, i * size)
-    return out
-  }
   it('sums MPEG-2 Layer III frames at 24 kHz', () => {
-    expect(mp3DurationMs(frames(100, [0xff, 0xf3, 0x64, 0xc0], 144))).toBe(2400)
+    expect(mp3DurationMs(mpegFrames(100, [0xff, 0xf3, 0x64, 0xc0], 144))).toBe(2400)
   })
   it('sums MPEG-1 Layer III frames at 44.1 kHz and skips an ID3v2 tag', () => {
     const tag = new Uint8Array(10 + 20)
     tag.set([0x49, 0x44, 0x33, 4, 0, 0, 0, 0, 0, 20])
-    const body = frames(100, [0xff, 0xfb, 0x90, 0x00], 417)
+    const body = mpegFrames(100, [0xff, 0xfb, 0x90, 0x00], 417)
     const all = new Uint8Array(tag.length + body.length)
     all.set(tag)
     all.set(body, tag.length)

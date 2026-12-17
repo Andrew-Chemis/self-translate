@@ -1,341 +1,12 @@
 // Mock layer for the screenshot suite: every network call the app makes is answered here, so the
 // built app runs offline. The backend, the Transcribe socket and the microphone are all fake.
-import { createRequire } from 'node:module'
 import { SAMPLE_PHRASES } from '../../shared/phrases.ts'
-
-const require = createRequire(import.meta.url)
-const { EventStreamCodec } = require('@smithy/eventstream-codec')
-const { toUtf8, fromUtf8 } = require('@smithy/util-utf8')
-const codec = new EventStreamCodec(toUtf8, fromUtf8)
-
+import { exceptionFrame, transcriptFrame } from '../fixtures/frames.ts'
+import { MP3, build, phraseResult } from '../fixtures/phrases.ts'
 import { chromium } from './playwright.mjs'
+
 export { chromium }
 export const BASE = process.env.VISUAL_BASE_URL ?? 'http://localhost:4173'
-export const AUDIO_MS = 3000
-
-/** A silent MP3 made in code: MPEG-1 Layer III, 128 kbps, 44.1 kHz frames of zeros (26 ms each). */
-function silentMp3(ms) {
-  const frame = Buffer.alloc(417)
-  frame.set([0xff, 0xfb, 0x90, 0x00])
-  return Buffer.concat(Array.from({ length: Math.ceil(ms / 26.1) }, () => frame))
-}
-export const MP3 = silentMp3(AUDIO_MS).toString('base64')
-
-const hdr = (type, extra = {}) => ({
-  ':message-type': { type: 'string', value: type },
-  ...extra,
-})
-export const tframe = (partial, text) =>
-  Buffer.from(
-    codec.encode({
-      headers: hdr('event', {
-        ':event-type': { type: 'string', value: 'TranscriptEvent' },
-        ':content-type': { type: 'string', value: 'application/json' },
-      }),
-      body: fromUtf8(
-        JSON.stringify({
-          Transcript: {
-            Results: [
-              {
-                ResultId: 'r' + Math.random(),
-                IsPartial: partial,
-                Alternatives: [{ Transcript: text }],
-              },
-            ],
-          },
-        }),
-      ),
-    }),
-  )
-export const eframe = (msg) =>
-  Buffer.from(
-    codec.encode({
-      headers: hdr('exception', {
-        ':exception-type': { type: 'string', value: 'BadRequestException' },
-        ':content-type': { type: 'string', value: 'application/json' },
-      }),
-      body: fromUtf8(JSON.stringify({ Message: msg })),
-    }),
-  )
-
-// ---- lexicon: [word, reading, romaji, meaning, chunk]
-const L = (natural, literal, rows) => ({
-  natural,
-  literal,
-  gloss: rows.map(([word, reading, romaji, meaning, chunk]) => ({
-    word,
-    reading,
-    romaji,
-    meaning,
-    chunk,
-  })),
-})
-export const LEX = {
-  'Nice to meet you.': {
-    ja: L('はじめまして。', 'First time (meeting).', [
-      ['はじめまして', 'はじめまして', 'hajimemashite', 'nice to meet you', 0],
-      ['。', '', '', '', 0],
-    ]),
-    es: L('Mucho gusto.', 'Much pleasure.', [
-      ['Mucho', '', '', 'much', 0],
-      ['gusto', '', '', 'pleasure', 0],
-    ]),
-  },
-  'Could we have a table for two, please?': {
-    ja: L(
-      '二人用のテーブルをお願いできますか。',
-      'Table for two people (object) can you request?',
-      [
-        ['二人用', 'ふたりよう', 'futari-you', 'for two people', 0],
-        ['の', 'の', 'no', "('s)", 0],
-        ['テーブル', 'てーぶる', 'teeburu', 'table', 1],
-        ['を', 'を', 'o', '(object)', 1],
-        ['お願い', 'おねがい', 'onegai', 'request', 2],
-        ['できます', 'できます', 'dekimasu', 'can do', 2],
-        ['か', 'か', 'ka', '(question)', 2],
-      ],
-    ),
-    es: L(
-      '¿Podríamos tener una mesa para dos, por favor?',
-      'Could-we have a table for two, please?',
-      [
-        ['¿Podríamos', '', '', 'could we', 0],
-        ['tener', '', '', 'have', 0],
-        ['una', '', '', 'a', 1],
-        ['mesa', '', '', 'table', 1],
-        ['para', '', '', 'for', 2],
-        ['dos', '', '', 'two', 2],
-        ['por', '', '', 'for', 3],
-        ['favor', '', '', 'favor', 3],
-      ],
-    ),
-  },
-  'Where is the bathroom?': {
-    ja: L('トイレはどこですか。', 'Bathroom (topic) where is?', [
-      ['トイレ', 'といれ', 'toire', 'bathroom', 0],
-      ['は', 'は', 'wa', '(topic)', 0],
-      ['どこ', 'どこ', 'doko', 'where', 1],
-      ['です', 'です', 'desu', 'is', 1],
-      ['か', 'か', 'ka', '(question)', 1],
-    ]),
-    es: L('¿Dónde está el baño?', 'Where is the bathroom?', [
-      ['¿Dónde', '', '', 'where', 0],
-      ['está', '', '', 'is', 0],
-      ['el', '', '', 'the', 1],
-      ['baño', '', '', 'bathroom', 1],
-    ]),
-  },
-  'Thank you very much.': {
-    ja: L('どうもありがとうございます。', 'Very thank-you is.', [
-      ['どうも', 'どうも', 'doumo', 'very much', 0],
-      ['ありがとう', 'ありがとう', 'arigatou', 'thank you', 1],
-      ['ございます', 'ございます', 'gozaimasu', '(polite)', 1],
-    ]),
-    es: L('Muchas gracias.', 'Many thanks.', [
-      ['Muchas', '', '', 'many', 0],
-      ['gracias', '', '', 'thanks', 0],
-    ]),
-  },
-  'Where is the nearest train station?': {
-    ja: L('一番近い駅はどこですか。', 'Nearest station (topic) where is?', [
-      ['一番', 'いちばん', 'ichiban', 'most', 0],
-      ['近い', 'ちかい', 'chikai', 'near', 0],
-      ['駅', 'えき', 'eki', 'station', 1],
-      ['は', 'は', 'wa', '(topic)', 1],
-      ['どこ', 'どこ', 'doko', 'where', 2],
-      ['です', 'です', 'desu', 'is', 2],
-      ['か', 'か', 'ka', '(question)', 2],
-    ]),
-    es: L(
-      '¿Dónde está la estación de tren más cercana?',
-      'Where is the station of train most near?',
-      [
-        ['¿Dónde', '', '', 'where', 0],
-        ['está', '', '', 'is', 0],
-        ['la', '', '', 'the', 1],
-        ['estación', '', '', 'station', 1],
-        ['de', '', '', 'of', 2],
-        ['tren', '', '', 'train', 2],
-        ['más', '', '', 'most', 3],
-        ['cercana', '', '', 'near', 3],
-      ],
-    ),
-  },
-  'I would like the soup without onions.': {
-    ja: L('玉ねぎ抜きのスープをお願いします。', 'Onion-less soup (object) please.', [
-      ['玉ねぎ', 'たまねぎ', 'tamanegi', 'onion', 0],
-      ['抜き', 'ぬき', 'nuki', 'without', 0],
-      ['の', 'の', 'no', "('s)", 0],
-      ['スープ', 'すーぷ', 'suupu', 'soup', 1],
-      ['を', 'を', 'o', '(object)', 1],
-      ['お願いします', 'おねがいします', 'onegaishimasu', 'please', 2],
-    ]),
-    es: L('Quisiera la sopa sin cebolla.', 'I-would-like the soup without onion.', [
-      ['Quisiera', '', '', 'I would like', 0],
-      ['la', '', '', 'the', 1],
-      ['sopa', '', '', 'soup', 1],
-      ['sin', '', '', 'without', 2],
-      ['cebolla', '', '', 'onion', 2],
-    ]),
-  },
-
-  'I am hungry.': {
-    ja: L('お腹が空きました。', 'Stomach (subject) became empty.', [
-      ['お腹', 'おなか', 'onaka', 'stomach', 0],
-      ['が', 'が', 'ga', '(subject)', 0],
-      ['空きました', 'すきました', 'sukimashita', 'became empty', 1],
-    ]),
-    es: L('Tengo hambre.', 'I-have hunger.', [
-      ['Tengo', '', '', 'I have', 0],
-      ['hambre', '', '', 'hunger', 0],
-    ]),
-  },
-  'My name is Sam.': {
-    ja: L('私の名前はサムです。', 'My name (topic) Sam is.', [
-      ['私', 'わたし', 'watashi', 'I', 0],
-      ['の', 'の', 'no', "('s)", 0],
-      ['名前', 'なまえ', 'namae', 'name', 0],
-      ['は', 'は', 'wa', '(topic)', 0],
-      ['サム', 'さむ', 'samu', 'Sam', 1],
-      ['です', 'です', 'desu', 'is', 1],
-    ]),
-    es: L('Me llamo Sam.', 'Myself I-call Sam.', [
-      ['Me', '', '', 'myself', 0],
-      ['llamo', '', '', 'I call', 0],
-      ['Sam', '', '', 'Sam', 1],
-    ]),
-  },
-  'Could you speak a little more slowly?': {
-    ja: L(
-      'もう少しゆっくり話していただけますか。',
-      'A little more slowly speaking could-you-receive?',
-      [
-        ['もう', 'もう', 'mou', 'more', 0],
-        ['少し', 'すこし', 'sukoshi', 'a little', 0],
-        ['ゆっくり', 'ゆっくり', 'yukkuri', 'slowly', 1],
-        ['話して', 'はなして', 'hanashite', 'speaking', 2],
-        ['いただけます', 'いただけます', 'itadakemasu', 'could you', 2],
-        ['か', 'か', 'ka', '(question)', 2],
-      ],
-    ),
-    es: L('¿Podría hablar un poco más despacio?', 'Could-you speak a little more slowly?', [
-      ['¿Podría', '', '', 'could you', 0],
-      ['hablar', '', '', 'speak', 0],
-      ['un', '', '', 'a', 1],
-      ['poco', '', '', 'little', 1],
-      ['más', '', '', 'more', 2],
-      ['despacio', '', '', 'slowly', 2],
-    ]),
-  },
-  'Would it be possible to change my reservation to Friday evening?': {
-    ja: L(
-      '予約を金曜日の夜に変更することは可能でしょうか。',
-      'Reservation (object) Friday-evening to changing (topic) possible?',
-      [
-        ['予約', 'よやく', 'yoyaku', 'reservation', 0],
-        ['を', 'を', 'o', '(object)', 0],
-        ['金曜日', 'きんようび', 'kinyoubi', 'Friday', 1],
-        ['の', 'の', 'no', "('s)", 1],
-        ['夜', 'よる', 'yoru', 'evening', 1],
-        ['に', 'に', 'ni', 'to', 1],
-        ['変更する', 'へんこうする', 'henkou suru', 'to change', 2],
-        ['こと', 'こと', 'koto', '(nominalizer)', 2],
-        ['は', 'は', 'wa', '(topic)', 2],
-        ['可能', 'かのう', 'kanou', 'possible', 3],
-        ['でしょう', 'でしょう', 'deshou', 'would be', 3],
-        ['か', 'か', 'ka', '(question)', 3],
-      ],
-    ),
-    es: L(
-      '¿Sería posible cambiar mi reserva para el viernes por la noche?',
-      'Would-be possible to-change my reservation for the Friday by the night?',
-      [
-        ['¿Sería', '', '', 'would be', 0],
-        ['posible', '', '', 'possible', 0],
-        ['cambiar', '', '', 'to change', 1],
-        ['mi', '', '', 'my', 1],
-        ['reserva', '', '', 'reservation', 1],
-        ['para', '', '', 'for', 2],
-        ['el', '', '', 'the', 2],
-        ['viernes', '', '', 'Friday', 2],
-        ['por', '', '', 'by', 3],
-        ['la', '', '', 'the', 3],
-        ['noche', '', '', 'night', 3],
-      ],
-    ),
-  },
-  'Good morning.': {
-    ja: L('おはようございます。', 'Early (polite).', [
-      ['おはよう', 'おはよう', 'ohayou', 'good morning', 0],
-      ['ございます', 'ございます', 'gozaimasu', '(polite)', 0],
-    ]),
-    es: L('Buenos días.', 'Good days.', [
-      ['Buenos', '', '', 'good', 0],
-      ['días', '', '', 'days', 0],
-    ]),
-  },
-  "I'd like a table by the window.": {
-    ja: L('窓際の席をお願いします。', 'Window-side seat please.', [
-      ['窓際', 'まどぎわ', 'madogiwa', 'by the window', 0],
-      ['の', 'の', 'no', "('s)", 0],
-      ['席', 'せき', 'seki', 'seat', 1],
-      ['を', 'を', 'o', '(object)', 1],
-      ['お願いします', 'おねがいします', 'onegaishimasu', 'please', 2],
-    ]),
-    es: L('Quisiera una mesa junto a la ventana.', 'I-would-like a table next to the window.', [
-      ['Quisiera', '', '', 'I would like', 0],
-      ['una', '', '', 'a', 1],
-      ['mesa', '', '', 'table', 1],
-      ['junto', '', '', 'next', 2],
-      ['a', '', '', 'to', 2],
-      ['la', '', '', 'the', 3],
-      ['ventana', '', '', 'window', 3],
-    ]),
-  },
-}
-// Anything not in the lexicon falls back to this, with english kept as typed.
-const FALLBACK = LEX["I'd like a table by the window."]
-
-function build(english, lang, { estimated = false } = {}) {
-  const base = (LEX[english] ?? { ja: FALLBACK.ja, es: FALLBACK.es })[lang]
-  const gloss = base.gloss
-  const total = gloss.reduce((n, g) => n + Math.max(1, g.word.length), 0)
-  let t = 150
-  const span = AUDIO_MS - 400
-  const words = gloss.map((g) => {
-    const d = (Math.max(1, g.word.length) / total) * span
-    const s = { startMs: Math.round(t), endMs: Math.round(t + d) }
-    t += d
-    return s
-  })
-  const chunks = []
-  gloss.forEach((g, i) => {
-    const c = chunks[g.chunk]
-    if (!c) chunks[g.chunk] = { startMs: words[i].startMs, endMs: words[i].endMs }
-    else c.endMs = words[i].endMs
-  })
-  return {
-    natural: base.natural,
-    literal: base.literal,
-    gloss,
-    timings: { words, chunks, estimated },
-  }
-}
-
-export function phraseResult(english, lang, over = {}) {
-  const b = build(english, lang)
-  return {
-    id: null,
-    saved: false,
-    target_lang: lang,
-    english,
-    voice_id: lang === 'ja' ? 'Kazuha' : 'Lupe',
-    audio_mp3: MP3,
-    created_at: new Date().toISOString(),
-    ...b,
-    ...over,
-  }
-}
 
 const DAY = 86400000
 const iso = (offsetMs) => new Date(Date.now() + offsetMs).toISOString()
@@ -742,23 +413,25 @@ export async function makeEnv({
           ws.close()
           return
         }
-        if (state.ws.mode === 'ok') ws.send(tframe(false, state.ws.final))
+        if (state.ws.mode === 'ok') ws.send(Buffer.from(transcriptFrame(false, state.ws.final)))
         ws.close()
         return
       }
       n++
       if (state.ws.mode === 'exception' && n === 3) {
         ws.send(
-          eframe(
-            state.ws.error ||
-              'Your request timed out because no new audio was received for 15 seconds.',
+          Buffer.from(
+            exceptionFrame(
+              state.ws.error ||
+                'Your request timed out because no new audio was received for 15 seconds.',
+            ),
           ),
         )
         return
       }
       if (n === 3 && !sentPartial && state.ws.mode === 'ok') {
         sentPartial = true
-        ws.send(tframe(true, state.ws.partial))
+        ws.send(Buffer.from(transcriptFrame(true, state.ws.partial)))
       }
     })
   })

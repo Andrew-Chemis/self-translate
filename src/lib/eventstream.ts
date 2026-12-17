@@ -3,16 +3,30 @@ import { fromUtf8, toUtf8 } from '@smithy/util-utf8'
 
 const codec = new EventStreamCodec(toUtf8, fromUtf8)
 
+/** One event-stream frame with string headers, as Transcribe sends and expects them. */
+export function encodeFrame(
+  messageType: string,
+  headers: Record<string, string>,
+  body: Uint8Array,
+): Uint8Array {
+  return codec.encode({
+    headers: Object.fromEntries(
+      Object.entries({ ':message-type': messageType, ...headers }).map(([name, value]) => [
+        name,
+        { type: 'string' as const, value },
+      ]),
+    ),
+    body,
+  })
+}
+
 /** Wraps PCM bytes in an AudioEvent frame; an empty body marks end of stream. */
 export function encodeAudioEvent(pcm: Uint8Array): Uint8Array {
-  return codec.encode({
-    headers: {
-      ':message-type': { type: 'string', value: 'event' },
-      ':event-type': { type: 'string', value: 'AudioEvent' },
-      ':content-type': { type: 'string', value: 'application/octet-stream' },
-    },
-    body: pcm,
-  })
+  return encodeFrame(
+    'event',
+    { ':event-type': 'AudioEvent', ':content-type': 'application/octet-stream' },
+    pcm,
+  )
 }
 
 export type TranscribeMessage =
