@@ -145,17 +145,17 @@ export function createSqlUsageStore(config: ServerConfig): UsageStore {
 
 /** Generated example phrases, readable and writable only through the server. */
 export interface ExampleStore {
-  get(lang: LangCode, index: number): Promise<PhraseResult | null>
-  put(lang: LangCode, index: number, result: PhraseResult): Promise<void>
+  get(lang: LangCode, phraseId: string): Promise<PhraseResult | null>
+  put(lang: LangCode, phraseId: string, result: PhraseResult): Promise<void>
 }
 
 export class InMemoryExampleStore implements ExampleStore {
   private readonly rows = new Map<string, PhraseResult>()
-  async get(lang: LangCode, index: number) {
-    return this.rows.get(`${lang}:${index}`) ?? null
+  async get(lang: LangCode, phraseId: string) {
+    return this.rows.get(`${lang}:${phraseId}`) ?? null
   }
-  async put(lang: LangCode, index: number, result: PhraseResult) {
-    this.rows.set(`${lang}:${index}`, result)
+  async put(lang: LangCode, phraseId: string, result: PhraseResult) {
+    this.rows.set(`${lang}:${phraseId}`, result)
   }
 }
 
@@ -167,9 +167,9 @@ export class InMemoryExampleStore implements ExampleStore {
 export function createSqlExampleStore(config: ServerConfig): ExampleStore {
   const admin = adminClient(config)
   return {
-    async get(lang, index) {
+    async get(lang, phraseId) {
       try {
-        const res = await admin().rpc('example_get', { p_lang: lang, p_index: index })
+        const res = await admin().rpc('example_get', { p_lang: lang, p_phrase_id: phraseId })
         if (res.error) throw res.error
         return res.data ? (res.data as PhraseResult) : null
       } catch (err) {
@@ -177,11 +177,11 @@ export function createSqlExampleStore(config: ServerConfig): ExampleStore {
         return null
       }
     },
-    async put(lang, index, result) {
+    async put(lang, phraseId, result) {
       try {
         const res = await admin().rpc('example_put', {
           p_lang: lang,
-          p_index: index,
+          p_phrase_id: phraseId,
           p_result: result,
         })
         if (res.error) throw res.error

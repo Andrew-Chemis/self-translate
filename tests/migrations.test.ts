@@ -63,4 +63,12 @@ describe('migrations', () => {
     )
     expect(all).toMatch(/phrases_interval_days_range check \(interval_days between 0 and 60\)/)
   })
+
+  it('key stored examples by phrase id and revoke the id-keyed functions', () => {
+    expect(all).toMatch(/primary key \(target_lang, phrase_id\)/)
+    expect(all).toMatch(/revoke all on function public\.example_get\(text, text\)/)
+    expect(all).toMatch(
+      /grant execute on function public\.example_put\(text, text, jsonb\) to service_role/,
+    )
+  })
 })

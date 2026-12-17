@@ -19,6 +19,7 @@ import {
 } from './services/usage.ts'
 import { isLangCode, LANGUAGES, MAX_ENGLISH_CHARS, type LangCode } from '../shared/languages.ts'
 import { alignTimings } from '../shared/align.ts'
+import { findPhrase } from '../shared/phrases.ts'
 import { parseGlossEntries } from './services/translate.ts'
 import type {
   ApiErrorBody,
@@ -183,7 +184,7 @@ export function createApp(deps: AppDeps): Hono {
     await deps.usage.refund(owner, kind)
   }
 
-  // Examples are the fixed list in shared/languages.ts, cached per server instance.
+  // Examples are the fixed catalogue in shared/phrases.ts, cached by phrase id per server instance.
   const exampleCache = new Map<string, Promise<PhraseResult>>()
 
   app.get('/api/config', (c) => {
@@ -214,31 +215,22 @@ export function createApp(deps: AppDeps): Hono {
 
   app.post('/api/examples', async (c) => {
     const body = (await c.req.json().catch(() => null)) as {
-      index?: unknown
+      phraseId?: unknown
       targetLang?: unknown
     } | null
     if (!isLangCode(body?.targetLang)) {
       throw new ApiError('bad_request', 400, 'Unsupported target language.')
     }
     const lang = body.targetLang
-    const examples = LANGUAGES[lang].examples
-    const index = body.index
-    if (
-      typeof index !== 'number' ||
-      !Number.isInteger(index) ||
-      index < 0 ||
-      index >= examples.length
-    ) {
-      throw new ApiError('bad_request', 400, 'Unknown example.')
-    }
-    const english = examples[index] as string
-    const key = `${lang}:${index}`
+    const phrase = findPhrase(body.phraseId)
+    if (!phrase) throw new ApiError('bad_request', 400, 'Unknown example.')
+    const key = `${lang}:${phrase.id}`
     c.header('Cache-Control', 'no-store')
 
     const cached = exampleCache.get(key)
     if (cached) return c.json(await cached)
 
-    const pending = loadExample(lang, index, english)
+    const pending = loadExample(lang, phrase.id, phrase.english)
     exampleCache.set(key, pending)
     try {
       const result = await pending
@@ -254,10 +246,10 @@ export function createApp(deps: AppDeps): Hono {
   /** Stored example, else a fresh one that spends the examples' own budget, never the anonymous cap. */
   async function loadExample(
     lang: LangCode,
-    index: number,
+    phraseId: string,
     english: string,
   ): Promise<PhraseResult> {
-    const stored = await deps.examples.get(lang, index)
+    const stored = await deps.examples.get(lang, phraseId)
     if (stored) return stored
     await charge(deps.usage, null, deps.config.exampleCaps, 'example')
     let result: PhraseResult
@@ -270,7 +262,7 @@ export function createApp(deps: AppDeps): Hono {
     if (result.audio_failed) {
       await deps.usage.refund(null, 'example')
     } else {
-      await deps.examples.put(lang, index, result)
+      await deps.examples.put(lang, phraseId, result)
     }
     return result
   }

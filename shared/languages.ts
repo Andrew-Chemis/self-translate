@@ -10,7 +10,6 @@ export interface LanguageConfig {
   pollyVoiceId: string
   /** Whether the gloss carries a kana reading and romaji. */
   hasReadings: boolean
-  examples: string[]
 }
 
 export const LANGUAGES: Record<LangCode, LanguageConfig> = {
@@ -22,11 +21,6 @@ export const LANGUAGES: Record<LangCode, LanguageConfig> = {
     pollyLanguageCode: 'ja-JP',
     pollyVoiceId: 'Kazuha',
     hasReadings: true,
-    examples: [
-      'Could you tell me where the nearest station is?',
-      'I would like to try the dish you recommended.',
-      'It has been raining all day, so I stayed home.',
-    ],
   },
   es: {
     code: 'es',
@@ -36,11 +30,6 @@ export const LANGUAGES: Record<LangCode, LanguageConfig> = {
     pollyLanguageCode: 'es-US',
     pollyVoiceId: 'Lupe',
     hasReadings: false,
-    examples: [
-      'Could you tell me where the nearest station is?',
-      'I would like to try the dish you recommended.',
-      'It has been raining all day, so I stayed home.',
-    ],
   },
 }
 

@@ -5,6 +5,8 @@ import { ApiError } from '../server/errors.ts'
 import { InMemoryExampleStore, type UserSession } from '../server/services/db.ts'
 import { InMemoryUsageStore } from '../server/services/usage.ts'
 
+const [A, B, C] = ['b-nice-to-meet-you', 'b-this-is-an-apple', 'b-cats-and-dogs'] as const
+
 const translation = {
   natural: 'こんにちは',
   literal: 'Hello',
@@ -343,8 +345,8 @@ describe('refunds after a failed phrase', () => {
 describe('POST /api/examples', () => {
   it('serves a listed example and does not spend the anonymous sentence cap', async () => {
     const { app } = setup()
-    for (const index of [0, 1, 2]) {
-      const res = await post(app, '/api/examples', { index, targetLang: 'ja' })
+    for (const phraseId of [A, B, C]) {
+      const res = await post(app, '/api/examples', { phraseId, targetLang: 'ja' })
       expect(res.status).toBe(200)
       expect(await res.json()).toMatchObject({ id: null, saved: false, target_lang: 'ja' })
     }
@@ -353,34 +355,34 @@ describe('POST /api/examples', () => {
 
   it('uses the fixed English text, not anything the client sends', async () => {
     const { app, deps } = setup()
-    const res = await post(app, '/api/examples', { index: 0, targetLang: 'es', english: 'evil' })
+    const res = await post(app, '/api/examples', { phraseId: A, targetLang: 'es', english: 'evil' })
     expect(res.status).toBe(200)
     expect(deps.translate).toHaveBeenCalledWith(expect.not.stringContaining('evil'), 'es')
   })
 
   it('caches per instance: a repeat makes no model call', async () => {
     const { app, deps } = setup()
-    await post(app, '/api/examples', { index: 1, targetLang: 'ja' })
-    await post(app, '/api/examples', { index: 1, targetLang: 'ja' })
-    await post(app, '/api/examples', { index: 1, targetLang: 'ja' })
+    await post(app, '/api/examples', { phraseId: B, targetLang: 'ja' })
+    await post(app, '/api/examples', { phraseId: B, targetLang: 'ja' })
+    await post(app, '/api/examples', { phraseId: B, targetLang: 'ja' })
     expect(deps.translate).toHaveBeenCalledOnce()
     expect(deps.speak).toHaveBeenCalledOnce()
   })
 
   it('serves cached examples after the example budget is spent', async () => {
     const { app } = setup()
-    for (const index of [0, 1, 2]) await post(app, '/api/examples', { index, targetLang: 'ja' })
-    await post(app, '/api/examples', { index: 0, targetLang: 'es' })
-    expect((await post(app, '/api/examples', { index: 1, targetLang: 'es' })).status).toBe(429)
-    expect((await post(app, '/api/examples', { index: 0, targetLang: 'ja' })).status).toBe(200)
+    for (const phraseId of [A, B, C])
+      await post(app, '/api/examples', { phraseId, targetLang: 'ja' })
+    await post(app, '/api/examples', { phraseId: A, targetLang: 'es' })
+    expect((await post(app, '/api/examples', { phraseId: B, targetLang: 'es' })).status).toBe(429)
+    expect((await post(app, '/api/examples', { phraseId: A, targetLang: 'ja' })).status).toBe(200)
   })
 
   it.each([
-    [{ index: 3, targetLang: 'ja' }],
-    [{ index: -1, targetLang: 'ja' }],
-    [{ index: 0.5, targetLang: 'ja' }],
-    [{ index: '0', targetLang: 'ja' }],
-    [{ index: 0, targetLang: 'fr' }],
+    [{ phraseId: 'b-not-a-phrase', targetLang: 'ja' }],
+    [{ phraseId: 0, targetLang: 'ja' }],
+    [{ index: 0, targetLang: 'ja' }],
+    [{ phraseId: A, targetLang: 'fr' }],
     [{}],
   ])('rejects %j', async (payload) => {
     const { app, deps } = setup()
@@ -395,19 +397,19 @@ describe('POST /api/examples', () => {
       .mockRejectedValueOnce(new ApiError('translate_failed', 502, 'down'))
       .mockResolvedValue(translation)
     const { app } = setup({ translate })
-    expect((await post(app, '/api/examples', { index: 0, targetLang: 'ja' })).status).toBe(502)
-    expect((await post(app, '/api/examples', { index: 0, targetLang: 'ja' })).status).toBe(200)
+    expect((await post(app, '/api/examples', { phraseId: A, targetLang: 'ja' })).status).toBe(502)
+    expect((await post(app, '/api/examples', { phraseId: A, targetLang: 'ja' })).status).toBe(200)
   })
 })
 
 describe('examples storage and budget', () => {
   it('reads a stored example without a model call or a budget slot', async () => {
     const first = setup()
-    await post(first.app, '/api/examples', { index: 0, targetLang: 'ja' })
+    await post(first.app, '/api/examples', { phraseId: A, targetLang: 'ja' })
     const store = first.deps.examples
     // A new instance has an empty in-memory cache but the same store.
     const second = setup({ examples: store, translate: vi.fn(async () => translation) })
-    const res = await post(second.app, '/api/examples', { index: 0, targetLang: 'ja' })
+    const res = await post(second.app, '/api/examples', { phraseId: A, targetLang: 'ja' })
     expect(res.status).toBe(200)
     expect(second.deps.translate).not.toHaveBeenCalled()
     expect(await second.deps.usage.usedToday(null, 'example')).toBe(0)
@@ -422,29 +424,29 @@ describe('examples storage and budget', () => {
         throw new ApiError('speech_failed', 502, 'x')
       }),
     })
-    const res = await post(failing.app, '/api/examples', { index: 0, targetLang: 'ja' })
+    const res = await post(failing.app, '/api/examples', { phraseId: A, targetLang: 'ja' })
     expect((await res.json()).audio_failed).toBe(true)
     expect(put).not.toHaveBeenCalled()
     expect(await failing.deps.usage.usedToday(null, 'example')).toBe(0)
 
     const working = setup({ examples })
-    await post(working.app, '/api/examples', { index: 1, targetLang: 'ja' })
-    expect(put).toHaveBeenCalledWith('ja', 1, expect.objectContaining({ natural: 'こんにちは' }))
+    await post(working.app, '/api/examples', { phraseId: B, targetLang: 'ja' })
+    expect(put).toHaveBeenCalledWith('ja', B, expect.objectContaining({ natural: 'こんにちは' }))
   })
 
   it('answers cap_example with its own message when the example budget is spent', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     const { app } = setup({ examples: new InMemoryExampleStore() })
-    // Budget is 4; two languages with three examples each give six distinct examples.
-    for (const [lang, index] of [
-      ['ja', 0],
-      ['ja', 1],
-      ['ja', 2],
-      ['es', 0],
+    // Budget is 4; the fifth distinct example is refused.
+    for (const [lang, phraseId] of [
+      ['ja', A],
+      ['ja', B],
+      ['ja', C],
+      ['es', A],
     ] as const) {
-      await post(app, '/api/examples', { index, targetLang: lang })
+      await post(app, '/api/examples', { phraseId, targetLang: lang })
     }
-    const res = await post(app, '/api/examples', { index: 1, targetLang: 'es' })
+    const res = await post(app, '/api/examples', { phraseId: B, targetLang: 'es' })
     expect(res.status).toBe(429)
     const body = await res.json()
     expect(body.error.code).toBe('cap_example')

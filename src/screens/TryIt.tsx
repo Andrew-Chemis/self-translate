@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
+import { DIFFICULTIES, DIFFICULTY_LABELS, pickPhrases } from '../../shared/phrases.ts'
 import type { PhraseResult } from '../../shared/types.ts'
 import { ApiRequestError, getExample } from '../lib/api.ts'
 import { PracticePanel } from '../components/PracticePanel.tsx'
 import { PhraseSession } from '../components/PhraseSession.tsx'
+import { Segmented } from '../components/Segmented.tsx'
+import { usePrefs } from '../lib/prefs.tsx'
 import { Skeleton } from '../components/Skeleton.tsx'
 import { SignUpPrompt } from '../components/SignUpPrompt.tsx'
 import { resultTranslation } from '../lib/phrases.ts'
@@ -12,25 +15,28 @@ const cache = new Map<string, PhraseResult>()
 
 export function TryIt({ targetLang, onSignUp }: { targetLang: LangCode; onSignUp: () => void }) {
   const lang = LANGUAGES[targetLang]
-  // Which example is open. Its phrase is derived from the language, so switching language
-  // loads the same example in the new one instead of dropping it.
-  const [activeIndex, setActiveIndex] = useState<number | null>(null)
+  const { difficulty, setDifficulty } = usePrefs()
+  // The three phrases on offer; Shuffle replaces them client side, from the same level.
+  const [shown, setShown] = useState(() => pickPhrases(difficulty))
+  // Which example is open, by id. Its phrase is derived from the language, so switching
+  // language loads the same example in the new one instead of dropping it.
+  const [activeId, setActiveId] = useState<string | null>(null)
   const [results, setResults] = useState<Record<string, PhraseResult>>({})
   const [failure, setFailure] = useState<{ key: string; message: string; code: string } | null>(
     null,
   )
   const inflight = useRef(new Set<string>())
-  const key = activeIndex === null ? null : `${targetLang}:${activeIndex}`
+  const key = activeId === null ? null : `${targetLang}:${activeId}`
   // The server serves examples from its own cache and does not spend the visitor cap.
   const active = key ? (results[key] ?? cache.get(key) ?? null) : null
   const failed = failure && failure.key === key ? failure : null
   const loading = key !== null && !active && !failed
 
   useEffect(() => {
-    if (key === null || activeIndex === null || active || failed) return
+    if (key === null || activeId === null || active || failed) return
     if (inflight.current.has(key)) return
     inflight.current.add(key)
-    getExample(activeIndex, targetLang)
+    getExample(activeId, targetLang)
       .then((result) => {
         if (result.audio_failed) {
           setFailure({
@@ -54,11 +60,15 @@ export function TryIt({ targetLang, onSignUp }: { targetLang: LangCode; onSignUp
         }),
       )
       .finally(() => inflight.current.delete(key))
-  }, [key, activeIndex, targetLang, active, failed])
+  }, [key, activeId, targetLang, active, failed])
 
-  const show = (index: number) => {
+  const show = (id: string) => {
     setFailure(null)
-    setActiveIndex(index)
+    setActiveId(id)
+  }
+  const chooseLevel = (level: (typeof DIFFICULTIES)[number]) => {
+    setDifficulty(level)
+    setShown(pickPhrases(level))
   }
   const error = failed?.message ?? ''
   const errorCode = failed?.code ?? ''
@@ -72,16 +82,38 @@ export function TryIt({ targetLang, onSignUp }: { targetLang: LangCode; onSignUp
           Audio is generated when you tap, and nothing is saved.
         </p>
         <SignUpPrompt onSignUp={onSignUp} />
+        <Segmented
+          label="Difficulty"
+          value={difficulty}
+          onSelect={chooseLevel}
+          options={DIFFICULTIES.map((d) => ({ value: d, label: DIFFICULTY_LABELS[d] }))}
+        />
         <ul className="examples">
-          {lang.examples.map((english, index) => (
-            <li key={english}>
-              <span lang="en">{english}</span>
-              <button className="btn small" disabled={loading} onClick={() => show(index)}>
-                {loading && activeIndex === index ? 'Working' : 'Show it'}
+          {shown.map((phrase) => (
+            <li key={phrase.id}>
+              <span lang="en">{phrase.english}</span>
+              <button className="btn small" disabled={loading} onClick={() => show(phrase.id)}>
+                {loading && activeId === phrase.id ? 'Working' : 'Show it'}
               </button>
             </li>
           ))}
         </ul>
+        <div className="row">
+          <button
+            className="btn small"
+            onClick={() =>
+              setShown(
+                pickPhrases(
+                  difficulty,
+                  3,
+                  shown.map((s) => s.id),
+                ),
+              )
+            }
+          >
+            Shuffle
+          </button>
+        </div>
         {error && (
           <p role="alert" className="error">
             {error}
@@ -90,9 +122,9 @@ export function TryIt({ targetLang, onSignUp }: { targetLang: LangCode; onSignUp
         {errorCode === 'cap_example' && <SignUpPrompt onSignUp={onSignUp} />}
       </section>
 
-      {loading !== null &&
-        activeIndex !== null &&
-        (!active || active.target_lang !== targetLang) && <Skeleton lines={4} />}
+      {loading !== null && activeId !== null && (!active || active.target_lang !== targetLang) && (
+        <Skeleton lines={4} />
+      )}
       {active && (
         <>
           <PhraseSession

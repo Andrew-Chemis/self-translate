@@ -73,8 +73,8 @@ export async function getTranscribeUrl(anonymous: boolean): Promise<string> {
   return url
 }
 
-export function getExample(index: number, targetLang: LangCode): Promise<PhraseResult> {
-  return post<PhraseResult>('/api/examples', { index, targetLang }, true)
+export function getExample(phraseId: string, targetLang: LangCode): Promise<PhraseResult> {
+  return post<PhraseResult>('/api/examples', { phraseId, targetLang }, true)
 }
 
 export function getUsage(): Promise<UsageSummary> {
