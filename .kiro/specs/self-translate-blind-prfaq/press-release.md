@@ -34,9 +34,10 @@ the way a good tutor does, from the end backwards: the last chunk, then the last
 then three, with a pause after each for you to repeat, until you are saying the whole
 sentence. The literal view moves in step, so you hear and see the word order at once.
 
-**Hear yourself next to the target.** Record your attempt and tap "Target then yours".
-The two play back to back. There is no score and no red or green mark. Your ear does the
-judging, the way it would with a teacher across the table. The recording stays in your
+**Hear yourself next to the target.** Record your attempt and tap "Compare".
+The two play back to back, and your ear does the judging, the way it would with a teacher
+across the table. An optional check shows what the speech engine heard and marks the words
+it recognised. It is a transcript check, not a pronunciation score. The recording stays in your
 browser and is gone when you close the page.
 
 **Come back to your own phrasebook.** With a free account, every sentence is saved

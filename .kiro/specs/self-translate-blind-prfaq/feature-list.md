@@ -44,12 +44,12 @@ This list was derived only from `intent.md` and `press-release.md`. The product 
 
 ## Compare your attempt
 
-| ID   | Feature                           | What the user gets                                             | Tier            | Source                                                 |
-| ---- | --------------------------------- | -------------------------------------------------------------- | --------------- | ------------------------------------------------------ |
-| F-26 | Record an attempt                 | Record yourself saying the target sentence                     | Launch-critical | "Record your attempt"                                  |
-| F-27 | Target then yours playback        | The target and the attempt play back to back                   | Launch-critical | "tap \"Target then yours\". The two play back to back" |
-| F-28 | Attempt held in the browser only  | The attempt is never uploaded and is gone when the page closes | Launch-critical | "your practice attempts never leave the browser"       |
-| F-29 | No score, no right or wrong marks | Nothing grades the attempt; the user listens and judges        | Launch-critical | "There is no score and no red or green mark"           |
+| ID   | Feature                          | What the user gets                                                    | Tier            | Source                                                 |
+| ---- | -------------------------------- | --------------------------------------------------------------------- | --------------- | ------------------------------------------------------ |
+| F-26 | Record an attempt                | Record yourself saying the target sentence                            | Launch-critical | "Record your attempt"                                  |
+| F-27 | Target then yours playback       | The target and the attempt play back to back                          | Launch-critical | "tap \"Target then yours\". The two play back to back" |
+| F-28 | Attempt held in the browser only | The attempt is never uploaded and is gone when the page closes        | Launch-critical | "your practice attempts never leave the browser"       |
+| F-29 | No pronunciation score           | The user listens and judges; the optional check is a transcript check | Launch-critical | "It is a transcript check, not a pronunciation score"  |
 
 ## Without an account
 

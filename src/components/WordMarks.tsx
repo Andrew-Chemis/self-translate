@@ -1,0 +1,30 @@
+import type { MatchedWord } from '../../shared/match.ts'
+
+/**
+ * The target words, each marked as recognised or missed. With `showMisses` off every word looks
+ * the same, so a correct answer never shows a red word.
+ */
+export function WordMarks({
+  words,
+  lang,
+  showMisses,
+}: {
+  words: ReadonlyArray<MatchedWord>
+  lang: string
+  showMisses: boolean
+}) {
+  return (
+    <p className="heard-words" lang={lang}>
+      {words.map((w, i) => {
+        const miss = showMisses && w.matched === false
+        const cls = w.matched === true ? 'word-hit' : miss ? 'word-miss' : undefined
+        return (
+          <span key={i} className={cls}>
+            {w.text}
+            {miss && <span className="sr-only"> (missed)</span>}{' '}
+          </span>
+        )
+      })}
+    </p>
+  )
+}

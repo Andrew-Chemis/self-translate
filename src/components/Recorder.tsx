@@ -1,0 +1,78 @@
+import { StatusLine } from './StatusLine.tsx'
+
+/**
+ * The round record button, one status line and a slot for the transcript. All three are always
+ * mounted, so recording, finishing and grading never move the button or what is under it.
+ */
+export function Recorder({
+  label,
+  ariaLabel,
+  recording,
+  disabled,
+  onClick,
+  status,
+  aside,
+  children,
+}: {
+  label: string
+  ariaLabel?: string
+  recording: boolean
+  disabled: boolean
+  onClick: () => void
+  status: React.ReactNode
+  /** Sits beside the button, such as a Hint. */
+  aside?: React.ReactNode
+  /** The transcript slot. */
+  children: React.ReactNode
+}) {
+  return (
+    <div className="recorder">
+      <div className="recorder-row">
+        <button
+          className={recording ? 'record active' : 'record'}
+          disabled={disabled}
+          onClick={onClick}
+          aria-label={ariaLabel}
+        >
+          {label}
+        </button>
+        {aside}
+      </div>
+      <StatusLine className="center">{status}</StatusLine>
+      {children}
+    </div>
+  )
+}
+
+/** A fixed-height box: what is being heard, then what was heard. It never changes size. */
+export function TranscriptSlot({
+  label,
+  text,
+  placeholder,
+  lang,
+  children,
+}: {
+  label?: string
+  text: string
+  placeholder: string
+  lang?: string
+  /** Replaces the text, for a field the learner types in. */
+  children?: React.ReactNode
+}) {
+  return (
+    <div className="slot">
+      {children ?? (
+        <p className={text ? '' : 'muted'} lang={text ? lang : undefined}>
+          {text ? (
+            <>
+              {label && <span className="muted">{label}: </span>}
+              {text}
+            </>
+          ) : (
+            placeholder
+          )}
+        </p>
+      )}
+    </div>
+  )
+}

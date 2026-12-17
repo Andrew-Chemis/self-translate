@@ -4,7 +4,7 @@ import { ProgressStrip } from './components/ProgressStrip.tsx'
 import { Segmented } from './components/Segmented.tsx'
 import { Skeleton } from './components/Skeleton.tsx'
 import { PrefsProvider } from './lib/prefs.tsx'
-import { SayItPractice } from './components/SayItPractice.tsx'
+import { Notice } from './components/Notice.tsx'
 import { PracticePanel } from './components/PracticePanel.tsx'
 import { backend, initBackend } from './lib/backend.ts'
 import { isResetPath } from './lib/account.ts'
@@ -39,7 +39,7 @@ export function App() {
   const [resetting, setResetting] = useState(() => isResetPath(window.location.pathname))
   const [infoFrom, setInfoFrom] = useState<Tab>('try')
   const [reviewRequest, setReviewRequest] = useState(0)
-  const [practiceMode, setPracticeMode] = useState<'translate' | 'say'>('translate')
+  const [online, setOnline] = useState(() => navigator.onLine !== false)
 
   const refreshSession = useCallback(async () => {
     const { data } = await backend().auth.getSession()
@@ -52,14 +52,34 @@ export function App() {
     }
   }, [])
 
-  useEffect(() => {
+  const boot = useCallback(() => {
     initBackend()
       .then(async () => {
         await refreshSession()
         setReady('ready')
       })
-      .catch((err: unknown) => setReady((err as Error).message || 'The app could not start.'))
+      // The provider's or the browser's own text ("Failed to fetch") is not shown.
+      .catch(() => setReady('error'))
   }, [refreshSession])
+
+  useEffect(() => {
+    boot()
+  }, [boot])
+  const retryBoot = () => {
+    setReady('loading')
+    boot()
+  }
+
+  useEffect(() => {
+    const on = () => setOnline(true)
+    const off = () => setOnline(false)
+    window.addEventListener('online', on)
+    window.addEventListener('offline', off)
+    return () => {
+      window.removeEventListener('online', on)
+      window.removeEventListener('offline', off)
+    }
+  }, [])
 
   const changeLang = (next: LangCode) => {
     setLang(next)
@@ -80,10 +100,9 @@ export function App() {
   if (ready !== 'ready') {
     return (
       <main className="shell">
-        <p role="alert" className="error">
-          {ready}
-        </p>
-        <p className="muted">You can still reload the page and try again.</p>
+        <Notice kind="error" onRetry={retryBoot} retryLabel="Retry">
+          Could not reach Self-translate. Check your connection and reload.
+        </Notice>
       </main>
     )
   }
@@ -138,32 +157,33 @@ export function App() {
           />
         </header>
 
+        {!online && (
+          <p role="status" className="offline-banner">
+            You are offline. Translating and audio need a connection.
+          </p>
+        )}
+
         <main>
           {resetting && <ResetPassword onDone={finishReset} />}
           {!resetting && tab === 'practice' && signedIn && (
-            <section className="card">
-              <ProgressStrip
-                lang={lang}
-                onReview={() => {
-                  setReviewRequest((n) => n + 1)
-                  setTab('history')
-                }}
+            <>
+              <section className="card">
+                <ProgressStrip
+                  key={lang}
+                  lang={lang}
+                  onReview={() => {
+                    setReviewRequest((n) => n + 1)
+                    setTab('history')
+                  }}
+                />
+              </section>
+              <PracticePanel
+                targetLang={lang}
+                anonymous={false}
+                title="Say a new sentence"
+                backLabel="New sentence"
               />
-              <Segmented
-                label="Practice mode"
-                value={practiceMode}
-                onSelect={setPracticeMode}
-                options={[
-                  { value: 'translate', label: 'Translate' },
-                  { value: 'say', label: 'Say it' },
-                ]}
-              />
-              {practiceMode === 'translate' ? (
-                <PracticePanel targetLang={lang} anonymous={false} />
-              ) : (
-                <SayItPractice targetLang={lang} />
-              )}
-            </section>
+            </>
           )}
           {!resetting && tab === 'history' && signedIn && (
             <History defaultLang={lang} startReview={reviewRequest} />

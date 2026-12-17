@@ -38,13 +38,13 @@ This list was derived only from `intent.md` and `press-release.md`. The product 
 
 ## Repeat and compare
 
-| ID   | Feature                          | What the user gets                                                  | Tier            | Source                                   |
-| ---- | -------------------------------- | ------------------------------------------------------------------- | --------------- | ---------------------------------------- |
-| F-20 | Record an attempt                | Record themselves repeating the target sentence                     | Launch-critical | "Record yourself repeating the sentence" |
-| F-21 | Side-by-side playback            | Play their attempt and the target one after the other               | Launch-critical | "play your attempt next to the target"   |
-| F-22 | Unlimited retries                | Repeat attempts as often as they like without using the daily limit | Launch          | "Listen, adjust, try again."             |
-| F-23 | Attempts kept on the device only | Attempt recordings are never uploaded and are discarded after use   | Launch-critical | "Self-translate never keeps your voice." |
-| F-24 | No scoring                       | Comparison is by ear, with no grade, score or streak                | Launch          | "There is no score to chase"             |
+| ID   | Feature                          | What the user gets                                                  | Tier            | Source                                          |
+| ---- | -------------------------------- | ------------------------------------------------------------------- | --------------- | ----------------------------------------------- |
+| F-20 | Record an attempt                | Record themselves repeating the target sentence                     | Launch-critical | "Record yourself repeating the sentence"        |
+| F-21 | Side-by-side playback            | Play their attempt and the target one after the other               | Launch-critical | "play your attempt next to the target"          |
+| F-22 | Unlimited retries                | Repeat attempts as often as they like without using the daily limit | Launch          | "Listen, adjust, try again."                    |
+| F-23 | Attempts kept on the device only | Attempt recordings are never uploaded and are discarded after use   | Launch-critical | "Self-translate never keeps your voice."        |
+| F-24 | No scoring                       | Comparison is by ear, with no grade, score or streak                | Launch          | "A transcript check, not a pronunciation score" |
 
 ## Try it without an account
 

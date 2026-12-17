@@ -14,7 +14,7 @@ A learner already knows what they want to say: "I'd like a table by the window."
 
 **See how it is built.** Every translation comes three ways: the natural sentence a native speaker would say, a literal version that keeps the Japanese word order in English, and a word-by-word gloss with the kana reading, romaji and meaning of each word and particle. You know what you meant, so the only new thing is the language itself.
 
-**Say it back.** Record yourself repeating the sentence and play your attempt next to the target. Listen, adjust, try again. There is no score to chase, just your ear and the model.
+**Say it back.** Record yourself repeating the sentence and play your attempt next to the target. Listen, adjust, try again. An optional check shows what the speech engine heard and marks the words it recognised. It is a transcript check, not a pronunciation score.
 
 **Keep what matters.** Create a free account and every sentence is saved to your private history with its audio. Mark the hard ones "practice again" and come back to that list tomorrow on any device.
 

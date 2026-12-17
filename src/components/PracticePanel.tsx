@@ -22,6 +22,8 @@ import {
 } from '../lib/translateGate.ts'
 import { RecorderError, TranscribeRecorder } from '../lib/recorder.ts'
 import { PhraseSession } from './PhraseSession.tsx'
+import { Notice } from './Notice.tsx'
+import { Recorder } from './Recorder.tsx'
 import { Skeleton } from './Skeleton.tsx'
 import { SignUpPrompt } from './SignUpPrompt.tsx'
 
@@ -83,10 +85,15 @@ export function PracticePanel({
   targetLang,
   anonymous,
   onSignUp,
+  title,
+  backLabel,
 }: {
   targetLang: LangCode
   anonymous: boolean
   onSignUp?: () => void
+  title?: string
+  /** With a label, a finished translation replaces the composer and this button brings it back. */
+  backLabel?: string
 }) {
   const [phase, setPhase] = useState<Phase>('idle')
   const [text, setText] = useState('')
@@ -100,6 +107,7 @@ export function PracticePanel({
   // Set when a translation succeeds; Translate stays off until the text changes.
   const [last, setLast] = useState<LastTranslation | null>(null)
   const [retrying, setRetrying] = useState(false)
+  const [retryError, setRetryError] = useState('')
   const [secondsLeft, setSecondsLeft] = useState(MAX_RECORD_SECONDS)
   const recorder = useRef<TranscribeRecorder | null>(null)
 
@@ -126,6 +134,7 @@ export function PracticePanel({
       setError('')
       setErrorCode('')
       setResult(null)
+      setRetryError('')
       try {
         setResult(await createPhrase(trimmed, targetLang, { anonymous }))
         setLast({ text: trimmed, lang: targetLang })
@@ -141,13 +150,11 @@ export function PracticePanel({
   const retry = async () => {
     if (!result) return
     setRetrying(true)
-    setError('')
-    setErrorCode('')
+    setRetryError('')
     try {
       setResult(await retryAudio(result, { anonymous }))
     } catch (err) {
-      setError(messageFor(err))
-      setErrorCode(codeOf(err))
+      setRetryError(messageFor(err))
     }
     setRetrying(false)
   }
@@ -208,49 +215,50 @@ export function PracticePanel({
             ? 'Translating'
             : 'Speak'
 
-  return (
-    <div className="practice">
-      <div className="center">
-        <button
-          className={phase === 'recording' ? 'record active' : 'record'}
-          onClick={phase === 'recording' ? stopRecording : startRecording}
-          disabled={phase !== 'idle' && phase !== 'recording'}
-          aria-label={
-            phase === 'recording'
-              ? 'Stop recording'
-              : phase === 'idle'
-                ? `Speak: record a sentence to translate into ${LANGUAGES[targetLang].label}`
-                : undefined
-          }
-        >
-          {label}
-        </button>
-        <p className="muted small" aria-live="polite">
-          {phase === 'recording'
-            ? `Listening, ${secondsLeft}s left`
-            : phase === 'idle'
-              ? `Say one or two English sentences, under ${MAX_RECORD_SECONDS} seconds.`
-              : ''}
-        </p>
-      </div>
+  const collapsed = backLabel !== undefined && result !== null && !busy
 
-      <label className="field">
-        <span>English</span>
-        <textarea
-          value={text}
-          rows={2}
-          maxLength={MAX_ENGLISH_CHARS}
-          readOnly={phase === 'recording' || phase === 'finishing'}
-          placeholder="Your words appear here as you speak, or type a sentence"
-          onChange={(e) => setText(e.target.value)}
-        />
-        <span className="sr-only" role="status" aria-live="polite">
-          {announce}
-        </span>
-        <span className="muted small counter" aria-live="off">
-          {text.length} / {MAX_ENGLISH_CHARS}
-        </span>
-      </label>
+  const composer = (
+    <section className="card practice">
+      {title && <h2>{title}</h2>}
+      <Recorder
+        recording={phase === 'recording'}
+        disabled={phase !== 'idle' && phase !== 'recording'}
+        onClick={phase === 'recording' ? stopRecording : startRecording}
+        ariaLabel={
+          phase === 'recording'
+            ? 'Stop recording'
+            : phase === 'idle'
+              ? `Speak: record a sentence to translate into ${LANGUAGES[targetLang].label}`
+              : undefined
+        }
+        label={label}
+        status={
+          phase === 'recording'
+            ? `Listening · ${secondsLeft}s left`
+            : phase === 'idle'
+              ? `Up to ${MAX_RECORD_SECONDS} seconds, or type below.`
+              : ''
+        }
+      >
+        <label className="field">
+          <span>English</span>
+          <textarea
+            className="slot-field"
+            value={text}
+            rows={2}
+            maxLength={MAX_ENGLISH_CHARS}
+            readOnly={phase === 'recording' || phase === 'finishing'}
+            placeholder="Your words appear here as you speak, or type a sentence"
+            onChange={(e) => setText(e.target.value)}
+          />
+          <span className="sr-only" role="status" aria-live="polite">
+            {announce}
+          </span>
+          <span className="muted small counter" aria-live="off">
+            {text.length} / {MAX_ENGLISH_CHARS}
+          </span>
+        </label>
+      </Recorder>
       <button
         ref={translateButton}
         className="btn primary wide"
@@ -264,20 +272,33 @@ export function PracticePanel({
           {SAME_TEXT_HINT}
         </p>
       )}
-
-      {phase === 'working' && <Skeleton lines={4} />}
       {error && (
-        <p role="alert" className="error">
+        <Notice kind="error" onRetry={text.trim() && !busy ? () => void submit(text) : undefined}>
           {error}
-        </p>
+        </Notice>
       )}
       {anonymous && errorCode === 'cap_anonymous' && onSignUp && (
         <SignUpPrompt onSignUp={onSignUp} />
       )}
+    </section>
+  )
+
+  return (
+    <div>
+      {collapsed ? (
+        <p>
+          <button className="btn small" onClick={() => setResult(null)}>
+            {`< ${backLabel}`}
+          </button>
+        </p>
+      ) : (
+        composer
+      )}
+      {phase === 'working' && <Skeleton lines={4} reserve="22rem" />}
 
       {result && (
         <>
-          {result.warning && (
+          {result.warning && !result.audio_failed && (
             <p role="status" className="notice">
               {result.warning}
             </p>
@@ -289,7 +310,9 @@ export function PracticePanel({
             translation={resultTranslation(result)}
             timings={result.timings}
             audioFailed={
-              result.audio_failed ? { busy: retrying, onRetry: () => void retry() } : undefined
+              result.audio_failed
+                ? { busy: retrying, onRetry: () => void retry(), error: retryError }
+                : undefined
             }
             getAudio={() => Promise.resolve(result.audio_mp3)}
             focusOnMount

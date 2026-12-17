@@ -7,9 +7,12 @@ import { PracticePanel } from '../components/PracticePanel.tsx'
 import { PhraseSession } from '../components/PhraseSession.tsx'
 import { Segmented } from '../components/Segmented.tsx'
 import { usePrefs } from '../lib/prefs.tsx'
+import { Notice } from '../components/Notice.tsx'
 import { Skeleton } from '../components/Skeleton.tsx'
 import { SignUpPrompt } from '../components/SignUpPrompt.tsx'
 import { resultTranslation } from '../lib/phrases.ts'
+
+type View = 'list' | 'example' | 'own'
 
 const cache = new Map<string, PhraseResult>()
 
@@ -21,6 +24,7 @@ export function TryIt({ targetLang, onSignUp }: { targetLang: LangCode; onSignUp
   // Which example is open, by id. Its phrase is derived from the language, so switching
   // language loads the same example in the new one instead of dropping it.
   const [activeId, setActiveId] = useState<string | null>(null)
+  const [view, setView] = useState<View>('list')
   const [results, setResults] = useState<Record<string, PhraseResult>>({})
   const [failure, setFailure] = useState<{ key: string; message: string; code: string } | null>(
     null,
@@ -41,7 +45,7 @@ export function TryIt({ targetLang, onSignUp }: { targetLang: LangCode; onSignUp
         if (result.audio_failed) {
           setFailure({
             key,
-            message: 'The audio could not be made for this example. Tap Show it to try again.',
+            message: 'The audio could not be made for this example.',
             code: '',
           })
         } else {
@@ -62,9 +66,14 @@ export function TryIt({ targetLang, onSignUp }: { targetLang: LangCode; onSignUp
       .finally(() => inflight.current.delete(key))
   }, [key, activeId, targetLang, active, failed])
 
-  const show = (id: string) => {
+  const goTo = (next: View) => {
     setFailure(null)
+    setView(next)
+    window.scrollTo?.(0, 0)
+  }
+  const show = (id: string) => {
     setActiveId(id)
+    goTo('example')
   }
   const chooseLevel = (level: (typeof DIFFICULTIES)[number]) => {
     setDifficulty(level)
@@ -73,13 +82,56 @@ export function TryIt({ targetLang, onSignUp }: { targetLang: LangCode; onSignUp
   const error = failed?.message ?? ''
   const errorCode = failed?.code ?? ''
 
+  if (view === 'example' && activeId !== null) {
+    return (
+      <div>
+        <BackToExamples onBack={() => goTo('list')} />
+        {failed && (
+          <Notice kind="error" onRetry={() => setFailure(null)}>
+            {error}
+          </Notice>
+        )}
+        {errorCode === 'cap_example' && <SignUpPrompt onSignUp={onSignUp} />}
+        {loading && <Skeleton lines={6} reserve="26rem" />}
+        {active && active.target_lang === targetLang && (
+          <PhraseSession
+            key={active.audio_mp3}
+            english={active.english}
+            targetLang={active.target_lang}
+            translation={resultTranslation(active)}
+            timings={active.timings}
+            getAudio={() => Promise.resolve(active.audio_mp3)}
+            focusOnMount
+            anonymous
+          />
+        )}
+      </div>
+    )
+  }
+
+  if (view === 'own') {
+    return (
+      <div>
+        <BackToExamples onBack={() => goTo('list')} />
+        <PracticePanel
+          targetLang={targetLang}
+          anonymous
+          onSignUp={onSignUp}
+          title="Say your own sentence"
+          backLabel="New sentence"
+        />
+      </div>
+    )
+  }
+
   return (
     <div>
       <section className="card">
         <h2>Try it</h2>
         <p className="muted">
-          No account needed. Pick an example to hear it in {lang.label}, or record your own below.
-          Audio is generated when you tap, and nothing is saved.
+          No account needed. Pick an example to hear it in {lang.label}, or say your own. Example
+          audio is made once and shared with every visitor. Your own sentences are not saved without
+          an account.
         </p>
         <SignUpPrompt onSignUp={onSignUp} />
         <Segmented
@@ -91,9 +143,11 @@ export function TryIt({ targetLang, onSignUp }: { targetLang: LangCode; onSignUp
         <ul className="examples">
           {shown.map((phrase) => (
             <li key={phrase.id}>
-              <span lang="en">{phrase.english}</span>
-              <button className="btn small" disabled={loading} onClick={() => show(phrase.id)}>
-                {loading && activeId === phrase.id ? 'Working' : 'Show it'}
+              <button className="example-btn" onClick={() => show(phrase.id)}>
+                <span lang="en">{phrase.english}</span>
+                <span className="example-go muted small" aria-hidden="true">
+                  Show it
+                </span>
               </button>
             </li>
           ))}
@@ -113,37 +167,21 @@ export function TryIt({ targetLang, onSignUp }: { targetLang: LangCode; onSignUp
           >
             Shuffle
           </button>
+          <button className="btn primary" onClick={() => goTo('own')}>
+            Say your own sentence
+          </button>
         </div>
-        {error && (
-          <p role="alert" className="error">
-            {error}
-          </p>
-        )}
-        {errorCode === 'cap_example' && <SignUpPrompt onSignUp={onSignUp} />}
-      </section>
-
-      {loading !== null && activeId !== null && (!active || active.target_lang !== targetLang) && (
-        <Skeleton lines={4} />
-      )}
-      {active && (
-        <>
-          <PhraseSession
-            key={active.audio_mp3}
-            english={active.english}
-            targetLang={active.target_lang}
-            translation={resultTranslation(active)}
-            timings={active.timings}
-            getAudio={() => Promise.resolve(active.audio_mp3)}
-            focusOnMount
-            anonymous
-          />
-        </>
-      )}
-
-      <section className="card">
-        <h2>Say your own</h2>
-        <PracticePanel targetLang={targetLang} anonymous onSignUp={onSignUp} />
       </section>
     </div>
+  )
+}
+
+function BackToExamples({ onBack }: { onBack: () => void }) {
+  return (
+    <p className="backrow">
+      <button className="btn small" onClick={onBack}>
+        {'< Examples'}
+      </button>
+    </p>
   )
 }

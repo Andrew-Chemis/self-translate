@@ -28,16 +28,14 @@ const MAX_SESSION_PHRASES = 100
 function Row({
   row,
   onChange,
-  onDelete,
+  onOpen,
   onError,
 }: {
   row: PhraseRow
   onChange: (next: PhraseRow) => void
-  onDelete: (id: string) => void
+  onOpen: () => void
   onError: (message: string) => void
 }) {
-  const [open, setOpen] = useState(false)
-  const [confirming, setConfirming] = useState(false)
   const audio = useRef<PhraseAudio | null>(null)
   const { speed, script } = usePrefs()
   const lang = LANGUAGES[row.target_lang]
@@ -88,13 +86,11 @@ function Row({
       </p>
       <MachineNote />
       <div className="row">
-        {!open && (
-          <button className="btn small primary" onClick={() => void play()}>
-            {speed === 'slow' ? 'Play slowly' : 'Play'}
-          </button>
-        )}
-        <button className="btn small" aria-expanded={open} onClick={() => setOpen(!open)}>
-          {open ? 'Hide details' : 'Details'}
+        <button className="btn small primary" onClick={() => void play()}>
+          {speed === 'slow' ? 'Play slowly' : 'Play'}
+        </button>
+        <button className="btn small" onClick={onOpen}>
+          Details
         </button>
         <label className="check">
           <input
@@ -130,45 +126,69 @@ function Row({
           Mark practiced
         </button>
       </div>
-      {open && (
-        <div className="panel">
-          <PhraseSession
-            english={row.english}
-            targetLang={row.target_lang}
-            translation={translation}
-            timings={rowTimings(row)}
-            getAudio={() => fetchAudio(row.id)}
-            practiceId={row.id}
-            onPracticed={() =>
-              onChange({
-                ...row,
-                last_practiced_at: new Date().toISOString(),
-                practice_count: row.practice_count + 1,
-              })
-            }
-          />
-          <div className="row">
-            {confirming ? (
-              <>
-                <button
-                  className="btn small danger"
-                  onClick={() => void guard(deletePhrase(row.id).then(() => onDelete(row.id)))}
-                >
-                  Confirm delete
-                </button>
-                <button className="btn small" onClick={() => setConfirming(false)}>
-                  Keep it
-                </button>
-              </>
-            ) : (
-              <button className="btn small danger" onClick={() => setConfirming(true)}>
-                Delete this phrase
-              </button>
-            )}
-          </div>
-        </div>
-      )}
     </li>
+  )
+}
+
+function Detail({
+  row,
+  onBack,
+  onChange,
+  onDelete,
+  onError,
+}: {
+  row: PhraseRow
+  onBack: () => void
+  onChange: (next: PhraseRow) => void
+  onDelete: (id: string) => void
+  onError: (message: string) => void
+}) {
+  const [confirming, setConfirming] = useState(false)
+  return (
+    <div>
+      <div className="detail-head">
+        <button className="btn small" onClick={onBack}>
+          {'< History'}
+        </button>
+        {confirming ? (
+          <span className="detail-actions">
+            <button
+              className="btn small danger"
+              onClick={() =>
+                void deletePhrase(row.id)
+                  .then(() => onDelete(row.id))
+                  .catch((err: unknown) => onError((err as Error).message))
+              }
+            >
+              Confirm delete
+            </button>
+            <button className="btn small" onClick={() => setConfirming(false)}>
+              Keep it
+            </button>
+          </span>
+        ) : (
+          <button className="btn small danger" onClick={() => setConfirming(true)}>
+            Delete
+          </button>
+        )}
+      </div>
+      <PhraseSession
+        english={row.english}
+        targetLang={row.target_lang}
+        translation={rowTranslation(row)}
+        timings={rowTimings(row)}
+        getAudio={() => fetchAudio(row.id)}
+        practiceId={row.id}
+        focusOnMount
+        onPracticed={() =>
+          onChange({
+            ...row,
+            last_practiced_at: new Date().toISOString(),
+            practice_count: row.practice_count + 1,
+          })
+        }
+      />
+    </div>
   )
 }
 
@@ -190,6 +210,7 @@ export function History({
   const [lang, setLang] = useState<LangCode | 'all'>(defaultLang)
   const [session, setSession] = useState<PhraseRow[] | null>(null)
   const [starting, setStarting] = useState(false)
+  const [openId, setOpenId] = useState<string | null>(null)
   const { script, setScript } = usePrefs()
 
   // The header language is the default filter, and follows it when it changes.
@@ -283,6 +304,24 @@ export function History({
     )
   }
 
+  const opened = openId === null ? undefined : rows?.find((r) => r.id === openId)
+  if (opened) {
+    return (
+      <Detail
+        row={opened}
+        onBack={() => setOpenId(null)}
+        onChange={(next) =>
+          setRows((all) => all?.map((r) => (r.id === next.id ? next : r)) ?? null)
+        }
+        onDelete={(id) => {
+          setRows((all) => all?.filter((r) => r.id !== id) ?? null)
+          setOpenId(null)
+        }}
+        onError={setError}
+      />
+    )
+  }
+
   return (
     <div>
       <section className="card">
@@ -361,7 +400,7 @@ export function History({
             onChange={(next) =>
               setRows((all) => all?.map((r) => (r.id === next.id ? next : r)) ?? null)
             }
-            onDelete={(id) => setRows((all) => all?.filter((r) => r.id !== id) ?? null)}
+            onOpen={() => setOpenId(row.id)}
             onError={setError}
           />
         ))}

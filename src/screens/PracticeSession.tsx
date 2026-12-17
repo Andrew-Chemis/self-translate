@@ -1,5 +1,8 @@
 import { useState } from 'react'
 import type { PhraseRow } from '../../shared/types.ts'
+import { reviewGradeFor, type SayItGrade } from '../../shared/grade.ts'
+import { ActionBar } from '../components/ActionBar.tsx'
+import { Notice } from '../components/Notice.tsx'
 import { PhraseSession } from '../components/PhraseSession.tsx'
 import { fetchAudio, gradePhrase, rowTimings, rowTranslation } from '../lib/phrases.ts'
 import { describeDue, summarize, type Grade, type Review } from '../lib/review.ts'
@@ -18,6 +21,8 @@ export function PracticeSession({
   const [results, setResults] = useState<Review[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [suggestion, setSuggestion] = useState<{ id: string; grade: Grade } | null>(null)
+  const [lastNote, setLastNote] = useState('')
   const [now] = useState(() => new Date())
   const row = phrases[index]
 
@@ -31,7 +36,7 @@ export function PracticeSession({
         ) : (
           <>
             <p>
-              Practised {summary.practised} {summary.practised === 1 ? 'phrase' : 'phrases'}.
+              Practiced {summary.practised} {summary.practised === 1 ? 'phrase' : 'phrases'}.
             </p>
             <p>
               {summary.nowKnown} now {summary.nowKnown === 1 ? 'counts' : 'count'} as Known.
@@ -53,11 +58,14 @@ export function PracticeSession({
       .then((patch) => {
         onUpdated({ ...row, ...patch })
         setResults((r) => [...r, patch])
+        setLastNote(`Last phrase: back ${describeDue(patch.next_review_at, new Date())}.`)
         setIndex(index + 1)
       })
       .catch((err: unknown) => setError((err as Error).message))
       .finally(() => setBusy(false))
   }
+
+  const suggested = suggestion?.id === row.id ? suggestion.grade : null
 
   return (
     <div>
@@ -83,22 +91,29 @@ export function PracticeSession({
         timings={rowTimings(row)}
         getAudio={() => fetchAudio(row.id)}
         practiceId={row.id}
-        footer={
-          <div className="row">
-            <button className="btn" disabled={busy} onClick={() => grade('again')}>
-              Again
-            </button>
-            <button className="btn primary" disabled={busy} onClick={() => grade('got-it')}>
-              Got it
-            </button>
-            {error && (
-              <p role="alert" className="error">
-                {error}
-              </p>
-            )}
-          </div>
-        }
+        initialMode="say"
+        reviewMode
+        onSayItGraded={(g: SayItGrade) => setSuggestion({ id: row.id, grade: reviewGradeFor(g) })}
       />
+      {error && <Notice kind="error">{error}</Notice>}
+      <ActionBar status={lastNote}>
+        <button
+          className={suggested === 'again' ? 'btn primary' : 'btn'}
+          aria-pressed={suggested === 'again'}
+          disabled={busy}
+          onClick={() => grade('again')}
+        >
+          Again
+        </button>
+        <button
+          className={suggested === 'again' ? 'btn' : 'btn primary'}
+          aria-pressed={suggested === 'got-it'}
+          disabled={busy}
+          onClick={() => grade('got-it')}
+        >
+          Got it
+        </button>
+      </ActionBar>
     </div>
   )
 }

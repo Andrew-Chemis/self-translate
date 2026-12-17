@@ -13,6 +13,8 @@ export interface SegmentOption<T extends string> {
 /**
  * A radio group drawn as joined buttons. `onSelect` also fires for the active segment, so a
  * caller can treat a second tap as "again". Arrow keys move and select, like native radios.
+ * With `icon`, every segment keeps a 14 px icon slot, so the icon changing never moves the label.
+ * A state change here is colour only: weight and borders never change, so no segment resizes.
  */
 export function Segmented<T extends string>(props: {
   label: string
@@ -20,8 +22,9 @@ export function Segmented<T extends string>(props: {
   options: ReadonlyArray<SegmentOption<T>>
   onSelect: (value: T) => void
   className?: string
+  icon?: (value: T, active: boolean) => React.ReactNode
 }) {
-  const { label, value, options, onSelect, className } = props
+  const { label, value, options, onSelect, className, icon } = props
   const refs = useRef<Array<HTMLButtonElement | null>>([])
   return (
     <div role="radiogroup" aria-label={label} className={`segmented ${className ?? ''}`.trim()}>
@@ -47,6 +50,11 @@ export function Segmented<T extends string>(props: {
             onSelect((options[to] as SegmentOption<T>).value)
           }}
         >
+          {icon && (
+            <span className="seg-icon" aria-hidden="true">
+              {icon(o.value, value === o.value)}
+            </span>
+          )}
           {o.label}
         </button>
       ))}

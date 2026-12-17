@@ -5,6 +5,9 @@ import { getTranscribeUrl } from '../lib/api.ts'
 import type { PhraseAudio } from '../lib/audio.ts'
 import { transcribeAttempt } from '../lib/checkAttempt.ts'
 import { recordMatch } from '../lib/phrases.ts'
+import { Notice } from './Notice.tsx'
+import { StatusLine } from './StatusLine.tsx'
+import { WordMarks } from './WordMarks.tsx'
 
 type State = 'idle' | 'recording' | 'recorded'
 
@@ -127,13 +130,6 @@ export function AttemptRecorder({
     }
   }
 
-  const playAttempt = () => {
-    if (!url) return
-    const el = (attemptRef.current ??= new Audio())
-    el.src = url
-    void el.play().catch(() => setError('Your browser blocked playback. Tap play again.'))
-  }
-
   // Both elements are created and unlocked here, in the tap, before anything is awaited.
   const compare = () => {
     if (!url) return
@@ -175,11 +171,8 @@ export function AttemptRecorder({
         )}
         {state === 'recorded' && (
           <>
-            <button className="btn" onClick={playAttempt}>
-              Play yours
-            </button>
             <button className="btn" onClick={compare}>
-              Target then yours
+              Compare
             </button>
             {check && (
               <button
@@ -187,48 +180,44 @@ export function AttemptRecorder({
                 disabled={heard.status === 'checking'}
                 onClick={() => void checkAttempt()}
               >
-                {heard.status === 'checking' ? 'Checking' : 'Check what was heard'}
+                {heard.status === 'checking' ? 'Checking' : 'Check'}
               </button>
             )}
           </>
         )}
       </div>
-      <p className="muted small" aria-live="polite">
-        {state === 'recording' ? `Recording, up to ${MAX_RECORD_SECONDS} seconds` : ''}
-      </p>
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
+      <StatusLine>
+        {state === 'recording' ? `Recording · up to ${MAX_RECORD_SECONDS} seconds` : ''}
+      </StatusLine>
+      {error && <Notice kind="error">{error}</Notice>}
       <div aria-live="polite">
-        {heard.status === 'failed' && <p className="error">Couldn't check this time</p>}
-        {heard.status === 'done' && <HeardAs heard={heard.heard} match={heard.match} />}
+        {heard.status === 'failed' && (
+          <Notice kind="error" onRetry={() => void checkAttempt()} retryLabel="Check again">
+            The check did not go through. Your recording is still here.
+          </Notice>
+        )}
+        {heard.status === 'done' && (
+          <HeardAs
+            heard={heard.heard}
+            match={heard.match}
+            lang={LANGUAGES[check?.lang ?? 'ja'].bcp47}
+          />
+        )}
       </div>
     </div>
   )
 }
 
-function HeardAs({ heard, match }: { heard: string; match: MatchResult }) {
+function HeardAs({ heard, match, lang }: { heard: string; match: MatchResult; lang: string }) {
   return (
     <div className="heard">
       <p>
-        Heard as: <strong lang="und">{heard || 'nothing'}</strong>
+        Heard as: <strong lang={lang}>{heard || 'nothing'}</strong>
       </p>
       <p>
-        Match: <strong>{match.percent}%</strong>
+        Words recognised: <strong>{match.percent}%</strong>
       </p>
-      <p className="heard-words">
-        {match.words.map((w, i) => (
-          <span
-            key={i}
-            className={w.matched === null ? undefined : w.matched ? 'word-hit' : 'word-miss'}
-          >
-            {w.text}
-            {w.matched === false && <span className="sr-only"> (missed)</span>}{' '}
-          </span>
-        ))}
-      </p>
+      <WordMarks words={match.words} lang={lang} showMisses />
       <p className="muted small">
         This is what the speech engine understood, not a pronunciation grade. A match can be lower
         when it writes a word differently from the target.

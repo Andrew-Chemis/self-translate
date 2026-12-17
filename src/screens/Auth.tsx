@@ -72,7 +72,9 @@ export function Auth({
       <p className="muted">
         {mode === 'forgot'
           ? 'Enter your email and we will send you a link to choose a new password.'
-          : 'Sign in to save phrases and practice them again later.'}
+          : mode === 'sign-up'
+            ? 'Create a free account to save your sentences and practice them again.'
+            : 'Sign in to see your saved sentences and practice them again.'}
       </p>
       <form onSubmit={(e) => void submit(e)}>
         <label className="field">

@@ -1,0 +1,75 @@
+import { useEffect, useRef } from 'react'
+import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
+import type { Script } from '../lib/script.ts'
+import { Segmented } from './Segmented.tsx'
+
+export type PhraseMode = 'learn' | 'say'
+
+/**
+ * One phrase, one card: the English sentence, a Learn | Say it switch (and the writing switch
+ * where the language has readings), then the body. The mode row keeps its height in every mode
+ * and language, so switching never moves the sentence under it.
+ */
+export function PhraseCard({
+  english,
+  targetLang,
+  mode,
+  onMode,
+  script,
+  onScript,
+  scrollOnMount,
+  children,
+}: {
+  english: string
+  targetLang: LangCode
+  mode: PhraseMode
+  onMode: (mode: PhraseMode) => void
+  script: Script
+  onScript: (script: Script) => void
+  /** Bring the top of the card into view when it appears. */
+  scrollOnMount?: boolean
+  children: React.ReactNode
+}) {
+  const card = useRef<HTMLElement | null>(null)
+  const lang = LANGUAGES[targetLang]
+
+  useEffect(() => {
+    if (!scrollOnMount) return
+    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    card.current?.scrollIntoView?.({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
+  }, [scrollOnMount])
+
+  return (
+    <section className="card phrase" aria-label="Phrase" ref={card}>
+      <p className="phrase-english" lang="en">
+        {english}
+      </p>
+      <div className="mode-row">
+        <Segmented
+          label="Mode"
+          className="compact"
+          value={mode}
+          onSelect={onMode}
+          options={[
+            { value: 'learn', label: 'Learn' },
+            { value: 'say', label: 'Say it', name: `Say it in ${lang.label}` },
+          ]}
+        />
+        {mode === 'learn' && lang.hasReadings && (
+          <Segmented
+            label="Writing"
+            className="compact"
+            value={script}
+            onSelect={onScript}
+            options={[
+              { value: 'kanji', label: '漢字', lang: 'ja', name: 'Kanji' },
+              { value: 'kana', label: 'かな', lang: 'ja', name: 'Kana' },
+              { value: 'romaji', label: 'abc', name: 'Romaji' },
+            ]}
+          />
+        )}
+      </div>
+      {children}
+    </section>
+  )
+}
