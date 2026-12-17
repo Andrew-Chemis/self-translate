@@ -1,0 +1,84 @@
+import { mkdirSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { launch, makeEnv } from './mocks.mjs'
+
+/** Screenshots go to an ignored folder; the geometric assertions are the gate. */
+export const OUT = fileURLToPath(new URL('./out/', import.meta.url))
+mkdirSync(OUT, { recursive: true })
+
+export const MOBILE = { w: 390, h: 844, scheme: 'dark' }
+export const DESKTOP = { w: 1280, h: 800, scheme: 'dark' }
+
+export { launch, makeEnv }
+
+export async function shot(e, name) {
+  await e.page.screenshot({ path: `${OUT}${name}.png` })
+}
+
+export const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+
+/** Opens the first Try it example and waits for the card. */
+export async function openExample(e, index = 0) {
+  await e.go('/')
+  await e.page.locator('.example-btn').nth(index).click()
+  await e.page.waitForSelector('.phrase .result .playbar')
+  await e.page.waitForTimeout(700) // the scroll to the top of the card settles
+}
+
+/** The things that must not move while a sentence plays or Build up runs. */
+export async function stableBoxes(e) {
+  const speed = '.playbar [role=radio]'
+  return {
+    buildUp: await e.rect('.buildbtn'),
+    normal: await e.rect(speed, 0),
+    slow: await e.rect(speed, 1),
+    yourTurn: await e.rect('.attempt h3'),
+    sentence: await e.rect('.sentence'),
+    mode: await e.rect('.mode-row [role=radio]', 1),
+  }
+}
+
+/** Text of every visible control label that wraps onto a second line. Content rows (a phrase chunk, an example sentence) may wrap. */
+export function wrappedButtons(page) {
+  return page.evaluate(() =>
+    [...document.querySelectorAll('button, [role=radio], [role=tab]')]
+      .filter(
+        (el) => el.getBoundingClientRect().width > 0 && !el.matches('.chunk-btn, .example-btn'),
+      )
+      .filter((el) => {
+        const tops = new Set()
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          if (!n.textContent.trim()) continue
+          const range = document.createRange()
+          range.selectNodeContents(n)
+          for (const r of range.getClientRects()) if (r.width > 0) tops.add(Math.round(r.top / 4))
+        }
+        return tops.size > 1
+      })
+      .map((el) => (el.textContent || el.getAttribute('aria-label') || '').trim()),
+  )
+}
+
+export const recordCount = (page) => page.locator('.record').count()
+
+/** Layout shift not caused by a recent tap, accumulated since the page loaded. */
+export const cls = (page) => page.evaluate(() => window.layoutShiftSum)
+
+/** Collects a number from the page every `every` ms until `until()` is true in the page. */
+export function sampleUntil(page, expr, untilExpr, every = 80, max = 30000) {
+  return page.evaluate(
+    ([e, u, ms, cap]) =>
+      new Promise((resolve) => {
+        const out = []
+        const t0 = performance.now()
+        const tick = () => {
+          out.push(new Function(`return (${e})`)())
+          if (new Function(`return (${u})`)() || performance.now() - t0 > cap) resolve(out)
+          else setTimeout(tick, ms)
+        }
+        tick()
+      }),
+    [expr, untilExpr, every, max],
+  )
+}
