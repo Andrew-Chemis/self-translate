@@ -46,10 +46,13 @@ export function buildSynthesizeInput(text: string, lang: LangCode) {
 export async function speak(polly: PollyLike, text: string, lang: LangCode): Promise<SpeechResult> {
   const input = buildSynthesizeInput(text, lang)
   try {
-    const res = await polly.send(new SynthesizeSpeechCommand(input))
-    if (!res.AudioStream) throw new Error('Polly returned no AudioStream')
-    const bytes = await res.AudioStream.transformToByteArray()
-    const marks = await fetchMarks(polly, text, lang)
+    const [bytes, marks] = await Promise.all([
+      polly.send(new SynthesizeSpeechCommand(input)).then((res) => {
+        if (!res.AudioStream) throw new Error('Polly returned no AudioStream')
+        return res.AudioStream.transformToByteArray()
+      }),
+      fetchMarks(polly, text, lang),
+    ])
     return {
       audioBase64: Buffer.from(bytes).toString('base64'),
       voiceId: input.VoiceId,

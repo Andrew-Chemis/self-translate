@@ -1,5 +1,5 @@
 import { Hono, type Context, type Next } from 'hono'
-import type { ServerConfig } from './config.ts'
+import type { Caps, ServerConfig } from './config.ts'
 import { ApiError, describeProviderError, logProviderError } from './errors.ts'
 import { estimateCostPerSentence } from './costs.ts'
 import { clientIp, createIpLimiter } from './rateLimit.ts'
@@ -18,7 +18,8 @@ import {
   type UsageStore,
 } from './services/usage.ts'
 import { isLangCode, LANGUAGES, MAX_ENGLISH_CHARS, type LangCode } from '../shared/languages.ts'
-import { alignTimings, normalizeChunks } from '../shared/align.ts'
+import { alignTimings } from '../shared/align.ts'
+import { parseGlossEntries } from './services/translate.ts'
 import type {
   ApiErrorBody,
   CostsSummary,
@@ -52,21 +53,21 @@ function throwCap(kind: UsageKind, reason: NonNullable<UsageDecision['reason']>)
   throw new ApiError(`cap_${reason}`, 429, CAP_MESSAGES[reason])
 }
 
+/** Counts one use against the caps, or throws the cap's 429. */
+async function charge(
+  usage: AppDeps['usage'],
+  owner: string | null,
+  caps: Caps,
+  kind: UsageKind,
+  consume = true,
+): Promise<void> {
+  const d = await usage.check(owner, caps, consume, kind)
+  if (!d.allowed && d.reason) throwCap(kind, d.reason)
+}
+
 function readGloss(value: unknown): GlossEntry[] | null {
   if (!Array.isArray(value) || value.length > MAX_GLOSS_ENTRIES) return null
-  const entries: Array<Omit<GlossEntry, 'chunk'> & { chunk?: unknown }> = []
-  for (const g of value) {
-    const e = (g ?? {}) as Record<string, unknown>
-    if (typeof e.word !== 'string' || typeof e.meaning !== 'string') return null
-    entries.push({
-      word: e.word,
-      meaning: e.meaning,
-      reading: typeof e.reading === 'string' ? e.reading : '',
-      romaji: typeof e.romaji === 'string' ? e.romaji : '',
-      chunk: e.chunk,
-    })
-  }
-  return normalizeChunks(entries)
+  return parseGlossEntries(value)
 }
 
 function bearer(header: string | undefined): string | null {
@@ -194,10 +195,8 @@ export function createApp(deps: AppDeps): Hono {
     const session = await sessionFrom(c.req.header('authorization'))
     const owner = session?.userId ?? null
     // Recording is pointless for someone who cannot translate afterwards.
-    const sentence = await deps.usage.check(owner, deps.config.caps, false)
-    if (!sentence.allowed && sentence.reason) throwCap('sentence', sentence.reason)
-    const decision = await deps.usage.check(owner, deps.config.presignCaps, true, 'presign')
-    if (!decision.allowed && decision.reason) throwCap('presign', decision.reason)
+    await charge(deps.usage, owner, deps.config.caps, 'sentence', false)
+    await charge(deps.usage, owner, deps.config.presignCaps, 'presign')
     try {
       const url = await deps.presignTranscribe()
       c.header('Cache-Control', 'no-store')
@@ -260,8 +259,7 @@ export function createApp(deps: AppDeps): Hono {
   ): Promise<PhraseResult> {
     const stored = await deps.examples.get(lang, index)
     if (stored) return stored
-    const decision = await deps.usage.check(null, deps.config.exampleCaps, true, 'example')
-    if (!decision.allowed && decision.reason) throwCap('example', decision.reason)
+    await charge(deps.usage, null, deps.config.exampleCaps, 'example')
     let result: PhraseResult
     try {
       result = await runPipeline(english, lang)
@@ -303,8 +301,7 @@ export function createApp(deps: AppDeps): Hono {
     const lang = body.targetLang
 
     const session = await sessionFrom(c.req.header('authorization'))
-    const decision = await deps.usage.check(session?.userId ?? null, deps.config.caps, true)
-    if (!decision.allowed && decision.reason) throwCap('sentence', decision.reason)
+    await charge(deps.usage, session?.userId ?? null, deps.config.caps, 'sentence')
 
     const owner = session?.userId ?? null
     let result: PhraseResult
@@ -341,12 +338,11 @@ export function createApp(deps: AppDeps): Hono {
     const lang = body.targetLang
     const session = await sessionFrom(c.req.header('authorization'))
     const owner = session?.userId ?? null
-    const decision = await deps.usage.check(owner, deps.config.caps, true)
-    if (!decision.allowed && decision.reason) throwCap('sentence', decision.reason)
+    await charge(deps.usage, owner, deps.config.caps, 'sentence')
 
     const result = await withAudio(english, lang, { natural, literal, gloss }).catch(
       async (err: unknown) => {
-        await deps.usage.refund(owner, 'sentence')
+        await refundUnlessRefused(owner, 'sentence', err)
         throw err
       },
     )

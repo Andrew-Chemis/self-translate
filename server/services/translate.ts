@@ -3,7 +3,7 @@ import { ApiError, logProviderError } from '../errors.ts'
 import { bedrockRegion } from '../config.ts'
 import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
 import { normalizeChunks } from '../../shared/align.ts'
-import type { Translation } from '../../shared/types.ts'
+import type { GlossEntry, Translation } from '../../shared/types.ts'
 
 export const TRANSLATION_SCHEMA = {
   type: 'object',
@@ -111,6 +111,23 @@ function isString(v: unknown): v is string {
   return typeof v === 'string'
 }
 
+/** Null when any entry lacks a string word or meaning. */
+export function parseGlossEntries(value: unknown[]): GlossEntry[] | null {
+  const entries = []
+  for (const g of value) {
+    const e = (g ?? {}) as Record<string, unknown>
+    if (!isString(e.word) || !isString(e.meaning)) return null
+    entries.push({
+      word: e.word,
+      reading: isString(e.reading) ? e.reading : '',
+      romaji: isString(e.romaji) ? e.romaji : '',
+      meaning: e.meaning,
+      chunk: e.chunk,
+    })
+  }
+  return normalizeChunks(entries)
+}
+
 export function parseTranslation(text: string): Translation {
   let raw: unknown
   try {
@@ -123,18 +140,9 @@ export function parseTranslation(text: string): Translation {
   if (!isString(o.natural) || o.natural.trim() === '') throw new Error('missing natural')
   if (!isString(o.literal)) throw new Error('missing literal')
   if (!Array.isArray(o.gloss)) throw new Error('missing gloss')
-  const gloss = o.gloss.map((g: unknown) => {
-    const e = (g ?? {}) as Record<string, unknown>
-    if (!isString(e.word) || !isString(e.meaning)) throw new Error('malformed gloss entry')
-    return {
-      word: e.word,
-      reading: isString(e.reading) ? e.reading : '',
-      romaji: isString(e.romaji) ? e.romaji : '',
-      meaning: e.meaning,
-      chunk: e.chunk,
-    }
-  })
-  return { natural: o.natural.trim(), literal: o.literal.trim(), gloss: normalizeChunks(gloss) }
+  const gloss = parseGlossEntries(o.gloss)
+  if (!gloss) throw new Error('malformed gloss entry')
+  return { natural: o.natural.trim(), literal: o.literal.trim(), gloss }
 }
 
 const MAX_ATTEMPTS = 2
