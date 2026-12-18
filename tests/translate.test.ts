@@ -45,7 +45,9 @@ describe('buildRequest', () => {
   })
 
   it('sends only the user turn, with no prefill and no sampling parameters', () => {
-    expect(req.messages).toEqual([{ role: 'user', content: 'Where is the toilet?' }])
+    expect(req.messages).toEqual([
+      { role: 'user', content: '<sentence>\nWhere is the toilet?\n</sentence>' },
+    ])
     expect(req).not.toHaveProperty('temperature')
     expect(req).not.toHaveProperty('top_p')
     expect(req).not.toHaveProperty('top_k')
