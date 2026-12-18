@@ -218,22 +218,34 @@ main:focus {
 }
 
 .record {
-  width: 132px;
-  height: 132px;
-  border-radius: 50%;
+  flex: 1;
+  min-width: 0;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
   border: 0;
+  border-radius: var(--radius-l);
   background: var(--brand);
   color: var(--brand-text);
   font: inherit;
-  font-size: 1.1rem;
+  font-size: 18px;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
-  margin: 8px auto;
-  display: block;
+}
+.record-icon {
+  display: inline-flex;
+  width: 20px;
+  height: 20px;
+  flex: none;
 }
 .record.active {
   background: var(--danger);
   color: var(--danger-text);
+}
+.record.active .record-icon {
   animation: pulse 1.4s ease-in-out infinite;
 }
 .record:disabled {
@@ -241,13 +253,13 @@ main:focus {
   cursor: wait;
 }
 @media (prefers-reduced-motion: reduce) {
-  .record.active {
+  .record.active .record-icon {
     animation: none;
   }
 }
 @keyframes pulse {
   50% {
-    box-shadow: 0 0 0 14px color-mix(in srgb, var(--danger) 25%, transparent);
+    opacity: 0.35;
   }
 }
 
@@ -409,15 +421,77 @@ rt {
 .heard p {
   margin: 4px 0;
 }
+.word-hit,
+.word-miss {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  margin-right: 4px;
+  border-radius: var(--radius-s);
+  line-height: 1.9;
+  text-underline-offset: 5px;
+}
 .word-hit {
+  background: var(--ok-soft);
   color: var(--ok);
   text-decoration: underline solid 2px;
-  text-underline-offset: 4px;
 }
 .word-miss {
+  background: var(--danger-soft);
   color: var(--danger);
   text-decoration: underline wavy 2px;
-  text-underline-offset: 4px;
+}
+.mark-icon {
+  display: inline-flex;
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.heard-words {
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 2.3;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.kv {
+  display: grid;
+  grid-template-columns: 132px 1fr;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 15px;
+}
+.kv dt {
+  color: var(--muted);
+}
+.kv dd {
+  margin: 0;
+  font-weight: 600;
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.meter {
+  height: 8px;
+  margin-top: 8px;
+  border: 1px solid var(--control-border);
+  border-radius: 4px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.meter i {
+  display: block;
+  height: 100%;
+  background: var(--text);
 }
 
 .error {
@@ -757,10 +831,31 @@ table.costs td {
   border-color: var(--brand);
 }
 
+.grade-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0 4px;
+}
+.gi {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-s);
+  background: var(--surface-2);
+  border: 1px solid var(--control-border);
+  opacity: 0;
+}
+.gi.on {
+  opacity: 1;
+}
 .grade {
-  font-size: 1.6rem;
+  font-size: 26px;
   font-weight: 700;
-  margin: 4px 0;
+  letter-spacing: -0.01em;
+  margin: 0;
   min-height: 1.4em;
   line-height: 1.4;
 }
@@ -868,11 +963,14 @@ table.costs td {
 .recorder-row {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 16px;
+  gap: 8px;
+  margin: 8px 0 0;
+}
+.recorder-row .btn {
+  height: 64px;
 }
 .recorder .record {
-  margin: 8px 0;
+  margin: 0;
 }
 .slot {
   height: 4.5rem;

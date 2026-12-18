@@ -1,4 +1,5 @@
 import type { MatchedWord } from '../../shared/match.ts'
+import { CheckIcon, CrossIcon } from './Icons.tsx'
 
 /**
  * The target words, each marked as recognised or missed. With `showMisses` off every word looks
@@ -22,6 +23,16 @@ export function WordMarks({
         else if (miss) cls = 'word-miss'
         return (
           <span key={i} className={cls}>
+            {w.matched === true && (
+              <span className="mark-icon">
+                <CheckIcon />
+              </span>
+            )}
+            {miss && (
+              <span className="mark-icon">
+                <CrossIcon />
+              </span>
+            )}
             {w.text}
             {miss && <span className="sr-only"> (missed)</span>}
             {w.matched === true && <span className="sr-only"> (matched)</span>}{' '}

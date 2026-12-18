@@ -1,7 +1,8 @@
+import { MicIcon } from './Icons.tsx'
 import { StatusLine } from './StatusLine.tsx'
 
 /**
- * The round record button, one status line and a slot for the transcript. All three are always
+ * The record bar, one status line and a slot for the transcript. All three are always
  * mounted, so recording, finishing and grading never move the button or what is under it.
  */
 export function Recorder({
@@ -34,6 +35,9 @@ export function Recorder({
           onClick={onClick}
           aria-label={ariaLabel}
         >
+          <span className="record-icon">
+            <MicIcon />
+          </span>
           {label}
         </button>
         {aside}

@@ -14,6 +14,7 @@ import { errorMessage } from '../lib/errors.ts'
 import { PHASE_LABEL, useTranscribe, type TranscribePhase } from '../lib/useTranscribe.ts'
 import { gradeAttempt, type SayItOutcome } from '../lib/sayIt.ts'
 import { Notice } from './Notice.tsx'
+import { CheckIcon, CrossIcon, NearIcon } from './Icons.tsx'
 import { Recorder, TranscriptSlot } from './Recorder.tsx'
 import { WordMarks } from './WordMarks.tsx'
 
@@ -190,9 +191,16 @@ export function SayIt({
         )}
       </Recorder>
 
-      <p className={`grade ${outcome ? `grade-${outcome.grade}` : ''}`} aria-live="polite">
-        {outcome ? GRADE_LABEL[outcome.grade] : ''}
-      </p>
+      <div className="grade-row">
+        <span className={outcome ? 'gi on' : 'gi'} aria-hidden="true">
+          {outcome?.grade === 'correct' && <CheckIcon />}
+          {outcome?.grade === 'close' && <NearIcon />}
+          {outcome?.grade === 'try-again' && <CrossIcon />}
+        </span>
+        <p className={`grade ${outcome ? `grade-${outcome.grade}` : ''}`} aria-live="polite">
+          {outcome ? GRADE_LABEL[outcome.grade] : ''}
+        </p>
+      </div>
 
       <div className="row sayit-actions">
         <button
@@ -223,23 +231,37 @@ function Graded({ outcome, lang }: { outcome: SayItOutcome; lang: LangCode }) {
   const { grade, check, match } = outcome
   return (
     <div className="heard">
-      <p>
-        Meaning: <strong>{check ? MEANING_TEXT[check.verdict] : 'not checked'}</strong>
+      <dl className="kv">
+        <dt>Meaning</dt>
+        <dd>{check ? MEANING_TEXT[check.verdict] : 'not checked'}</dd>
         {check && (
           <>
-            . You said: <span lang="en">{check.back_translation}</span>
+            <dt>You said</dt>
+            <dd lang="en">{check.back_translation}</dd>
           </>
         )}
-      </p>
+        <dt>Words recognised</dt>
+        <dd className="num">{match.percent}%</dd>
+      </dl>
+      <div className="meter" aria-hidden="true">
+        <i style={{ width: `${match.percent}%` }} />
+      </div>
       {check?.note && <p className="muted small">{check.note}</p>}
-      <p>
-        Words recognised: <strong>{match.percent}%</strong>
-      </p>
       <WordMarks
         words={match.words}
         lang={LANGUAGES[lang].bcp47}
         showMisses={grade !== 'correct'}
       />
+      <p className="legend muted small">
+        <span>
+          <CheckIcon />
+          Solid line: recognised
+        </span>
+        <span>
+          <CrossIcon />
+          Wavy line: missed
+        </span>
+      </p>
     </div>
   )
 }
