@@ -82,11 +82,25 @@ export class Canceller {
 
 export type BuildPhase = 'listen' | 'repeat'
 
+export interface BuildState {
+  step: number
+  total: number
+  phase: BuildPhase
+  /** The chunk being added in this step, and the last chunk. */
+  from: number
+  to: number
+}
+
+function stateOf(step: BuildStep, index: number, total: number, phase: BuildPhase): BuildState {
+  return { step: index, total, phase, from: step.from, to: step.to }
+}
+
 export async function runBuildUp(opts: {
   steps: ReadonlyArray<BuildStep>
   play(span: Span): Promise<PlayEnd>
   cancel: Canceller
-  onStep(step: number | null, phase: BuildPhase | null): void
+  /** The step now running, or null when Build up has ended. */
+  onStep(state: BuildState | null): void
   /** True waits for a tap (proceed or again) instead of the timer. Read at each step. */
   manual?: () => boolean
 }): Promise<'done' | 'stopped'> {
@@ -95,21 +109,21 @@ export async function runBuildUp(opts: {
   while (i < steps.length) {
     const step = steps[i] as BuildStep
     if (cancel.cancelled) break
-    onStep(i, 'listen')
+    onStep(stateOf(step, i, steps.length, 'listen'))
     // oxlint-disable-next-line eslint/no-await-in-loop -- steps play strictly one after another
     const end = await play(step.span)
     if (end !== 'done' || cancel.cancelled) break
-    onStep(i, 'repeat')
+    onStep(stateOf(step, i, steps.length, 'repeat'))
     // oxlint-disable-next-line eslint/no-await-in-loop -- the pause follows the step it belongs to
     const why = await cancel.wait(manual?.() ? null : step.pauseMs)
     if (why === 'cancelled') break
     if (why === 'repeat') continue
     if (i === steps.length - 1) {
-      onStep(null, null)
+      onStep(null)
       return 'done'
     }
     i += 1
   }
-  onStep(null, null)
+  onStep(null)
   return 'stopped'
 }

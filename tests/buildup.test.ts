@@ -46,7 +46,7 @@ describe('runBuildUp', () => {
         return 'done'
       },
       cancel: new Canceller(),
-      onStep: (step, phase) => log.push(`${step}:${phase}`),
+      onStep: (s) => log.push(s ? `${s.step}:${s.phase}` : 'null:null'),
     })
     await vi.advanceTimersByTimeAsync(10_000)
     expect(await result).toBe('done')
@@ -123,7 +123,7 @@ describe('speed in build up', () => {
         return 'done'
       },
       cancel,
-      onStep: (step, phase) => phase === 'repeat' && log.push(`repeat ${step}`),
+      onStep: (s) => s?.phase === 'repeat' && log.push(`repeat ${s.step}`),
       manual: () => true,
     })
     await vi.advanceTimersByTimeAsync(60_000)

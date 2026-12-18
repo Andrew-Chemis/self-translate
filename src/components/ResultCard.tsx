@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
 import type { GlossEntry, Timings, Translation } from '../../shared/types.ts'
-import type { BuildPhase } from '../lib/buildup.ts'
+import type { BuildState } from '../lib/buildup.ts'
 import { arrowTarget } from '../lib/keys.ts'
 import { usePlayback, type Playback } from '../lib/playback.ts'
 import {
@@ -21,16 +21,29 @@ import { StatusLine } from './StatusLine.tsx'
 
 type Tab = 'natural' | 'literal' | 'gloss'
 
-export interface BuildState {
-  step: number
-  total: number
-  phase: BuildPhase
-  /** The chunk being added in this step, and the last chunk. */
-  from: number
-  to: number
+/** The audio could not be made; the card offers a retry instead of the play buttons. */
+export interface AudioFailure {
+  busy: boolean
+  onRetry: () => void
+  error?: string | undefined
 }
 
-export interface ResultCardProps {
+/** Build up state and the controls that drive it. */
+export interface BuildControls {
+  /** The running step, or null when idle. */
+  state: BuildState | null
+  /** Build up ran to the end and nothing has replaced that yet. */
+  done: boolean
+  /** Build up waits for a tap instead of the timer. */
+  manual: boolean
+  onStart: () => void
+  onStop: () => void
+  onManual: (manual: boolean) => void
+  onRepeatStep: () => void
+  onNextStep: () => void
+}
+
+interface ResultCardProps {
   targetLang: LangCode
   translation: Translation
   timings: Timings | null
@@ -38,24 +51,14 @@ export interface ResultCardProps {
   script: Script
   /** Playing flag and the sounding word; subscribed to by the parts that show them. */
   playback: Playback
-  build: BuildState | null
-  /** Build up ran to the end and nothing has replaced that yet. */
-  buildDone: boolean
-  /** Build up waits for a tap instead of the timer. */
-  manualBuild: boolean
+  build: BuildControls
   audioError: string
-  /** The audio could not be made; the card offers a retry instead of the play buttons. */
-  audioFailed?: { busy: boolean; onRetry: () => void; error?: string } | undefined
+  audioFailed?: AudioFailure | undefined
   /** Focus the sentence when the card appears. */
   focusOnMount?: boolean | undefined
   onSpeed: (mode: SpeedMode) => void
   onPlayWord: (index: number) => void
   onPlayChunk: (index: number) => void
-  onBuildUp: () => void
-  onStopBuild: () => void
-  onManualBuild: (manual: boolean) => void
-  onRepeatStep: () => void
-  onNextStep: () => void
   footer?: React.ReactNode
   /** Shown under the chunks; in two columns it sits in the right-hand one. */
   aside?: React.ReactNode
@@ -76,21 +79,11 @@ function groupChunks(gloss: ReadonlyArray<GlossEntry>): ChunkView[] {
   return chunks
 }
 
-const TABS: Array<[Tab, string]> = [
-  ['natural', 'Natural'],
-  ['literal', 'Literal'],
-  ['gloss', 'Words'],
-]
-
 export function ResultCard(props: ResultCardProps) {
-  const { targetLang, translation, timings, speed, script, playback } = props
-  const { build, buildDone, manualBuild, audioError, audioFailed, focusOnMount, footer, aside } =
-    props
-  const { onSpeed, onPlayWord, onPlayChunk, onBuildUp, onStopBuild } = props
-  const { onManualBuild, onRepeatStep, onNextStep } = props
-  const [tab, setTab] = useState<Tab>('natural')
+  const { targetLang, translation, timings, speed, script, playback, build } = props
+  const { audioError, audioFailed, focusOnMount, footer, aside } = props
+  const { onSpeed, onPlayWord, onPlayChunk } = props
   const sentence = useRef<HTMLDivElement | null>(null)
-  const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
   const lang = LANGUAGES[targetLang]
   const chunks = groupChunks(translation.gloss)
   const timed = timings !== null && !audioFailed
@@ -101,76 +94,21 @@ export function ResultCard(props: ResultCardProps) {
     if (focusOnMount) sentence.current?.focus({ preventScroll: true })
   }, [focusOnMount])
 
-  const sentenceView = (
-    <SentenceView
-      playback={playback}
-      translation={translation}
-      script={shownScript}
-      timed={timed}
-      onPlayWord={onPlayWord}
-    />
-  )
-
   return (
     // A named group of the tabs and controls; a fieldset would add its own border and min-width.
     // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
     <div className="result" aria-label="Translation result" role="group">
       <div className="result-main">
-        <div className="tabs" role="tablist" aria-label="Translation views">
-          {TABS.map(([id, label], i) => (
-            <button
-              key={id}
-              ref={(el) => {
-                tabRefs.current[i] = el
-              }}
-              role="tab"
-              id={`tab-${id}`}
-              aria-selected={tab === id}
-              aria-controls={`panel-${id}`}
-              tabIndex={tab === id ? 0 : -1}
-              className={tab === id ? 'tab active' : 'tab'}
-              onClick={() => setTab(id)}
-              onKeyDown={(e) => {
-                const to = arrowTarget(e.key, i, TABS.length)
-                if (to === null) return
-                e.preventDefault()
-                tabRefs.current[to]?.focus()
-                setTab((TABS[to] as [Tab, string])[0])
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-
-        <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="panel">
-          {(tab === 'natural' || tab === 'literal') && (
-            <div
-              className="sentence target"
-              ref={sentence}
-              tabIndex={-1}
-              lang={tagFor(shownScript)}
-            >
-              {sentenceView}
-            </div>
-          )}
-          {tab === 'literal' && (
-            <p className="literal" lang="en">
-              {translation.literal}
-            </p>
-          )}
-          {tab === 'gloss' && (
-            <GlossList
-              playback={playback}
-              translation={translation}
-              script={shownScript}
-              lang={lang}
-              tag={tagFor(shownScript)}
-              timed={timed}
-              onPlayWord={onPlayWord}
-            />
-          )}
-        </div>
+        <ResultTabs
+          playback={playback}
+          translation={translation}
+          script={shownScript}
+          lang={lang}
+          tag={tagFor(shownScript)}
+          timed={timed}
+          sentenceRef={sentence}
+          onPlayWord={onPlayWord}
+        />
         <MachineNote />
 
         {audioFailed ? (
@@ -190,10 +128,10 @@ export function ResultCard(props: ResultCardProps) {
             <SpeedPicker playback={playback} speed={speed} onSpeed={onSpeed} />
             {timed && (
               <button
-                className={build ? 'btn danger buildbtn' : 'btn buildbtn'}
-                onClick={build ? onStopBuild : onBuildUp}
+                className={build.state ? 'btn danger buildbtn' : 'btn buildbtn'}
+                onClick={build.state ? build.onStop : build.onStart}
               >
-                {build ? 'Stop' : 'Build up'}
+                {build.state ? 'Stop' : 'Build up'}
               </button>
             )}
           </div>
@@ -210,7 +148,7 @@ export function ResultCard(props: ResultCardProps) {
               playback={playback}
               translation={translation}
               chunks={chunks}
-              build={build}
+              build={build.state}
               script={shownScript}
               lang={lang}
               tag={tagFor(shownScript)}
@@ -219,22 +157,26 @@ export function ResultCard(props: ResultCardProps) {
             <label className="check">
               <input
                 type="checkbox"
-                checked={manualBuild}
-                onChange={(e) => onManualBuild(e.target.checked)}
+                checked={build.manual}
+                onChange={(e) => build.onManual(e.target.checked)}
               />
               Wait for my tap before the next step
             </label>
-            <StatusLine>{buildStatus(build, buildDone)}</StatusLine>
+            <StatusLine>{buildStatus(build.state, build.done)}</StatusLine>
             <div className="row buildsteps">
-              <button className="btn" disabled={build?.phase !== 'repeat'} onClick={onRepeatStep}>
+              <button
+                className="btn"
+                disabled={build.state?.phase !== 'repeat'}
+                onClick={build.onRepeatStep}
+              >
                 Repeat step
               </button>
               <button
                 className="btn primary"
-                disabled={build?.phase !== 'repeat'}
-                onClick={onNextStep}
+                disabled={build.state?.phase !== 'repeat'}
+                onClick={build.onNextStep}
               >
-                {build && build.step + 1 >= build.total ? 'Finish' : 'Next step'}
+                {build.state && build.state.step + 1 >= build.state.total ? 'Finish' : 'Next step'}
               </button>
             </div>
           </div>
@@ -249,6 +191,107 @@ export function ResultCard(props: ResultCardProps) {
       </div>
     </div>
   )
+}
+
+const TABS: Array<[Tab, string]> = [
+  ['natural', 'Natural'],
+  ['literal', 'Literal'],
+  ['gloss', 'Words'],
+]
+
+type LanguageConfig = (typeof LANGUAGES)[LangCode]
+
+function ResultTabs({
+  playback,
+  translation,
+  script,
+  lang,
+  tag,
+  timed,
+  sentenceRef,
+  onPlayWord,
+}: {
+  playback: Playback
+  translation: Translation
+  script: Script
+  lang: LanguageConfig
+  tag: string
+  timed: boolean
+  sentenceRef: React.RefObject<HTMLDivElement | null>
+  onPlayWord: (index: number) => void
+}) {
+  const [tab, setTab] = useState<Tab>('natural')
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
+  return (
+    <>
+      <div className="tabs" role="tablist" aria-label="Translation views">
+        {TABS.map(([id, label], i) => (
+          <button
+            key={id}
+            ref={(el) => {
+              tabRefs.current[i] = el
+            }}
+            role="tab"
+            id={`tab-${id}`}
+            aria-selected={tab === id}
+            aria-controls={`panel-${id}`}
+            tabIndex={tab === id ? 0 : -1}
+            className={tab === id ? 'tab active' : 'tab'}
+            onClick={() => setTab(id)}
+            onKeyDown={(e) => {
+              const to = arrowTarget(e.key, i, TABS.length)
+              if (to === null) return
+              e.preventDefault()
+              tabRefs.current[to]?.focus()
+              setTab((TABS[to] as [Tab, string])[0])
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="panel">
+        {(tab === 'natural' || tab === 'literal') && (
+          <div className="sentence target" ref={sentenceRef} tabIndex={-1} lang={tag}>
+            <SentenceView
+              playback={playback}
+              translation={translation}
+              script={script}
+              timed={timed}
+              onPlayWord={onPlayWord}
+            />
+          </div>
+        )}
+        {tab === 'literal' && (
+          <p className="literal" lang="en">
+            {translation.literal}
+          </p>
+        )}
+        {tab === 'gloss' && (
+          <GlossList
+            playback={playback}
+            translation={translation}
+            script={script}
+            lang={lang}
+            tag={tag}
+            timed={timed}
+            onPlayWord={onPlayWord}
+          />
+        )}
+      </div>
+    </>
+  )
+}
+
+/** Alternate forms of a word or chunk; a kana or kanji form is tagged as the language, the rest as romaji. */
+function OtherForms({ forms, bcp47 }: { forms: string[]; bcp47: string }) {
+  return forms.map((form, k) => (
+    <span key={form}>
+      {k > 0 && ' / '}
+      <span lang={/[\u3040-\u30ff\u4e00-\u9fff]/.test(form) ? bcp47 : 'ja-Latn'}>{form}</span>
+    </span>
+  ))
 }
 
 function buildStatus(build: BuildState | null, buildDone: boolean): string {
@@ -304,7 +347,7 @@ function GlossList({
   playback: Playback
   translation: Translation
   script: Script
-  lang: (typeof LANGUAGES)[LangCode]
+  lang: LanguageConfig
   tag: string
   timed: boolean
   onPlayWord: (index: number) => void
@@ -330,12 +373,7 @@ function GlossList({
           )}
           {lang.hasReadings && (
             <span className="gloss-reading">
-              {otherForms(g, script).map((form, k) => (
-                <span key={form}>
-                  {k > 0 && ' / '}
-                  <span lang={form === g.romaji ? 'ja-Latn' : lang.bcp47}>{form}</span>
-                </span>
-              ))}
+              <OtherForms forms={otherForms(g, script)} bcp47={lang.bcp47} />
             </span>
           )}
           <span className="gloss-meaning">{g.meaning}</span>
@@ -360,7 +398,7 @@ function ChunkList({
   chunks: ChunkView[]
   build: BuildState | null
   script: Script
-  lang: (typeof LANGUAGES)[LangCode]
+  lang: LanguageConfig
   tag: string
   onPlayChunk: (index: number) => void
 }) {
@@ -392,16 +430,7 @@ function ChunkList({
               </span>
               {forms.others.length > 0 && (
                 <span className="chunk-other muted small">
-                  {forms.others.map((form, k) => (
-                    <span key={form}>
-                      {k > 0 && ' / '}
-                      <span
-                        lang={/[\u3040-\u30ff\u4e00-\u9fff]/.test(form) ? lang.bcp47 : 'ja-Latn'}
-                      >
-                        {form}
-                      </span>
-                    </span>
-                  ))}
+                  <OtherForms forms={forms.others} bcp47={lang.bcp47} />
                 </span>
               )}
               <span className="chunk-literal" lang="en">
