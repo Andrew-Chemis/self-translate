@@ -57,10 +57,11 @@ export function createBedrockClient(
 }
 
 const SENTENCE_TAG = 'sentence'
+const CLOSING_TAG = new RegExp(`<\\s*\\/\\s*${SENTENCE_TAG}`, 'gi')
 
 /** The user's text inside delimiters; a closing tag typed by the user cannot end the block early. */
 export function wrapUserText(english: string): string {
-  const safe = english.replaceAll(`</${SENTENCE_TAG}`, `<\u200b/${SENTENCE_TAG}`)
+  const safe = english.replace(CLOSING_TAG, (m) => `<\u200b${m.slice(1)}`)
   return `<${SENTENCE_TAG}>\n${safe}\n</${SENTENCE_TAG}>`
 }
 
