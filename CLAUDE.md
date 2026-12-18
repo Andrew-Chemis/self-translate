@@ -43,6 +43,10 @@ Gen 3. Read `docs/build-notes.md` first; it is append-only and lists what is unv
 
 `scripts/check-hackathon.mjs` enforces the repo-side rules; `--final` also requires the app URL.
 
+## Deploy gates
+
+`scripts/first-deploy.sh` ends in four gates and exits non-zero if one fails: `/api/health` `commit` equals `git rev-parse --short HEAD` within 2 minutes (`scripts/check-deployed-commit.mjs`, stops the script); `warm-examples.mjs` exits 1 and lists the ids if any example ends `audio_failed` or fewer than all warm (3 means only a usage cap stopped some, a warning); `scripts/scan-logs.mjs` fails on a `[speak]`, `[speak-marks]`, unhandled or 5xx runtime-log line since the deploy start and prints the WARN count; `pnpm grade --live` follows. `scripts/first-deploy.sh --dry-run` checks every `aws` command and flag against the CLI's `help`; keep its `CLI_TABLE` in step with the script (`tests/deployGates.test.mjs` fails otherwise). Against the live app, a 429 `rate_limited` waits and retries three times through `scripts/lib/http.mjs`, and a `cap_*` answer is "capped" (SKIP in grade), never FAIL. `--check-samples` on warm-examples is paid and owner-run (needs `--max-usd`); `scripts/check-bedrock-quota.sh` is owner-run and read-only.
+
 ## Prohibitions
 
 - No push, no PR, no AWS calls from a working session; no `--no-verify`; no history rewrites.
