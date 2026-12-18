@@ -129,6 +129,16 @@ else
   echo "No URL found in the deploy output. Run: node scripts/warm-examples.mjs <production URL>"
 fi
 
+step "Live check (grade scan against $APP_URL)"
+if [ -n "$APP_URL" ]; then
+  # The warm step spent the per-IP limiter; wait for it to refill before the scan calls the API.
+  sleep 90
+  pnpm grade --live "$APP_URL" || echo "The live grade scan failed; the deploy stands. Read grade-out/summary.md."
+  [ ! -f grade-out/summary.md ] || cat grade-out/summary.md
+else
+  echo "No URL found. Run: pnpm grade --live <production URL>"
+fi
+
 step "Done. Finish the GitHub side with:"
 echo "  gh secret set AWS_DEPLOY_ROLE_ARN --repo $REPO --body '$deploy_role'"
 echo "  gh variable set AWS_REGION --repo $REPO --body '$REGION'"

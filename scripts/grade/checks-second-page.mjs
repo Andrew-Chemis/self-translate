@@ -5,6 +5,7 @@ import {
   checkSecurityHeaders,
   commitRecord,
   checkNumbersLive,
+  checkWorkedPairs,
   loadFacts,
   numbersRecord,
   gitShas,
@@ -482,7 +483,12 @@ export async function secondFetchTier({ base, live, readme, budget }) {
         : problems.join('; '),
     ),
   )
-  if (!live) return out
+  if (!live) {
+    out.push(
+      rec('H18', 'SKIP', '', '', 'live only: compares the static copy with the deployed examples'),
+    )
+    return out
+  }
   const health = await (await fetch(`${base}/api/health`)).json()
   const facts = await loadFacts(ROOT)
   out.push(numbersRecord(checkNumbersLive(health, facts, readme), true))
@@ -494,7 +500,29 @@ export async function secondFetchTier({ base, live, readme, budget }) {
   } catch (err) {
     out.push(rec('H12', 'WARN', 'not measured', 'same text and audio twice', String(err.message)))
   }
+  try {
+    out.push(await staticCopyMatchesLive(base, budget))
+  } catch (err) {
+    out.push(rec('H18', 'WARN', 'not measured', 'static copy matches live', String(err.message)))
+  }
   return out
+}
+
+/** H18: the examples are cached server side, so these requests make no model call. */
+async function staticCopyMatchesLive(base, budget) {
+  const { WORKED_PAIRS } = await import('../../shared/phrases.ts')
+  const natural = {}
+  for (const [lang, pair] of Object.entries(WORKED_PAIRS)) {
+    budget.spend('worked')
+    const res = await fetch(`${base}/api/examples`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ phraseId: pair.id, targetLang: lang }),
+    })
+    if (!res.ok) throw new Error(`/api/examples answered ${res.status} for ${lang}`)
+    natural[lang] = (await res.json()).natural
+  }
+  return checkWorkedPairs(WORKED_PAIRS, natural)
 }
 
 async function repeatableExamples(base, budget) {

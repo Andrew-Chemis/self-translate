@@ -38,10 +38,10 @@ export const BROWSER_IDS = [
   'H15',
 ]
 
-/** What a live run may spend: cached examples, typed translates and typed checks (about 1 cent). */
+/** What a live run may spend: cached examples, typed translates and typed checks (about 1 cent); the worked pairs are cached examples. */
 export function makeBudget({ voice = false, withVoicePath = voice } = {}) {
-  const max = { example: withVoicePath ? 3 : 2, translate: 1, check: 1, repeat: 2 }
-  const used = { example: 0, translate: 0, check: 0, repeat: 0 }
+  const max = { example: withVoicePath ? 3 : 2, translate: 1, check: 1, repeat: 2, worked: 2 }
+  const used = { example: 0, translate: 0, check: 0, repeat: 0, worked: 0 }
   return {
     used,
     max,
