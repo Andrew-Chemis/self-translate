@@ -35,21 +35,35 @@ async function authHeaders(anonymous: boolean): Promise<Record<string, string>> 
   return token ? { Authorization: `Bearer ${token}` } : {}
 }
 
+/** Above the server's own 60 s limit, so a slow answer still arrives and a lost one stops waiting. */
+export const REQUEST_TIMEOUT_MS = 65_000
+
 async function request<T>(
   path: string,
   { method = 'GET', body, anonymous = false }: RequestOptions = {},
 ): Promise<T> {
   let res: Response
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
   try {
     const headers: Record<string, string> = await authHeaders(anonymous)
     if (method === 'POST') headers['content-type'] = 'application/json'
     res = await fetch(path, {
       method,
       headers,
+      signal: controller.signal,
       ...(method === 'POST' ? { body: JSON.stringify(body) } : {}),
     })
   } catch {
-    throw new ApiRequestError('network', 0, 'Could not reach the server. Check your connection.')
+    throw new ApiRequestError(
+      'network',
+      0,
+      controller.signal.aborted
+        ? 'The server took too long to answer. Please try again.'
+        : 'Could not reach the server. Check your connection.',
+    )
+  } finally {
+    clearTimeout(timer)
   }
   if (!res.ok) {
     const parsed = (await res.json().catch(() => null)) as ApiErrorBody | null
