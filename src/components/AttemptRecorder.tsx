@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { LANGUAGES, MAX_RECORD_SECONDS, type LangCode } from '../../shared/languages.ts'
 import { scoreMatch, type MatchResult, type MatchTarget } from '../../shared/match.ts'
 import { getTranscribeUrl } from '../lib/api.ts'
-import type { PhraseAudio } from '../lib/audio.ts'
+import { audioErrorMessage, type PhraseAudio } from '../lib/audio.ts'
 import { transcribeAttempt } from '../lib/checkAttempt.ts'
 import { recordMatch } from '../lib/phrases.ts'
 import { micError } from '../lib/recorder.ts'
@@ -143,8 +143,8 @@ export function AttemptRecorder({
           el.currentTime = 0
           void el.play().catch(() => {})
         })
-      } catch {
-        setError('Your browser blocked playback. Tap play again.')
+      } catch (err) {
+        setError(audioErrorMessage(err))
       }
     })()
   }

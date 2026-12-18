@@ -35,5 +35,5 @@ export function friendlyMessage(
     return 'That is too large to save.'
   }
   if (/duplicate key|23505/.test(text)) return 'That already exists.'
-  return 'Something went wrong. Please try again.'
+  return FALLBACK
 }

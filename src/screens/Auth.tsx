@@ -1,5 +1,10 @@
 import { useState } from 'react'
-import { authErrorMessage, requestPasswordReset, type AuthError } from '../lib/account.ts'
+import {
+  MIN_PASSWORD_LENGTH,
+  authErrorMessage,
+  requestPasswordReset,
+  type AuthError,
+} from '../lib/account.ts'
 import { backend } from '../lib/backend.ts'
 import { Notice } from '../components/Notice.tsx'
 
@@ -110,7 +115,7 @@ export function Auth({
               type="password"
               autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'}
               required
-              minLength={8}
+              minLength={MIN_PASSWORD_LENGTH}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />

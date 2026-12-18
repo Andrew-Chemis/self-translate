@@ -77,7 +77,7 @@ export function createPhrase(
 /** `language` is a Transcribe code: en-US (the default) or a target language's. */
 export async function getTranscribeUrl(opts: {
   anonymous: boolean
-  language?: string
+  language?: string | undefined
 }): Promise<string> {
   const { url } = await request<{ url: string }>('/api/transcribe-url', {
     method: 'POST',

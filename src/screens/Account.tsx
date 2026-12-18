@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { UsageSummary } from '../../shared/types.ts'
 import {
+  MIN_PASSWORD_LENGTH,
   authErrorMessage,
   changePassword,
   requestAccountDeletion,
@@ -52,7 +53,7 @@ function ChangePassword() {
             type="password"
             autoComplete="new-password"
             required
-            minLength={8}
+            minLength={MIN_PASSWORD_LENGTH}
             value={next}
             onChange={(e) => setNext(e.target.value)}
           />

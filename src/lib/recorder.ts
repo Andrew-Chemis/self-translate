@@ -1,5 +1,6 @@
 import { decodeTranscribeMessage, encodeAudioEvent, TranscriptAccumulator } from './eventstream.ts'
 import { PcmChunker, PcmDownsampler, floatTo16BitPcm, TARGET_SAMPLE_RATE } from './pcm.ts'
+import { audioContextCtor } from './audioContext.ts'
 import { isTranscribeUrl } from './transcribeUrl.ts'
 
 export type RecorderErrorCode =
@@ -80,9 +81,7 @@ export class TranscribeRecorder {
    * resumed before the first await, which iOS Safari requires.
    */
   static async start(opts: RecorderOptions): Promise<TranscribeRecorder> {
-    const AudioCtx: typeof AudioContext | undefined =
-      window.AudioContext ??
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+    const AudioCtx = audioContextCtor()
     if (!AudioCtx || !navigator.mediaDevices?.getUserMedia || typeof WebSocket === 'undefined') {
       throw new RecorderError(
         'unsupported',
@@ -120,14 +119,7 @@ export class TranscribeRecorder {
           (err as Error).message || 'Could not start transcription.',
         )
       }
-      if (!isTranscribeUrl(url)) {
-        throw new RecorderError(
-          'url_failed',
-          'The server returned an unexpected transcription address.',
-        )
-      }
-
-      const socket = await openSocket(url)
+      const socket = await openTranscribeSocket(url)
       const recorder = new TranscribeRecorder(socket, opts, ctx.sampleRate)
       await recorder.attach(ctx, stream)
       return recorder
@@ -285,7 +277,14 @@ export class TranscribeRecorder {
   }
 }
 
-export function openSocket(url: string): Promise<WebSocket> {
+/** Opens the Transcribe socket, after checking the server sent an address that belongs to it. */
+export function openTranscribeSocket(url: string): Promise<WebSocket> {
+  if (!isTranscribeUrl(url)) {
+    throw new RecorderError(
+      'url_failed',
+      'The server returned an unexpected transcription address.',
+    )
+  }
   return new Promise((resolve, reject) => {
     const socket = new WebSocket(url)
     socket.binaryType = 'arraybuffer'

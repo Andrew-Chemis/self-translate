@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
 import { DIFFICULTIES, DIFFICULTY_LABELS, pickPhrases } from '../../shared/phrases.ts'
 import type { PhraseResult } from '../../shared/types.ts'
-import { ApiRequestError, getExample } from '../lib/api.ts'
+import { getExample } from '../lib/api.ts'
+import { errorCodeOf, errorMessage } from '../lib/errors.ts'
 import { PracticePanel } from '../components/PracticePanel.tsx'
 import { PhraseSession } from '../components/PhraseSession.tsx'
 import { Segmented } from '../components/Segmented.tsx'
@@ -55,14 +56,7 @@ export function TryIt({ targetLang, onSignUp }: { targetLang: LangCode; onSignUp
         }
       })
       .catch((err: unknown) =>
-        setFailure({
-          key,
-          message:
-            err instanceof ApiRequestError
-              ? err.message
-              : 'Something went wrong. Please try again.',
-          code: err instanceof ApiRequestError ? err.code : '',
-        }),
+        setFailure({ key, message: errorMessage(err), code: errorCodeOf(err) }),
       )
       .finally(() => inflight.current.delete(key))
   }, [key, activeId, targetLang, active, failed])

@@ -1,5 +1,7 @@
 import { backend, backendUrl } from './backend.ts'
 
+export const MIN_PASSWORD_LENGTH = 8
+
 export interface DeleteRequest {
   baseUrl: string
   token: string
@@ -70,7 +72,7 @@ export function authErrorMessage(error: AuthError, fallback: string): string {
     case 'INVALID_PASSWORD':
       return 'That current password is not right.'
     case 'PASSWORD_TOO_SHORT':
-      return 'Choose a longer password (at least 8 characters).'
+      return `Choose a longer password (at least ${MIN_PASSWORD_LENGTH} characters).`
     case 'INVALID_TOKEN':
       return 'This reset link has expired or was already used. Request a new one.'
     case 'INVALID_REDIRECT_URL':
