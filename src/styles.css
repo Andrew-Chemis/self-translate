@@ -354,6 +354,10 @@ textarea {
   letter-spacing: 0.01em;
   margin: 0;
 }
+/* Spanish has no ruby to make room for, so its fixed line height is tighter. */
+.target:lang(es) {
+  line-height: 1.4;
+}
 rt {
   font-size: 12px;
   font-weight: 400;
