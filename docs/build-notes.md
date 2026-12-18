@@ -176,3 +176,14 @@ Append-only. Facts only. Dates are 2026-12-16 unless stated.
 - oxfmt already covers md, json, css, html and yml (`pnpm exec oxfmt --check` reads 160 files).
 - Not run: a real screen reader, a real keyboard on a phone, forced-colours mode.
 - `scripts/warm-examples.mjs` now runs three requests at a time and waits 15 s only after a `rate_limited` 429; `scripts/verify.mjs` runs the read-only stages together (quick form about 3.5 s) and the screenshot suite beside `package`. Neither was run against AWS.
+
+## Redesign: ink, white and one indigo (2026-12-18)
+
+- Direction approved from `site-drafts/redesign`. Tokens in `src/styles.css`: white and near-black pages (no cream), `--surface-2` as the one filled surface (the stage), indigo `--brand` for the primary action and the playing word, green and red with soft fills only in grading. Radii are 6, 8 and 12 px; nothing is pill-shaped. States still change colour, background, outline and opacity only.
+- Selected segments are ink on white. Tabs and nav carry a 3 px bar that changes colour. At 900 px and up the header and the nav share one grid row (the DOM order is unchanged) and Try it is two columns.
+- Furigana: `shared/furigana.ts` trims the kana a word and its reading share and puts the rest in `ruby`/`rt`; where that leaves nothing it falls back to one ruby over the word. `.target` has a fixed 2.0 line height in every script and in Spanish, so the card height does not change on a script switch or Build up. A ruby word button is named from its content.
+- The record button is a 64 px bar with a microphone icon; the pulse is an opacity pulse on the icon. The grade icon box is always mounted (opacity 0 until graded). Marked words carry a tick or cross and a legend.
+- Try it opens with the headline, a static worked pair (`WORKED_PAIRS` in `shared/phrases.ts`, Japanese `b-water-please`) and the examples. Empty states with a next step: History, Review (nothing due) and Practice for a new user. Three axe states cover them.
+- Test assertions changed because the design moved things on purpose: `wrappedButtons` skips `rt` text (furigana sits above its base); the Say it spec reads the `dt` labels Meaning and Words recognised (a definition list replaced "Meaning:" lines); the Try it list spec reads `.caveat` (the paragraph moved below the examples). No tolerance was loosened.
+- The about page, index.html (no-JS view), manifest `theme_color`, icons and og.png use the new palette.
+- Unverified: the worked pair's Japanese matches the warmed `b-water-please` result only by assumption (run `node scripts/warm-examples.mjs <app URL>` after a deploy and compare); no real device, screen reader or iPhone Safari ruby rendering; the Say it record bar sits in the top half at 390x844 (centre y 286), so it is not in the thumb zone; only Try it's primary action is (y 671).
