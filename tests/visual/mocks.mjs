@@ -173,6 +173,7 @@ export async function makeEnv({
     speechDelay: 0,
     phrasesAudioFailed: false,
     transcribeUrlError: null,
+    transcribeUrlDelay: 0,
     phrasesDelay: 0,
     exampleDelay: 0,
     checkDelay: 0,
@@ -230,6 +231,7 @@ export async function makeEnv({
     json(r, costsFixture({ day: new Date().toISOString().slice(0, 10) })),
   )
   await page.route('**/api/transcribe-url', async (r) => {
+    if (state.transcribeUrlDelay) await sleep(state.transcribeUrlDelay)
     if (state.transcribeUrlError) {
       const [s, m, c] = state.transcribeUrlError
       return json(r, apiError(c, m), s)

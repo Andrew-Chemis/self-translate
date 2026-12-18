@@ -6,6 +6,7 @@ import { audioErrorMessage, type PhraseAudio } from '../lib/audio.ts'
 import { transcribeAttempt } from '../lib/checkAttempt.ts'
 import { recordMatch } from '../lib/phrases.ts'
 import { micError } from '../lib/recorder.ts'
+import { CheckIcon, PlayGlyph, PlayingBars } from './Icons.tsx'
 import { Dock } from './Dock.tsx'
 import { Notice } from './Notice.tsx'
 import { StatusLine } from './StatusLine.tsx'
@@ -27,6 +28,38 @@ function pickMimeType(): string | undefined {
 }
 
 const DEFAULT_RATE = () => 1
+
+/** Plays a media element from the start and resolves when it ends or is paused; rejects on an error. */
+function playToEnd(el: HTMLAudioElement, src: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const settle = (fail?: unknown) => {
+      el.removeEventListener('ended', onEnd)
+      el.removeEventListener('pause', onEnd)
+      el.removeEventListener('error', onFail)
+      if (fail === undefined) resolve()
+      else reject(fail)
+    }
+    const onEnd = () => settle()
+    const onFail = () => settle(new Error('The recording could not be played.'))
+    el.addEventListener('ended', onEnd)
+    el.addEventListener('pause', onEnd)
+    el.addEventListener('error', onFail)
+    el.src = src
+    el.currentTime = 0
+    el.play().catch((err: unknown) => settle(err))
+  })
+}
+
+function statusText(
+  state: State,
+  comparing: 'off' | 'attempt' | 'target',
+  checking: boolean,
+): string {
+  if (state === 'recording') return `Recording · up to ${MAX_RECORD_SECONDS} seconds`
+  if (comparing === 'attempt') return 'Playing your recording'
+  if (comparing === 'target') return 'Playing the target'
+  return checking ? 'Checking what you said' : ''
+}
 
 export function AttemptRecorder({
   getTarget,
@@ -60,6 +93,8 @@ export function AttemptRecorder({
   const streamRef = useRef<MediaStream | null>(null)
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const attemptRef = useRef<HTMLAudioElement | null>(null)
+  const compareRef = useRef(0)
+  const [comparing, setComparing] = useState<'off' | 'attempt' | 'target'>('off')
 
   useEffect(
     () => () => {
@@ -68,6 +103,14 @@ export function AttemptRecorder({
       if (url) URL.revokeObjectURL(url)
     },
     [url],
+  )
+
+  useEffect(
+    () => () => {
+      compareRef.current += 1
+      attemptRef.current?.pause()
+    },
+    [],
   )
 
   const stop = () => {
@@ -128,66 +171,86 @@ export function AttemptRecorder({
     }
   }
 
-  // Both elements are created and unlocked here, in the tap, before anything is awaited.
+  const stopCompare = () => {
+    compareRef.current += 1
+    attemptRef.current?.pause()
+    getTarget().stop()
+    setComparing('off')
+  }
+
+  // The target is unlocked in the tap; the attempt plays first, so it needs no unlock of its own.
   const compare = () => {
+    if (comparing !== 'off') return stopCompare()
     if (!url) return
     const target = getTarget()
     target.unlock()
     onCompare?.()
+    setError('')
+    const id = ++compareRef.current
     const el = (attemptRef.current ??= new Audio())
-    el.src = url
-    el.muted = true
-    const unlocking = el.play().catch(() => {})
+    const current = () => id === compareRef.current
     void (async () => {
-      await unlocking
-      el.pause()
-      el.muted = false
       try {
-        await target.play(getRate(), () => {
-          el.currentTime = 0
-          void el.play().catch(() => {})
-        })
+        setComparing('attempt')
+        await playToEnd(el, url)
+        if (!current()) return
+        setComparing('target')
+        await target.playSpan(null, getRate())
       } catch (err) {
-        setError(audioErrorMessage(err))
+        if (current()) setError(audioErrorMessage(err))
+      } finally {
+        if (current()) setComparing('off')
       }
     })()
   }
+
+  const status = statusText(state, comparing, heard.status === 'checking')
 
   return (
     <div className="attempt">
       <h2>Your turn</h2>
       <p className="muted small">Repeat it out loud, then listen back next to the target.</p>
       <Dock label="Record yourself" docked={dock}>
-        <div className="row">
+        <div className="attempt-actions">
           {state !== 'recording' ? (
-            <button className="btn" onClick={() => void start()}>
+            <button
+              className={state === 'recorded' ? 'btn' : 'btn span-all'}
+              onClick={() => void start()}
+            >
               {state === 'recorded' ? 'Record again' : 'Record yourself'}
             </button>
           ) : (
-            <button className="btn danger" onClick={stop}>
+            <button className="btn danger span-all" onClick={stop}>
               Stop
             </button>
           )}
           {state === 'recorded' && (
             <>
-              <button className="btn" onClick={compare}>
+              <button className="btn iconed" aria-pressed={comparing !== 'off'} onClick={compare}>
+                <span className="seg-icon" aria-hidden="true">
+                  {comparing === 'off' ? <PlayGlyph /> : <PlayingBars />}
+                </span>
                 Compare
               </button>
               {check && (
                 <button
-                  className="btn"
-                  disabled={heard.status === 'checking'}
-                  onClick={() => void checkAttempt()}
+                  className="btn iconed"
+                  aria-disabled={heard.status === 'checking'}
+                  onClick={() => heard.status !== 'checking' && void checkAttempt()}
                 >
-                  {heard.status === 'checking' ? 'Checking' : 'Check'}
+                  <span
+                    className={heard.status === 'checking' ? 'seg-icon pulsing' : 'seg-icon'}
+                    aria-hidden="true"
+                  >
+                    <CheckIcon />
+                  </span>
+                  Check
                 </button>
               )}
             </>
           )}
         </div>
-        <StatusLine>
-          {state === 'recording' ? `Recording · up to ${MAX_RECORD_SECONDS} seconds` : ''}
-        </StatusLine>
+        <StatusLine>{status}</StatusLine>
       </Dock>
       {error && <Notice kind="error">{error}</Notice>}
       <div aria-live="polite">

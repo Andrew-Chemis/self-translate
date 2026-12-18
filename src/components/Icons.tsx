@@ -51,3 +51,21 @@ export function MicIcon() {
     </svg>
   )
 }
+
+export function PlayGlyph() {
+  return (
+    <svg viewBox="0 0 14 14" width="14" height="14" focusable="false">
+      <path d="M3 1.5v11l9-5.5z" fill="currentColor" />
+    </svg>
+  )
+}
+
+export function PlayingBars() {
+  return (
+    <span className="bars">
+      <i />
+      <i />
+      <i />
+    </span>
+  )
+}

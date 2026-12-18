@@ -1057,6 +1057,38 @@ table.costs td {
 .dock-off {
   display: none;
 }
+/* Three equal columns that never wrap; a state changes colour and opacity only. */
+.attempt-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0 0;
+}
+.attempt-actions .btn {
+  padding: 0 6px;
+  min-width: 0;
+}
+.attempt-actions .span-all {
+  grid-column: 1 / -1;
+}
+.btn.iconed {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.seg-icon.pulsing {
+  animation: pulse 1.4s ease-in-out infinite;
+}
+.btn[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: progress;
+}
+@media (prefers-reduced-motion: reduce) {
+  .seg-icon.pulsing {
+    animation: none;
+  }
+}
 
 table.costs thead th {
   border-top: 0;

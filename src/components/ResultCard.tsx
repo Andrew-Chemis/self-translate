@@ -16,6 +16,7 @@ import {
 import type { SpeedMode } from '../lib/speed.ts'
 import { Notice } from './Notice.tsx'
 import { Ruby } from './Ruby.tsx'
+import { PlayGlyph, PlayingBars } from './Icons.tsx'
 import { MachineNote } from './MachineNote.tsx'
 import { Segmented } from './Segmented.tsx'
 import { StatusLine } from './StatusLine.tsx'
@@ -493,24 +494,6 @@ function SpeedPicker({
         {playing ? 'Playing' : ''}
       </output>
     </>
-  )
-}
-
-function PlayGlyph() {
-  return (
-    <svg viewBox="0 0 14 14" width="14" height="14" focusable="false">
-      <path d="M3 1.5v11l9-5.5z" fill="currentColor" />
-    </svg>
-  )
-}
-
-function PlayingBars() {
-  return (
-    <span className="bars">
-      <i />
-      <i />
-      <i />
-    </span>
   )
 }
 

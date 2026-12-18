@@ -1,0 +1,128 @@
+import assert from 'node:assert/strict'
+import { after, before, describe, it } from 'node:test'
+import { MOBILE, launch, makeEnv, openExample, shot, wrappedButtons } from './helpers.mjs'
+
+let browser
+before(async () => {
+  browser = await launch()
+})
+after(async () => {
+  await browser?.close()
+})
+
+const buttons = ['Record again', 'Compare', 'Check']
+
+async function boxes(e) {
+  return e.page.evaluate(() =>
+    [...document.querySelectorAll('.attempt-actions .btn')].map((b) => {
+      const r = b.getBoundingClientRect()
+      return [r.x, r.y, r.width, r.height].map((n) => Math.round(n * 10) / 10)
+    }),
+  )
+}
+
+async function record(e) {
+  await e.page.getByRole('button', { name: 'Record yourself' }).click()
+  await e.page.getByText('Recording ·').waitFor()
+  await e.page.waitForTimeout(800)
+  await e.page.getByRole('button', { name: 'Stop' }).click()
+  await e.page.getByRole('button', { name: 'Compare' }).waitFor()
+}
+
+for (const size of [MOBILE, { ...MOBILE, w: 320, h: 640 }]) {
+  describe(`Your turn at ${size.w}x${size.h}`, () => {
+    let e
+    before(async () => {
+      e = await makeEnv({ browser, ...size })
+      await openExample(e)
+      await record(e)
+    })
+    after(async () => e.close())
+
+    const status = () => e.page.locator('.dock .status-line').innerText()
+
+    it('lays the three buttons in one row inside the dock, at 44 px', async () => {
+      const dock = await e.rect('.dock')
+      const found = await boxes(e)
+      assert.equal(found.length, 3)
+      assert.deepEqual(
+        await e.page
+          .locator('.attempt-actions .btn')
+          .evaluateAll((els) => els.map((b) => b.textContent.trim())),
+        buttons,
+      )
+      for (const [x, y, w, h] of found) {
+        assert.equal(y, found[0][1], 'one row')
+        assert.ok(h >= 44 && w >= 44)
+        assert.ok(x >= dock.x && x + w <= dock.x + dock.w && y + h <= dock.y + dock.h)
+      }
+      assert.equal(new Set(found.map((b) => b[2])).size, 1, 'equal columns')
+      assert.deepEqual(await wrappedButtons(e.page), [])
+      if (size.w === MOBILE.w) await shot(e, 'attempt-recorded')
+    })
+
+    it('plays the recording, then the target, and keeps every box still', async () => {
+      const rest = await boxes(e)
+      await e.page.evaluate(() => {
+        window.played = []
+        window.seen = []
+        const line = document.querySelector('.dock .status-line')
+        new MutationObserver(() => window.seen.push(line.textContent)).observe(line, {
+          childList: true,
+          characterData: true,
+          subtree: true,
+        })
+        const play = HTMLMediaElement.prototype.play
+        HTMLMediaElement.prototype.play = function () {
+          if (this.src.startsWith('blob:')) window.played.push(this.src)
+          return play.call(this)
+        }
+      })
+      await e.page.getByRole('button', { name: 'Compare' }).click()
+      await e.page.getByText('Playing your recording').waitFor()
+      assert.deepEqual(await boxes(e), rest, 'unchanged while your recording plays')
+      assert.equal(
+        await e.page.getByRole('button', { name: 'Compare' }).getAttribute('aria-pressed'),
+        'true',
+      )
+      if (size.w === MOBILE.w) await shot(e, 'attempt-comparing')
+      await e.page.getByText('Playing the target').waitFor()
+      assert.deepEqual(await boxes(e), rest, 'unchanged while the target plays')
+      await e.page.waitForFunction(() => window.seen.length >= 3)
+      await e.page.waitForFunction(() => !document.querySelector('.dock .status-line').textContent)
+      const seen = await e.page.evaluate(() => window.seen.filter(Boolean))
+      assert.deepEqual(seen, ['Playing your recording', 'Playing the target'])
+      const played = await e.page.evaluate(() => window.played)
+      assert.equal(played.length, 2, 'the recording and the target each played once')
+      assert.notEqual(played[0], played[1])
+      assert.deepEqual(await boxes(e), rest, 'unchanged after')
+      assert.equal(await e.page.locator('[role=alert]').count(), 0)
+    })
+
+    it('stops when Compare is tapped again', async () => {
+      await e.page.getByRole('button', { name: 'Compare' }).click()
+      await e.page.getByText('Playing your recording').waitFor()
+      await e.page.getByRole('button', { name: 'Compare' }).click()
+      await e.page.waitForFunction(() => !document.querySelector('.dock .status-line').textContent)
+      await e.page.waitForTimeout(400)
+      assert.equal(await status(), '')
+    })
+
+    it('keeps its box while checking', async () => {
+      const rest = await boxes(e)
+      e.state.transcribeUrlDelay = 1200
+      await e.page.getByRole('button', { name: 'Check', exact: true }).click()
+      await e.page.getByText('Checking what you said').waitFor()
+      assert.deepEqual(await boxes(e), rest, 'unchanged while checking')
+      assert.equal(
+        await e.page.getByRole('button', { name: 'Check', exact: true }).innerText(),
+        'Check',
+      )
+      if (size.w === MOBILE.w) await shot(e, 'attempt-checking')
+      await e.page.getByText('Heard as').waitFor()
+      assert.equal(await status(), '')
+      assert.deepEqual(await boxes(e), rest, 'unchanged after')
+      assert.deepEqual(await wrappedButtons(e.page), [])
+    })
+  })
+}
