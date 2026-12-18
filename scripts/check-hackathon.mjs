@@ -5,6 +5,7 @@
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { parseArgs } from 'node:util'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { repoChecks } from './grade/checks-repo.mjs'
 import { ROOT, SKIP_SCAN, readText, repoFiles, scanText } from './lib/repo.mjs'
@@ -188,7 +189,7 @@ export function graderProblems() {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const final = process.argv.includes('--final')
+  const { final } = parseArgs({ options: { final: { type: 'boolean', default: false } } }).values
   const problems = []
   const warnings = []
   problems.push(...checkLicense(read('LICENSE')))

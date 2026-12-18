@@ -1,22 +1,28 @@
 #!/usr/bin/env node
-// Fills the server's example store: one POST /api/examples per phrase id and language,
-// sequentially, with a short delay so the per-IP limit (20 a minute by default) is not hit.
-// Usage: node scripts/warm-examples.mjs <baseUrl> [--delay-ms 3200] [--langs ja,es]
+// Fills the server's example store: one POST /api/examples per phrase id and language, three at
+// a time. A 429 is the per-IP limit (20 a minute by default): that call waits and retries once.
+// Usage: node scripts/warm-examples.mjs <baseUrl> [--langs ja,es]
+import { parseArgs } from 'node:util'
 import { LANG_CODES } from '../shared/languages.ts'
 import { SAMPLE_PHRASES } from '../shared/phrases.ts'
 
-const args = process.argv.slice(2)
-const flag = (name, fallback) => {
-  const at = args.indexOf(name)
-  return at >= 0 ? args[at + 1] : fallback
-}
-const baseUrl = args.find((a, i) => !a.startsWith('--') && !args[i - 1]?.startsWith('--'))
-if (!baseUrl) {
-  console.error('Usage: node scripts/warm-examples.mjs <baseUrl> [--delay-ms 3200] [--langs ja,es]')
+const USAGE = 'Usage: node scripts/warm-examples.mjs <baseUrl> [--langs ja,es]'
+const CONCURRENCY = 3
+const RATE_LIMIT_WAIT_MS = 15_000
+
+let parsed
+try {
+  parsed = parseArgs({ allowPositionals: true, options: { langs: { type: 'string' } } })
+} catch (err) {
+  console.error(`${err.message}\n${USAGE}`)
   process.exit(2)
 }
-const delayMs = Number(flag('--delay-ms', '3200'))
-const langs = flag('--langs', LANG_CODES.join(',')).split(',')
+const [baseUrl] = parsed.positionals
+if (!baseUrl) {
+  console.error(USAGE)
+  process.exit(2)
+}
+const langs = (parsed.values.langs ?? LANG_CODES.join(',')).split(',')
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 async function warmOne(phraseId, targetLang) {
@@ -27,33 +33,41 @@ async function warmOne(phraseId, targetLang) {
     signal: AbortSignal.timeout(60_000),
   })
   const body = await res.json().catch(() => ({}))
-  if (!res.ok) return { ok: false, status: res.status, code: body.code ?? body.error ?? '' }
+  if (!res.ok) return { ok: false, status: res.status, code: body.error?.code ?? body.code ?? '' }
   if (body.audio_failed) return { ok: false, status: res.status, code: 'audio_failed' }
   return { ok: true, status: res.status }
 }
 
-const results = []
-let first = true
-for (const targetLang of langs) {
-  for (const phrase of SAMPLE_PHRASES) {
-    if (!first) await sleep(delayMs)
-    first = false
-    let outcome
-    try {
-      outcome = await warmOne(phrase.id, targetLang)
-      if (!outcome.ok && outcome.status === 429 && outcome.code === 'rate_limited') {
-        await sleep(15_000)
-        outcome = await warmOne(phrase.id, targetLang)
-      }
-    } catch (err) {
-      outcome = { ok: false, status: 0, code: err instanceof Error ? err.name : 'error' }
+async function warm(phraseId, targetLang) {
+  try {
+    let outcome = await warmOne(phraseId, targetLang)
+    if (outcome.status === 429 && outcome.code === 'rate_limited') {
+      await sleep(RATE_LIMIT_WAIT_MS)
+      outcome = await warmOne(phraseId, targetLang)
     }
-    results.push({ phraseId: phrase.id, targetLang, ...outcome })
-    console.log(
-      `${outcome.ok ? 'ok  ' : 'FAIL'} ${targetLang} ${phrase.id}${outcome.ok ? '' : ` (${outcome.status} ${outcome.code})`}`,
-    )
+    return outcome
+  } catch (err) {
+    return { ok: false, status: 0, code: err instanceof Error ? err.name : 'error' }
   }
 }
+
+const jobs = langs.flatMap((targetLang) =>
+  SAMPLE_PHRASES.map((phrase) => ({ phraseId: phrase.id, targetLang })),
+)
+const results = []
+let next = 0
+await Promise.all(
+  Array.from({ length: CONCURRENCY }, async () => {
+    while (next < jobs.length) {
+      const job = jobs[next++]
+      const outcome = await warm(job.phraseId, job.targetLang)
+      results.push({ ...job, ...outcome })
+      console.log(
+        `${outcome.ok ? 'ok  ' : 'FAIL'} ${job.targetLang} ${job.phraseId}${outcome.ok ? '' : ` (${outcome.status} ${outcome.code})`}`,
+      )
+    }
+  }),
+)
 
 const failed = results.filter((r) => !r.ok)
 console.log(`\nWarmed ${results.length - failed.length} of ${results.length} examples.`)

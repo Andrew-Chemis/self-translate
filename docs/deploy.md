@@ -29,11 +29,11 @@ Node.js 24+. Scripts: `dev`, `dev:server`, `build`, `package` (the adapter build
 
 ### Checks before every push
 
-`pnpm verify --quick` runs while you work and `pnpm verify` (about 26 s) before every push, cheapest stage first, stopping at the first failure: format, lint, typecheck, unit tests, build, package, `cfn-lint` on `infra/bootstrap.yaml` (skipped when the binary is missing), the no-trailing-comma check on `amplify.jsonc`, a scan for secrets, account IDs and email addresses, the hackathon-rules check (`scripts/check-hackathon.mjs`), the prose check (`scripts/check-prose.mjs`: history phrasing, filler and emojis in tracked `.md` and `.html`) and the screenshot suite in `tests/visual/`. `--quick` skips build, package and the screenshot suite. `pnpm install` points git at `.githooks/`, whose pre-push hook runs `verify --quick` with no network access.
+`pnpm verify --quick` runs while you work and `pnpm verify` (about 24 s) before every push, the independent stages side by side, reported in stage order, stopping at the first failure: format, lint, typecheck, unit tests, build, package, `cfn-lint` on `infra/bootstrap.yaml` (skipped when the binary is missing), the no-trailing-comma check on `amplify.jsonc`, a scan for secrets, account IDs and email addresses, the hackathon-rules check (`scripts/check-hackathon.mjs`), the prose check (`scripts/check-prose.mjs`: history phrasing, filler and emojis in tracked `.md` and `.html`) and the screenshot suite in `tests/visual/`. `--quick` skips build, package and the screenshot suite. `pnpm install` points git at `.githooks/`, whose pre-push hook runs `verify --quick` with no network access.
 
 The screenshot suite serves the built `dist/` with `vite preview` and drives it with the Playwright library and a committed mock layer (`tests/visual/mocks.mjs`: backend, Transcribe socket, microphone and a silent MP3 made in code). It needs no `@playwright/test` and downloads no browser: it uses the pre-installed Playwright (set `PLAYWRIGHT_MODULE` to its path if it is not found). Its gate is geometric assertions (nothing moves while a sentence plays, the card keeps its height through Build up, no wrapped button text, layout shift under 0.01); screenshots are written to the ignored `tests/visual/out/`.
 
-After a deploy, `node scripts/warm-examples.mjs <app URL>` fills the example store (every sample phrase, both languages, sequentially); `scripts/first-deploy.sh` runs it at the end.
+After a deploy, `node scripts/warm-examples.mjs <app URL>` fills the example store (every sample phrase, both languages, three at a time); `scripts/first-deploy.sh` runs it at the end.
 
 ## Deploy your own
 

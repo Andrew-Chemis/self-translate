@@ -4,17 +4,21 @@ import { fileURLToPath } from 'node:url'
 
 export const ROOT = fileURLToPath(new URL('../../', import.meta.url))
 
+/** Runs git and returns its stdout; a failure throws with git's stderr on the error. */
+export function git(args, cwd = ROOT) {
+  return execFileSync('git', args, {
+    cwd,
+    encoding: 'utf8',
+    maxBuffer: 1 << 28,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+}
+
 /** Tracked files plus new files not yet ignored, so a secret is caught before it is added. */
 export function repoFiles() {
-  const out = execFileSync(
-    'git',
-    ['ls-files', '-z', '--cached', '--others', '--exclude-standard'],
-    {
-      cwd: ROOT,
-      encoding: 'utf8',
-    },
-  )
-  return out.split('\0').filter(Boolean)
+  return git(['ls-files', '-z', '--cached', '--others', '--exclude-standard'])
+    .split('\0')
+    .filter(Boolean)
 }
 
 const BINARY = /\.(png|jpe?g|gif|webp|ico|mp3|woff2?|pdf|zip|gz)$/i

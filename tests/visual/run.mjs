@@ -7,8 +7,8 @@ import { availableParallelism } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { available } from './playwright.mjs'
 import { freePort, startPreview } from './preview.mjs'
+import { ROOT } from '../../scripts/lib/repo.mjs'
 
-const root = fileURLToPath(new URL('../../', import.meta.url))
 const specDir = fileURLToPath(new URL('.', import.meta.url))
 const PORT = process.env.VISUAL_PORT ?? (await freePort())
 
@@ -16,7 +16,7 @@ if (!available) {
   console.log('SKIP visual: the playwright library was not found (set PLAYWRIGHT_MODULE).')
   process.exit(0)
 }
-if (!existsSync(`${root}dist/index.html`)) {
+if (!existsSync(`${ROOT}dist/index.html`)) {
   console.error('dist/ is missing: run `pnpm run build` first.')
   process.exit(1)
 }
@@ -35,7 +35,7 @@ const test = spawn(
     '--test-timeout=120000',
     ...specs,
   ],
-  { cwd: root, stdio: 'inherit', env: { ...process.env, VISUAL_BASE_URL: base } },
+  { cwd: ROOT, stdio: 'inherit', env: { ...process.env, VISUAL_BASE_URL: base } },
 )
 test.on('exit', (code) => {
   stop()

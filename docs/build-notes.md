@@ -175,3 +175,4 @@ Append-only. Facts only. Dates are 2026-12-16 unless stated.
 - Status text that was `role="status"` on a span or paragraph is now an `output` element (same live region, enforced by jsx-a11y). `output` is `display: block` globally.
 - oxfmt already covers md, json, css, html and yml (`pnpm exec oxfmt --check` reads 160 files).
 - Not run: a real screen reader, a real keyboard on a phone, forced-colours mode.
+- `scripts/warm-examples.mjs` now runs three requests at a time and waits 15 s only after a `rate_limited` 429; `scripts/verify.mjs` runs the read-only stages together (quick form about 3.5 s) and the screenshot suite beside `package`. Neither was run against AWS.

@@ -1,9 +1,7 @@
 // Starts `vite preview` on a free port for the screenshot suite and `pnpm grade`.
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:net'
-import { fileURLToPath } from 'node:url'
-
-const root = fileURLToPath(new URL('../../', import.meta.url))
+import { ROOT } from '../../scripts/lib/repo.mjs'
 
 /** A free port, so a leftover preview server or a parallel run cannot collide. */
 export const freePort = () =>
@@ -21,7 +19,7 @@ export async function startPreview(port) {
   const child = spawn(
     process.execPath,
     [
-      `${root}node_modules/vite/bin/vite.js`,
+      `${ROOT}node_modules/vite/bin/vite.js`,
       'preview',
       '--port',
       port,
@@ -29,7 +27,7 @@ export async function startPreview(port) {
       '--host',
       'localhost',
     ],
-    { cwd: root, stdio: ['ignore', 'ignore', 'inherit'] },
+    { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] },
   )
   let stopped = false
   const stop = () => {

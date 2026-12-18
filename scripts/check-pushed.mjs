@@ -2,13 +2,10 @@
 // Pre-push: scans the added lines of every commit being pushed, so a secret that a later commit
 // removed (and the working-tree scan therefore no longer sees) still blocks the push. Reads git's
 // ref pairs from stdin: `<local ref> <local sha> <remote ref> <remote sha>`.
-import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { ROOT, SKIP_SCAN, scanText } from './lib/repo.mjs'
+import { ROOT, SKIP_SCAN, git, scanText } from './lib/repo.mjs'
 
 const ZERO = /^0+$/
-
-const git = (args, cwd) => execFileSync('git', args, { cwd, encoding: 'utf8', maxBuffer: 1 << 28 })
 
 function hasRef(ref, cwd) {
   try {

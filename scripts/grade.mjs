@@ -9,8 +9,18 @@
 //   pnpm grade --judge bedrock --profile <p> [--judge-model <id>]   runs that pack on your machine (about 2 cents)
 // Writes grade-out/report.json (one record per check), summary.md and meta.json. Exits 0 unless --strict.
 import { spawnSync } from 'node:child_process'
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { parseArgs } from 'node:util'
 import { fileURLToPath } from 'node:url'
+import { ROOT } from './lib/repo.mjs'
 import { MANUAL, absoluteLinks, repoChecks, rec } from './grade/checks-repo.mjs'
 import {
   BROWSER_IDS,
@@ -21,23 +31,31 @@ import {
   makeDeadline,
 } from './grade/checks-page.mjs'
 
-const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const OUT = `${ROOT}grade-out/`
-const argv = process.argv.slice(2)
-const flag = (name) => argv.includes(name)
-const option = (name) => {
-  const i = argv.indexOf(name)
-  return i >= 0 ? argv[i + 1] : undefined
-}
-const liveUrl = option('--live')?.replace(/\/$/, '')
-if (flag('--live') && !liveUrl) {
-  console.error(
-    '--live needs a URL, for example: pnpm grade --live https://self-translate.amplify.app',
-  )
+const isMain = process.argv[1] === fileURLToPath(import.meta.url)
+let cli
+try {
+  // Imported by the tests, the script has no command line of its own.
+  cli = parseArgs({
+    args: isMain ? process.argv.slice(2) : [],
+    options: {
+      live: { type: 'string' },
+      real: { type: 'boolean' },
+      voice: { type: 'boolean' },
+      strict: { type: 'boolean' },
+      'judge-pack': { type: 'boolean' },
+      judge: { type: 'string' },
+      profile: { type: 'string' },
+      'judge-model': { type: 'string' },
+    },
+  }).values
+} catch (err) {
+  console.error(`${err.message}\nFor example: pnpm grade --live https://self-translate.amplify.app`)
   process.exit(2)
 }
-const strict = flag('--strict')
-const voice = flag('--voice')
+const liveUrl = cli.live?.replace(/\/$/, '')
+const strict = Boolean(cli.strict)
+const voice = Boolean(cli.voice)
 const SOFT_MS = liveUrl ? 90_000 : 60_000
 const HARD_MS = 110_000
 
@@ -188,7 +206,7 @@ async function loadPlaywright() {
 }
 
 async function pageRecords({ url, deadline, budget }) {
-  const dryRun = !url || (isLocalUrl(url) && !flag('--real'))
+  const dryRun = !url || (isLocalUrl(url) && !cli.real)
   let preview = null
   let base = url
   if (!url) {
@@ -277,7 +295,7 @@ function judgeOnBedrock(dir, profile, modelId) {
         `## ${f}\n\n${readFileSync(`${dir}${f === 'prompt' ? 'prompt.md' : f + '.md'}`, 'utf8')}`,
     )
     .join('\n\n')
-  const shots = existsSync(`${dir}screens`) ? readdirSyncSafe(`${dir}screens`) : []
+  const shots = existsSync(`${dir}screens`) ? readdirSync(`${dir}screens`).toSorted() : []
   const content = [
     { text },
     ...shots.map((f) => ({
@@ -317,14 +335,11 @@ function judgeOnBedrock(dir, profile, modelId) {
   console.log(answer)
   return 0
 }
-const readdirSyncSafe = (d) =>
-  spawnSync('ls', [d], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean)
-
 async function main() {
-  if (flag('--judge-pack') || flag('--judge')) {
+  if (cli['judge-pack'] || cli.judge !== undefined) {
     const dir = await judgePack()
-    if (flag('--judge')) {
-      if (option('--judge') !== 'bedrock' || !option('--profile')) {
+    if (cli.judge !== undefined) {
+      if (cli.judge !== 'bedrock' || !cli.profile) {
         console.error(
           'usage: pnpm grade --judge bedrock --profile <aws-profile> [--judge-model <id>]',
         )
@@ -333,8 +348,8 @@ async function main() {
       process.exit(
         judgeOnBedrock(
           dir,
-          option('--profile'),
-          option('--judge-model') ?? 'us.anthropic.claude-haiku-4-5-20251001-v1:0',
+          cli.profile,
+          cli['judge-model'] ?? 'us.anthropic.claude-haiku-4-5-20251001-v1:0',
         ),
       )
     }
@@ -344,12 +359,12 @@ async function main() {
   // The mocked voice path (local and dry runs) opens a third example; a real live run does so only with --voice.
   const budget = makeBudget({
     voice,
-    withVoicePath: voice || !liveUrl || (isLocalUrl(liveUrl) && !flag('--real')),
+    withVoicePath: voice || !liveUrl || (isLocalUrl(liveUrl) && !cli.real),
   })
   let mode = 'local (repo checks and the mocked dist)'
   if (liveUrl) {
     mode =
-      isLocalUrl(liveUrl) && !flag('--real')
+      isLocalUrl(liveUrl) && !cli.real
         ? `dry run against ${liveUrl} (mock layer, no spend)`
         : `live ${liveUrl}${voice ? ' with voice' : ''}`
   }
@@ -393,4 +408,4 @@ async function main() {
   process.exit(strict && failures ? 1 : 0)
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) await main()
+if (isMain) await main()

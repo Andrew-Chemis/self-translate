@@ -1,17 +1,40 @@
 #!/usr/bin/env node
-// The check every change passes before it is pushed. Cheapest stage first, stops at the first
-// failure. `--quick` skips build, package and the screenshot suite. Needs no network access.
+// The check every change passes before it is pushed. Independent stages run side by side and are
+// reported in stage order; the first failure in that order stops the run. `--quick` skips build,
+// package and the screenshot suite. Needs no network access.
 import { spawn, spawnSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { delimiter } from 'node:path'
+import { parseArgs } from 'node:util'
 import { ROOT } from './lib/repo.mjs'
 
-const quick = process.argv.includes('--quick')
+const { quick } = parseArgs({ options: { quick: { type: 'boolean', default: false } } }).values
 const pkg = JSON.parse(readFileSync(`${ROOT}package.json`, 'utf8'))
 const env = {
   ...process.env,
   PATH: `${ROOT}node_modules/.bin${delimiter}${process.env.PATH}`,
   CI: '1',
+}
+
+const running = new Set()
+
+/** Runs a command with its output captured, so stages that overlap do not interleave. */
+function run(cmd, args) {
+  return new Promise((resolve) => {
+    const child = spawn(cmd, args, { cwd: ROOT, env })
+    running.add(child)
+    let output = ''
+    child.stdout.on('data', (d) => (output += d))
+    child.stderr.on('data', (d) => (output += d))
+    child.on('error', () => {
+      running.delete(child)
+      resolve({ code: 1, output: `${output}${cmd} could not start\n` })
+    })
+    child.on('close', (code) => {
+      running.delete(child)
+      resolve({ code: code ?? 1, output })
+    })
+  })
 }
 
 /** Runs a package.json script string without pnpm, so a hook never reaches for the network. */
@@ -21,77 +44,65 @@ const node =
   () =>
     run(process.execPath, [`${ROOT}${file}`, ...args])
 
-function run(cmd, args) {
-  return spawnSync(cmd, args, { cwd: ROOT, env, stdio: 'inherit' }).status ?? 1
-}
-
-/** cfn-lint is a separate Python process that only reads one file, so it runs beside the first stages. */
-function startCfnLint() {
+function cfnLint() {
   const probe = spawnSync('cfn-lint', ['--version'], { env, stdio: 'ignore' })
-  if (probe.error || probe.status !== 0) return Promise.resolve({ skipped: true })
-  return new Promise((resolve) => {
-    const child = spawn('cfn-lint', ['infra/bootstrap.yaml'], { cwd: ROOT, env })
-    let output = ''
-    child.stdout.on('data', (d) => (output += d))
-    child.stderr.on('data', (d) => (output += d))
-    child.on('error', () => resolve({ code: 1, output: 'cfn-lint could not start' }))
-    child.on('close', (code) => resolve({ code: code ?? 1, output }))
-  })
-}
-const cfnResult = startCfnLint()
-
-async function cfnLint() {
-  const result = await cfnResult
-  if (result.skipped) {
-    console.log('SKIP cfn-lint: the binary is not installed (pip install cfn-lint).')
-    return 0
+  if (probe.error || probe.status !== 0) {
+    return Promise.resolve({
+      code: 0,
+      output: 'SKIP cfn-lint: the binary is not installed (pip install cfn-lint).\n',
+    })
   }
-  if (result.output) process.stdout.write(result.output)
-  return result.code
+  return run('cfn-lint', ['infra/bootstrap.yaml'])
 }
 
 function visual() {
   if (!existsSync(`${ROOT}dist/index.html`)) {
-    console.error('dist/ is missing: the build stage did not run.')
-    return 1
+    return Promise.resolve({ code: 1, output: 'dist/ is missing: the build stage did not run.\n' })
   }
   return run(process.execPath, [`${ROOT}tests/visual/run.mjs`])
 }
 
+// A stage starts when its phase does; stages of one phase run together, phases run in order.
+// `full` stages are skipped by --quick.
 const stages = [
-  ['format:check', script('format:check')],
-  ['lint', script('lint')],
-  ['typecheck', script('typecheck')],
-  ['unit tests', script('test')],
-  ['build', script('build'), 'full'],
-  ['package', script('package'), 'full'],
-  ['cfn-lint infra/bootstrap.yaml', cfnLint],
-  ['amplify.jsonc trailing commas', node('scripts/check-jsonc.mjs')],
-  ['secrets, account IDs, emails', node('scripts/check-secrets.mjs')],
-  ['hackathon rules', node('scripts/check-hackathon.mjs')],
-  ['prose: history, filler, emojis', node('scripts/check-prose.mjs')],
-  ['screenshot suite', visual, 'full'],
+  { name: 'format:check', start: script('format:check'), phase: 1 },
+  { name: 'lint', start: script('lint'), phase: 1 },
+  { name: 'typecheck', start: script('typecheck'), phase: 1 },
+  { name: 'unit tests', start: script('test'), phase: 1 },
+  { name: 'cfn-lint infra/bootstrap.yaml', start: cfnLint, phase: 1 },
+  { name: 'amplify.jsonc trailing commas', start: node('scripts/check-jsonc.mjs'), phase: 1 },
+  { name: 'secrets, account IDs, emails', start: node('scripts/check-secrets.mjs'), phase: 1 },
+  { name: 'hackathon rules', start: node('scripts/check-hackathon.mjs'), phase: 1 },
+  { name: 'prose: history, filler, emojis', start: node('scripts/check-prose.mjs'), phase: 1 },
+  { name: 'build', start: script('build'), phase: 2, full: true },
+  { name: 'package', start: script('package'), phase: 3, full: true },
+  { name: 'screenshot suite', start: visual, phase: 3, full: true },
 ]
 
 const started = Date.now()
 const timings = []
-for (const [i, [name, fn, scope]] of stages.entries()) {
-  const label = `[${i + 1}/${stages.length}] ${name}`
-  if (quick && scope === 'full') {
-    console.log(`\n${label}: skipped by --quick`)
-    continue
+const seconds = (since) => ((Date.now() - since) / 1000).toFixed(1)
+
+for (const phase of [1, 2, 3]) {
+  const members = stages.map((stage, i) => ({ ...stage, i })).filter((s) => s.phase === phase)
+  const launched = members.map((s) => {
+    if (quick && s.full) return Promise.resolve({ skipped: true })
+    const t0 = Date.now()
+    return s.start().then((result) => ({ ...result, took: seconds(t0) }))
+  })
+  for (const [k, s] of members.entries()) {
+    const { code, output, took, skipped } = await launched[k]
+    console.log(`\n[${s.i + 1}/${stages.length}] ${s.name}${skipped ? ': skipped by --quick' : ''}`)
+    if (skipped) continue
+    if (output) process.stdout.write(output.endsWith('\n') ? output : `${output}\n`)
+    if (code !== 0) {
+      for (const child of running) child.kill()
+      console.error(`\nverify FAILED at stage ${s.i + 1} (${s.name}) after ${took}s.`)
+      process.exit(code)
+    }
+    timings.push(`${s.name}: ${took}s`)
   }
-  console.log(`\n${label}`)
-  const t0 = Date.now()
-  const code = await fn()
-  const seconds = ((Date.now() - t0) / 1000).toFixed(1)
-  if (code !== 0) {
-    console.error(`\nverify FAILED at stage ${i + 1} (${name}) after ${seconds}s.`)
-    process.exit(code)
-  }
-  timings.push(`${name}: ${seconds}s`)
 }
-console.log(
-  `\nverify passed${quick ? ' (--quick)' : ''} in ${((Date.now() - started) / 1000).toFixed(1)}s`,
-)
+
+console.log(`\nverify passed${quick ? ' (--quick)' : ''} in ${seconds(started)}s`)
 console.log(timings.map((t) => `  ${t}`).join('\n'))
