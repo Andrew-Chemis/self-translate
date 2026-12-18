@@ -3,8 +3,34 @@ import { ApiError, logProviderError } from '../errors.ts'
 /** The slice of the Anthropic SDK that the services use, so tests can inject a fake. */
 export interface MessagesClient {
   messages: {
-    create(params: Record<string, unknown>): Promise<MessageLike>
+    create(params: Record<string, unknown>, options?: RequestOptions): Promise<MessageLike>
   }
+}
+
+/** Per-request overrides the Anthropic SDK accepts as its second argument. */
+export interface RequestOptions {
+  timeout?: number
+  maxRetries?: number
+}
+
+/** Platform limit on one function invocation. */
+export const FUNCTION_LIMIT_MS = 60_000
+/** Time for one SDK request before it is abandoned. */
+export const MODEL_TIMEOUT_MS = 20_000
+/** Most SDK-level retries per request, before the deadline trims them. */
+export const MODEL_MAX_RETRIES = 1
+/** Time kept back for the Polly call that follows a translation. */
+export const SPEECH_BUDGET_MS = 25_000
+
+/** Whether a second parse attempt still leaves one full model call and the speech budget. */
+export function canRetryParse(remainingMs: number): boolean {
+  return remainingMs >= MODEL_TIMEOUT_MS + SPEECH_BUDGET_MS
+}
+
+/** SDK retries that fit after the first try, with the speech budget kept back. */
+export function sdkRetriesFor(remainingMs: number): number {
+  const tries = Math.floor((remainingMs - SPEECH_BUDGET_MS) / MODEL_TIMEOUT_MS)
+  return Math.max(0, Math.min(MODEL_MAX_RETRIES, tries - 1))
 }
 
 export interface MessageLike {
@@ -21,6 +47,8 @@ interface ModelCall<T> {
   parse(text: string): T
   /** Parse failures are retried until this many attempts have been made. */
   attempts: number
+  /** Epoch ms by which the whole function must finish; defaults to the limit from now. */
+  deadline?: number
   /** User-facing text for each failure. */
   messages: { unavailable: string; refused: string; incomplete: string; unreadable: string }
 }
@@ -33,14 +61,18 @@ function logUsage(scope: string, message: MessageLike) {
   }
 }
 
-/** Retries only when the output cannot be parsed; provider errors and refusals are final. */
+/** Retries only when the output cannot be parsed and the deadline leaves room; provider errors and refusals are final. */
 export async function callModel<T>(client: MessagesClient, call: ModelCall<T>): Promise<T> {
   const { scope, messages } = call
+  const deadline = call.deadline ?? Date.now() + FUNCTION_LIMIT_MS
   for (let attempt = 1; ; attempt++) {
     let message: MessageLike
     try {
       // oxlint-disable-next-line eslint/no-await-in-loop -- a retry must wait for the failed attempt
-      message = await client.messages.create(call.request)
+      message = await client.messages.create(call.request, {
+        timeout: MODEL_TIMEOUT_MS,
+        maxRetries: sdkRetriesFor(deadline - Date.now()),
+      })
     } catch (err) {
       logProviderError(scope, err)
       throw new ApiError(`${scope}_failed`, 502, messages.unavailable)
@@ -68,7 +100,7 @@ export async function callModel<T>(client: MessagesClient, call: ModelCall<T>): 
       }
     }
     console.error(`[${scope}] unusable output on attempt ${attempt}: ${problem}`)
-    if (attempt >= call.attempts) {
+    if (attempt >= call.attempts || !canRetryParse(deadline - Date.now())) {
       throw new ApiError(`${scope}_failed`, 502, messages.unreadable)
     }
   }

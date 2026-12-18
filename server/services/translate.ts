@@ -3,7 +3,7 @@ import { bedrockRegion } from '../config.ts'
 import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
 import { normalizeChunks } from '../../shared/align.ts'
 import type { GlossEntry, Translation } from '../../shared/types.ts'
-import { callModel, type MessagesClient } from './model.ts'
+import { callModel, MODEL_MAX_RETRIES, MODEL_TIMEOUT_MS, type MessagesClient } from './model.ts'
 
 export type { MessageLike, MessagesClient } from './model.ts'
 
@@ -40,16 +40,12 @@ export function usesRuntimeEndpoint(modelId: string): boolean {
   return /^(us|eu|apac|global)\./.test(modelId) || modelId.includes(':')
 }
 
-/** One model call may take about 20 s; with a single retry the worst case stays under 60 s. */
-const BEDROCK_TIMEOUT_MS = 20_000
-const BEDROCK_MAX_RETRIES = 1
-
 export function createBedrockClient(
   modelId: string,
   env: NodeJS.ProcessEnv = process.env,
 ): MessagesClient {
   const awsRegion = bedrockRegion(env)
-  const options = { awsRegion, timeout: BEDROCK_TIMEOUT_MS, maxRetries: BEDROCK_MAX_RETRIES }
+  const options = { awsRegion, timeout: MODEL_TIMEOUT_MS, maxRetries: MODEL_MAX_RETRIES }
   const client = usesRuntimeEndpoint(modelId)
     ? new AnthropicBedrock(options)
     : new AnthropicBedrockMantle(options)
