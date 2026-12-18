@@ -78,3 +78,51 @@ export async function sampleUntil(page, expr, untilExpr, every = 80, max = 30000
     await page.waitForTimeout(every)
   }
 }
+
+/**
+ * Watches every visible control in `scope` on each animation frame until `stop()`. A control is a
+ * button, radio or tab; `skip` leaves out content rows that may wrap by design and the footer, which
+ * follows the content and moves with it. `stop()` returns the frames
+ * whose boxes differ from the first, so a transition that moves or resizes any control fails
+ * whatever the control is. Boxes are compared exactly: there is no tolerance.
+ */
+export async function watchButtons(page, { scope = 'body', skip = 'footer *' } = {}) {
+  await page.evaluate(`(() => {
+    const SCOPE = ${JSON.stringify(scope)}, SKIP = ${JSON.stringify(skip)}
+    const snap = () => {
+      const root = document.querySelector(SCOPE)
+      if (!root) return []
+      return [...root.querySelectorAll('button, [role=radio], [role=tab]')]
+        .filter((el) => el.getBoundingClientRect().width > 0 && !(SKIP && el.matches(SKIP)))
+        .map((el) => {
+          const r = el.getBoundingClientRect()
+          const fixed = el.closest('.dock, .actionbar, .tabbar, .top')
+          const dy = getComputedStyle(fixed ?? el).position === 'fixed' || fixed ? 0 : scrollY
+          const q = (n) => Math.round(n * 10) / 10
+          const name = (el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 24)
+          return { name, box: [q(r.x), q(r.y + dy), q(r.width), q(r.height)].join(',') }
+        })
+    }
+    const base = snap()
+    const w = (window.__buttonWatch = { base, frames: 0, bad: [], on: true })
+    const tick = () => {
+      if (!w.on) return
+      w.frames++
+      const now = snap()
+      const diff = now.length !== base.length
+        ? ['count ' + base.length + ' -> ' + now.length]
+        : now.flatMap((s, i) =>
+            s.box === base[i].box ? [] : [base[i].name + ' ' + base[i].box + ' -> ' + s.box],
+          )
+      if (diff.length && w.bad.length < 5) w.bad.push(diff.join('; '))
+      requestAnimationFrame(tick)
+    }
+    requestAnimationFrame(tick)
+  })()`)
+  return async () =>
+    page.evaluate(`(() => {
+      const w = window.__buttonWatch
+      w.on = false
+      return { controls: w.base.length, frames: w.frames, bad: w.bad }
+    })()`)
+}

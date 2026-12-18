@@ -1,0 +1,195 @@
+import assert from 'node:assert/strict'
+import { after, before, describe, it } from 'node:test'
+import { MOBILE, launch, makeEnv, openExample, watchButtons } from './helpers.mjs'
+
+let browser
+before(async () => {
+  browser = await launch()
+})
+after(async () => {
+  await browser?.close()
+})
+
+/** Runs `drive` while every control in `scope` is watched; no control may move or resize. */
+async function still(e, name, drive, opts) {
+  const stop = await watchButtons(e.page, opts)
+  await drive()
+  const { controls, frames, bad } = await stop()
+  assert.ok(controls >= 2, `${name}: found ${controls} controls`)
+  assert.ok(frames >= 3, `${name}: watched ${frames} frames`)
+  assert.deepEqual(bad, [], `${name}: a control moved or resized`)
+}
+
+const idle = (e) => e.page.waitForTimeout(250)
+
+describe('every control keeps its box through its own state changes', { concurrency: true }, () => {
+  it('Try it list: level and shuffle', async () => {
+    const e = await makeEnv({ browser, ...MOBILE })
+    try {
+      await e.go('/')
+      await still(
+        e,
+        'Try it list',
+        async () => {
+          for (const name of ['Everyday', 'Challenge', 'Beginner']) {
+            await e.page.getByRole('radio', { name }).click()
+            await idle(e)
+          }
+        },
+        { scope: '.tryit-pick .segmented' },
+      )
+    } finally {
+      await e.close()
+    }
+  })
+
+  it('example Learn: play, slow, Build up to the end', async () => {
+    const e = await makeEnv({ browser, ...MOBILE })
+    try {
+      await openExample(e)
+      await still(e, 'example Learn', async () => {
+        await e.page.getByRole('radio', { name: 'Normal' }).click()
+        await e.page.waitForTimeout(1800)
+        await e.page.getByRole('radio', { name: 'Slow' }).click()
+        await e.page.waitForTimeout(2200)
+        await e.page.getByRole('button', { name: 'Build up' }).click()
+        await e.page.getByText('Finished').waitFor({ timeout: 30000 })
+      })
+    } finally {
+      await e.close()
+    }
+  })
+
+  it('example Learn: writing switch, apart from the words it rewrites', async () => {
+    const e = await makeEnv({ browser, ...MOBILE })
+    try {
+      await openExample(e)
+      await still(
+        e,
+        'writing switch',
+        async () => {
+          for (const name of ['Kana', 'Romaji', 'Kanji']) {
+            await e.page.getByRole('radio', { name }).click()
+            await idle(e)
+          }
+        },
+        { skip: 'footer *, .word-btn, .chunk-btn' },
+      )
+    } finally {
+      await e.close()
+    }
+  })
+
+  it('Say it: idle, recording, graded, try again', async () => {
+    const e = await makeEnv({ browser, ...MOBILE })
+    try {
+      await openExample(e)
+      await e.page.getByRole('radio', { name: 'Say it in Japanese' }).click()
+      await e.page.waitForSelector('.sayit .record')
+      await still(e, 'Say it', async () => {
+        e.state.ws.final = '窓際の席をお願いします。'
+        await e.page.locator('.sayit .record').click()
+        await e.page.getByText('Listening ·').waitFor()
+        await e.page.getByRole('button', { name: 'Stop recording' }).click()
+        await e.page.locator('.grade:not(:empty)').waitFor({ timeout: 8000 })
+        await idle(e)
+      })
+    } finally {
+      await e.close()
+    }
+  })
+
+  it('own sentence: Translate while it works', async () => {
+    const e = await makeEnv({ browser, ...MOBILE })
+    try {
+      await e.go('/')
+      await e.page.getByRole('button', { name: 'Say your own sentence' }).click()
+      await e.page.locator('textarea').fill('A window seat, please.')
+      e.state.phrasesDelay = 1200
+      await still(
+        e,
+        'own sentence',
+        async () => {
+          await e.page.getByRole('button', { name: 'Translate to Japanese' }).click()
+          await e.page.locator('.btn', { hasText: 'Translating' }).waitFor()
+          await e.page.waitForTimeout(500)
+        },
+        { scope: '.practice' },
+      )
+    } finally {
+      await e.close()
+    }
+  })
+
+  it('Learn Your turn: record, Compare, Check', async () => {
+    const e = await makeEnv({ browser, ...MOBILE })
+    try {
+      await openExample(e)
+      await e.page.getByRole('button', { name: 'Record yourself' }).click()
+      await e.page.getByText('Recording ·').waitFor()
+      await e.page.waitForTimeout(800)
+      await e.page.getByRole('button', { name: 'Stop' }).click()
+      await e.page.getByRole('button', { name: 'Compare' }).waitFor()
+      e.state.transcribeUrlDelay = 1200
+      await still(e, 'Your turn', async () => {
+        await e.page.getByRole('button', { name: 'Compare' }).click()
+        await e.page.getByText('Playing the target').waitFor()
+        await e.page.waitForFunction(
+          () => !document.querySelector('.dock .status-line').textContent,
+        )
+        await e.page.getByRole('button', { name: 'Check', exact: true }).click()
+        await e.page.getByText('Checking what you said').waitFor()
+        await e.page.getByText('Heard as').waitFor()
+      })
+    } finally {
+      await e.close()
+    }
+  })
+
+  it('History: Play on a row, and the writing switch', async () => {
+    const e = await makeEnv({ browser, ...MOBILE, signedIn: true })
+    try {
+      await e.go('/')
+      await e.page.getByRole('button', { name: 'History', exact: true }).click()
+      await e.page.locator('.row-card').first().waitFor()
+      await still(e, 'History play', async () => {
+        await e.page.getByRole('button', { name: 'Play' }).first().click()
+        await e.page.waitForTimeout(2200)
+      })
+      await still(
+        e,
+        'History writing',
+        async () => {
+          for (const name of ['Kana', 'Romaji', 'Kanji']) {
+            await e.page.getByRole('radio', { name }).click()
+            await idle(e)
+          }
+        },
+        { scope: '.script-toggle' },
+      )
+    } finally {
+      await e.close()
+    }
+  })
+
+  it('Review: Say it typed, Check while it works, graded', async () => {
+    const e = await makeEnv({ browser, ...MOBILE, signedIn: true })
+    try {
+      await e.go('/')
+      await e.page.getByRole('button', { name: /Review \d+ due/ }).click()
+      await e.page.locator('.phrase .sayit').waitFor()
+      await e.page.getByRole('button', { name: 'Type it instead' }).click()
+      await e.page.getByLabel(/Type your answer/).fill('xyz')
+      e.state.checkDelay = 800
+      e.state.checkResult = { back_translation: 'Hello.', verdict: 'off', note: '' }
+      await still(e, 'Review check', async () => {
+        await e.page.getByRole('button', { name: 'Check', exact: true }).click()
+        await e.page.waitForTimeout(500)
+        await e.page.locator('.grade:not(:empty)').waitFor()
+        await idle(e)
+      })
+    } finally {
+      await e.close()
+    }
+  })
+})
