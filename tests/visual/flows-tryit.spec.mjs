@@ -34,10 +34,7 @@ describe('Try it', () => {
       const label = await e.rect('.example-btn span')
       assert.ok(row.w >= 300 && row.h >= 44, 'the whole row is the tap target')
       assert.ok(label.x >= row.x)
-      assert.match(
-        await e.page.locator('.card p.muted').first().innerText(),
-        /not saved without an account/,
-      )
+      assert.match(await e.page.locator('.caveat').innerText(), /not saved without an account/)
     } finally {
       await e.close()
     }

@@ -35,6 +35,14 @@ export function NearIcon() {
   )
 }
 
+export function PlayIcon() {
+  return (
+    <svg viewBox="0 0 14 14" width="16" height="16" focusable="false" aria-hidden="true">
+      <path d="M3 1.5v11l9-5.5z" fill="currentColor" />
+    </svg>
+  )
+}
+
 export function MicIcon() {
   return (
     <svg viewBox="0 0 20 20" width="20" height="20" focusable="false" aria-hidden="true">

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
-import { DIFFICULTIES, DIFFICULTY_LABELS, pickPhrases } from '../../shared/phrases.ts'
+import { DIFFICULTIES, DIFFICULTY_LABELS, WORKED_PAIRS, pickPhrases } from '../../shared/phrases.ts'
 import type { PhraseResult } from '../../shared/types.ts'
 import { getExample } from '../lib/api.ts'
 import { errorCodeOf, errorMessage } from '../lib/errors.ts'
@@ -10,6 +10,8 @@ import { Segmented } from '../components/Segmented.tsx'
 import { usePrefs } from '../lib/prefs.tsx'
 import { Notice } from '../components/Notice.tsx'
 import { Skeleton } from '../components/Skeleton.tsx'
+import { PlayIcon } from '../components/Icons.tsx'
+import { Ruby } from '../components/Ruby.tsx'
 import { SignUpPrompt } from '../components/SignUpPrompt.tsx'
 import { resultTranslation } from '../lib/phrases.ts'
 
@@ -118,50 +120,57 @@ export function TryIt({ targetLang, onSignUp }: { targetLang: LangCode; onSignUp
 
   return (
     <div>
-      <section className="card">
-        <h2>Try it</h2>
-        <p className="muted">
-          No account needed. Pick an example to hear it in {lang.label}, or say your own. Example
-          audio is made once and shared with every visitor. Your own sentences are not saved without
-          an account.
-        </p>
-        <SignUpPrompt onSignUp={onSignUp} />
-        <Segmented
-          label="Difficulty"
-          value={difficulty}
-          onSelect={chooseLevel}
-          options={DIFFICULTIES.map((d) => ({ value: d, label: DIFFICULTY_LABELS[d] }))}
-        />
-        <ul className="examples">
-          {shown.map((phrase) => (
-            <li key={phrase.id}>
-              <button className="example-btn" onClick={() => show(phrase.id)}>
-                <span lang="en">{phrase.english}</span>
-                <span className="example-go muted small" aria-hidden="true">
-                  Show it
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        <div className="row">
-          <button
-            className="btn small"
-            onClick={() =>
-              setShown(
-                pickPhrases(
-                  difficulty,
-                  3,
-                  shown.map((s) => s.id),
-                ),
-              )
-            }
-          >
-            Shuffle
-          </button>
-          <button className="btn primary" onClick={() => goTo({ name: 'own' })}>
-            Say your own sentence
-          </button>
+      <section className="card tryit">
+        <div className="tryit-intro">
+          <h2 className="hero">Your own sentences, in {lang.label}.</h2>
+          <p className="muted">
+            No account needed. Pick an example to hear it in {lang.label}, or say your own.
+          </p>
+          <WorkedPair targetLang={targetLang} onPlay={show} />
+        </div>
+        <div className="tryit-pick">
+          <Segmented
+            label="Difficulty"
+            value={difficulty}
+            onSelect={chooseLevel}
+            options={DIFFICULTIES.map((d) => ({ value: d, label: DIFFICULTY_LABELS[d] }))}
+          />
+          <ul className="examples">
+            {shown.map((phrase) => (
+              <li key={phrase.id}>
+                <button className="example-btn" onClick={() => show(phrase.id)}>
+                  <span lang="en">{phrase.english}</span>
+                  <span className="example-go muted small" aria-hidden="true">
+                    Show it
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="row tryit-actions">
+            <button
+              className="btn small"
+              onClick={() =>
+                setShown(
+                  pickPhrases(
+                    difficulty,
+                    3,
+                    shown.map((s) => s.id),
+                  ),
+                )
+              }
+            >
+              Shuffle
+            </button>
+            <button className="btn primary" onClick={() => goTo({ name: 'own' })}>
+              Say your own sentence
+            </button>
+          </div>
+          <p className="muted small caveat">
+            Example audio is made once and shared with every visitor. Your own sentences are not
+            saved without an account.
+          </p>
+          <SignUpPrompt onSignUp={onSignUp} />
         </div>
       </section>
     </div>
@@ -175,5 +184,40 @@ function BackToExamples({ onBack }: { onBack: () => void }) {
         {'< Examples'}
       </button>
     </p>
+  )
+}
+
+/** One English sentence and its Japanese or Spanish, as static text; the button opens the cached example. */
+function WorkedPair({
+  targetLang,
+  onPlay,
+}: {
+  targetLang: LangCode
+  onPlay: (id: string) => void
+}) {
+  const lang = LANGUAGES[targetLang]
+  const pair = WORKED_PAIRS[targetLang]
+  return (
+    <div className="stage pair">
+      <p className="lbl">You say</p>
+      <p className="pair-english" lang="en">
+        {pair.english}
+      </p>
+      <p className="lbl">You hear</p>
+      <div className="pair-row">
+        <p className="target" lang={lang.bcp47}>
+          {pair.target.map(([text, reading], i) =>
+            reading ? <Ruby key={i} text={text} reading={reading} /> : text,
+          )}
+        </p>
+        <button
+          className="play-sq"
+          aria-label={`Hear it in ${lang.label}`}
+          onClick={() => onPlay(pair.id)}
+        >
+          <PlayIcon />
+        </button>
+      </div>
+    </div>
   )
 }

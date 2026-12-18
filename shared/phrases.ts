@@ -8,6 +8,24 @@ export const DIFFICULTY_LABELS: Record<Difficulty, string> = {
   challenge: 'Challenge',
 }
 
+/** The worked pair on the first screen: a warmed example, shown as static text so it paints with no network call. */
+export interface WorkedPair {
+  /** The id of a phrase in SAMPLE_PHRASES; its audio is the example's cached audio. */
+  id: string
+  english: string
+  /** The target text in pieces; a piece with a reading gets furigana. */
+  target: ReadonlyArray<readonly [text: string, reading?: string]>
+}
+
+export const WORKED_PAIRS: Record<'ja' | 'es', WorkedPair> = {
+  ja: {
+    id: 'b-water-please',
+    english: 'Water, please.',
+    target: [['お'], ['水', 'みず'], ['を'], ['ください。']],
+  },
+  es: { id: 'b-water-please', english: 'Water, please.', target: [['Agua, por favor.']] },
+}
+
 interface SamplePhrase {
   /** Stable key for caches and the example_phrases table. Never reuse or renumber an id. */
   id: string
