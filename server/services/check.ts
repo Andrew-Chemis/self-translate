@@ -52,7 +52,7 @@ export function buildCheckRequest(
   }
 }
 
-const VERDICTS: readonly string[] = ['correct', 'close', 'off']
+const VERDICTS = new Set<string>(['correct', 'close', 'off'])
 
 export function parseCheck(text: string): CheckResult {
   let raw: unknown
@@ -64,7 +64,7 @@ export function parseCheck(text: string): CheckResult {
   if (typeof raw !== 'object' || raw === null) throw new Error('model output is not an object')
   const o = raw as Record<string, unknown>
   if (typeof o.back_translation !== 'string') throw new Error('missing back_translation')
-  if (typeof o.verdict !== 'string' || !VERDICTS.includes(o.verdict)) {
+  if (typeof o.verdict !== 'string' || !VERDICTS.has(o.verdict)) {
     throw new Error('bad verdict')
   }
   if (typeof o.note !== 'string') throw new Error('missing note')

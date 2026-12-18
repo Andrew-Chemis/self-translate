@@ -83,15 +83,15 @@ function adminClient(config: ServerConfig): () => Db {
     (admin ??= createClient(config.backendUrl, { awsCredentialsProvider: fromNodeProviderChain() }))
 }
 
+const unavailable = () =>
+  new ApiError(
+    'internal',
+    503,
+    'Usage limits are temporarily unavailable. Please try again shortly.',
+  )
+
 export function createSqlUsageStore(config: ServerConfig): UsageStore {
   const getAdmin = adminClient(config)
-
-  const unavailable = () =>
-    new ApiError(
-      'internal',
-      503,
-      'Usage limits are temporarily unavailable. Please try again shortly.',
-    )
 
   return {
     async check(

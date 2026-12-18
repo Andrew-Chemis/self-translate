@@ -5,6 +5,33 @@ import { Notice } from '../components/Notice.tsx'
 
 export type AuthMode = 'sign-in' | 'sign-up' | 'forgot'
 
+const COPY: Record<
+  AuthMode,
+  { title: string; intro: string; submit: string; switchLabel: string; switchTo: AuthMode }
+> = {
+  'sign-in': {
+    title: 'Sign in',
+    intro: 'Sign in to see your saved sentences and practice them again.',
+    submit: 'Sign in',
+    switchLabel: 'New here? Create an account',
+    switchTo: 'sign-up',
+  },
+  'sign-up': {
+    title: 'Create an account',
+    intro: 'Create a free account to save your sentences and practice them again.',
+    submit: 'Create account',
+    switchLabel: 'Already have an account? Sign in',
+    switchTo: 'sign-in',
+  },
+  forgot: {
+    title: 'Reset your password',
+    intro: 'Enter your email and we will send you a link to choose a new password.',
+    submit: 'Send reset link',
+    switchLabel: 'Back to sign in',
+    switchTo: 'sign-in',
+  },
+}
+
 export function Auth({
   onSignedIn,
   initialMode = 'sign-in',
@@ -63,20 +90,8 @@ export function Auth({
 
   return (
     <section className="card">
-      <h2>
-        {mode === 'sign-in'
-          ? 'Sign in'
-          : mode === 'sign-up'
-            ? 'Create an account'
-            : 'Reset your password'}
-      </h2>
-      <p className="muted">
-        {mode === 'forgot'
-          ? 'Enter your email and we will send you a link to choose a new password.'
-          : mode === 'sign-up'
-            ? 'Create a free account to save your sentences and practice them again.'
-            : 'Sign in to see your saved sentences and practice them again.'}
-      </p>
+      <h2>{COPY[mode].title}</h2>
+      <p className="muted">{COPY[mode].intro}</p>
       <form onSubmit={(e) => void submit(e)}>
         <label className="field">
           <span>Email</span>
@@ -102,13 +117,7 @@ export function Auth({
           </label>
         )}
         <button className="btn primary wide" type="submit" disabled={busy}>
-          {busy
-            ? 'Please wait'
-            : mode === 'sign-in'
-              ? 'Sign in'
-              : mode === 'sign-up'
-                ? 'Create account'
-                : 'Send reset link'}
+          {busy ? 'Please wait' : COPY[mode].submit}
         </button>
       </form>
       {notice && <Notice>{notice}</Notice>}
@@ -126,17 +135,8 @@ export function Auth({
             <br />
           </>
         )}
-        <button
-          className="link"
-          onClick={() =>
-            go(mode === 'sign-up' ? 'sign-in' : mode === 'sign-in' ? 'sign-up' : 'sign-in')
-          }
-        >
-          {mode === 'sign-in'
-            ? 'New here? Create an account'
-            : mode === 'sign-up'
-              ? 'Already have an account? Sign in'
-              : 'Back to sign in'}
+        <button className="link" onClick={() => go(COPY[mode].switchTo)}>
+          {COPY[mode].switchLabel}
         </button>
       </p>
     </section>

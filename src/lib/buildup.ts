@@ -96,9 +96,11 @@ export async function runBuildUp(opts: {
     const step = steps[i] as BuildStep
     if (cancel.cancelled) break
     onStep(i, 'listen')
+    // oxlint-disable-next-line eslint/no-await-in-loop -- steps play strictly one after another
     const end = await play(step.span)
     if (end !== 'done' || cancel.cancelled) break
     onStep(i, 'repeat')
+    // oxlint-disable-next-line eslint/no-await-in-loop -- the pause follows the step it belongs to
     const why = await cancel.wait(manual?.() ? null : step.pauseMs)
     if (why === 'cancelled') break
     if (why === 'repeat') continue

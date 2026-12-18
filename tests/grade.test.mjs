@@ -177,7 +177,8 @@ describe('live spend budget and targets', () => {
     expect(() => b.spend('example')).toThrow()
   })
   it('C5 fails on a 404 and on a 500', async () => {
-    const get = async (u) => (u.endsWith('/about') ? 404 : u.endsWith('/api/costs') ? 500 : 200)
+    const codes = { '/about': 404, '/api/costs': 500 }
+    const get = async (u) => codes[new URL(u).pathname] ?? 200
     const rec = await checkTargets('https://x.test', get)
     expect(rec.status).toBe('FAIL')
     expect(rec.evidence).toMatch(/\/about 404.*\/api\/costs 500/)

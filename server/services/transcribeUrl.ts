@@ -64,7 +64,7 @@ export async function presignTranscribeUrl(opts: PresignOptions): Promise<string
   })
   const signed = await signer.presign(request, {
     expiresIn: opts.expiresInSeconds,
-    signingDate: opts.now,
+    ...(opts.now && { signingDate: opts.now }),
   })
   const query = Object.entries(signed.query ?? {})
     .map(([k, v]) => `${escapeUri(k)}=${escapeUri(String(v))}`)

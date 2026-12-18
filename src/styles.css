@@ -41,6 +41,10 @@
   box-sizing: border-box;
 }
 
+output {
+  display: block;
+}
+
 body {
   margin: 0;
   background: var(--bg);

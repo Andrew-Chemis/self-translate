@@ -8,7 +8,7 @@ export type UsageKind = 'sentence' | 'presign' | 'example' | 'check'
 
 export interface UsageDecision {
   allowed: boolean
-  reason?: CapReason
+  reason?: CapReason | undefined
 }
 
 /** owner is null for an anonymous caller. */

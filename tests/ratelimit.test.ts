@@ -3,7 +3,7 @@ import { clientIp, createDailyIpCap, createIpLimiter } from '../server/rateLimit
 
 describe('createIpLimiter', () => {
   it('lets a burst up to the limit through, then refuses', () => {
-    let now = 0
+    const now = 0
     const l = createIpLimiter(3, () => now)
     expect([l.take('a'), l.take('a'), l.take('a'), l.take('a')]).toEqual([true, true, true, false])
     expect(l.take('b')).toBe(true)

@@ -56,14 +56,16 @@ export function spanishWords(text: string): string[] {
 export function lcsMarks<T>(a: readonly T[], b: readonly T[]): boolean[] {
   const rows = a.length + 1
   const cols = b.length + 1
-  const table: number[][] = Array.from({ length: rows }, () => new Array<number>(cols).fill(0))
+  const table: number[][] = Array.from({ length: rows }, () =>
+    Array.from<number>({ length: cols }).fill(0),
+  )
   for (let i = a.length - 1; i >= 0; i--) {
     for (let j = b.length - 1; j >= 0; j--) {
       table[i]![j] =
         a[i] === b[j] ? table[i + 1]![j + 1]! + 1 : Math.max(table[i + 1]![j]!, table[i]![j + 1]!)
     }
   }
-  const marks = new Array<boolean>(a.length).fill(false)
+  const marks = Array.from<boolean>({ length: a.length }).fill(false)
   let i = 0
   let j = 0
   while (i < a.length && j < b.length) {
@@ -90,7 +92,26 @@ function spellings(entry: GlossEntry): string[][] {
   const reading = normalizeKana(entry.reading || entry.word)
   const surface = normalizeKana(entry.word)
   const forms = reading === surface ? [reading] : [reading, surface]
-  return forms.filter(Boolean).map((form) => [...form])
+  return forms.filter(Boolean).map((form) => Array.from(form))
+}
+
+/** Scores for one spelling: h[p][t] is the best score for chars from p on against the transcript from t on, given `next` for the words after it. */
+function spellingTable(chars: string[], heard: string[], next: Float64Array): Float64Array[] {
+  const m = heard.length
+  const h: Float64Array[] = []
+  h[chars.length] = next
+  for (let p = chars.length - 1; p >= 0; p--) {
+    const row = new Float64Array(m + 1)
+    const below = h[p + 1] as Float64Array
+    row[m] = (below[m] as number) - 1
+    for (let t = m - 1; t >= 0; t--) {
+      let v = Math.max(row[t + 1] as number, (below[t] as number) - 1)
+      if (chars[p] === heard[t]) v = Math.max(v, (below[t + 1] as number) + COMMON - 1)
+      row[t] = v
+    }
+    h[p] = row
+  }
+  return h
 }
 
 /**
@@ -105,25 +126,13 @@ function matchJapanese(gloss: readonly GlossEntry[], transcript: string): MatchR
   const m = heard.length
   const words = gloss.map(spellings)
   // rows[i][f][p][t]: best score for the rest of word i spelled f, from char p and transcript t on.
-  const rows: Float64Array[][][] = new Array(gloss.length)
+  const rows: Float64Array[][][] = []
   let next = new Float64Array(m + 1)
   for (let i = gloss.length - 1; i >= 0; i--) {
     const tables: Float64Array[][] = []
     const best = new Float64Array(m + 1).fill(Number.NEGATIVE_INFINITY)
     for (const chars of words[i] as string[][]) {
-      const h: Float64Array[] = new Array(chars.length + 1)
-      h[chars.length] = next
-      for (let p = chars.length - 1; p >= 0; p--) {
-        const row = new Float64Array(m + 1)
-        const below = h[p + 1] as Float64Array
-        row[m] = (below[m] as number) - 1
-        for (let t = m - 1; t >= 0; t--) {
-          let v = Math.max(row[t + 1] as number, (below[t] as number) - 1)
-          if (chars[p] === heard[t]) v = Math.max(v, (below[t + 1] as number) + COMMON - 1)
-          row[t] = v
-        }
-        h[p] = row
-      }
+      const h = spellingTable(chars, heard, next)
       tables.push(h)
       const top = h[0] as Float64Array
       for (let t = 0; t <= m; t++)

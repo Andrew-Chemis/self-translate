@@ -163,6 +163,7 @@ export class PhraseAudio {
     if (this.url) return Promise.resolve()
     this.loading ??= this.getBase64().then((b64) => {
       this.url = base64ToBlobUrl(b64)
+      return undefined
     })
     return this.loading
   }

@@ -317,101 +317,102 @@ export async function makeEnv({
   // ---- backend: auth + data (same origin, so no CORS)
   const dueRow = (row) =>
     row.practice_again || (row.next_review_at && Date.parse(row.next_review_at) <= Date.now())
+  const authRoute = async (r, p, method) => {
+    const a = p.slice(6)
+    if (a === 'get-session') return json(r, state.signedIn ? SESSION() : null)
+    if (a === 'token')
+      return state.signedIn ? json(r, { token: JWT() }) : json(r, { message: 'Unauthorized' }, 401)
+    if (a === 'sign-in/email') {
+      if (state.authError) return json(r, state.authError, 400)
+      state.signedIn = true
+      return json(r, { redirect: false, token: 'tok', user: USER })
+    }
+    if (a === 'sign-up/email') {
+      if (state.authError) return json(r, state.authError, 400)
+      return json(r, { token: null, user: USER })
+    }
+    if (a === 'sign-out') {
+      state.signedIn = false
+      return json(r, { success: true })
+    }
+    if (a === 'request-password-reset' || a === 'forget-password')
+      return json(r, { status: true, message: 'ok' })
+    if (a === 'reset-password') return json(r, { status: true })
+    if (a === 'change-password') return json(r, { token: null, user: USER })
+    state.unhandled.push(`${method} ${p}`)
+    return json(r, { message: 'not mocked' }, 404)
+  }
+  const phrasesGet = (r, req, rows, q, lang) => {
+    const sel = q.get('select') ?? ''
+    const single = (req.headers()['accept'] ?? '').includes('vnd.pgrst.object')
+    if (sel === 'audio_mp3')
+      return single
+        ? json(r, { audio_mp3: MP3 })
+        : json(
+            r,
+            rows.map(() => ({ audio_mp3: MP3 })),
+          )
+    if (sel === 'id, interval_days, practice_again') return json(r, rows[0] ?? null)
+    if (sel === 'last_practiced_at')
+      return json(
+        r,
+        state.rows
+          .filter((x) => x.last_practiced_at && (!lang || x.target_lang === lang.slice(3)))
+          .map((x) => ({ last_practiced_at: x.last_practiced_at })),
+      )
+    // list
+    if (q.get('order')?.includes('next_review_at'))
+      rows.sort(
+        (a, b) =>
+          (a.next_review_at ? Date.parse(a.next_review_at) : 0) -
+          (b.next_review_at ? Date.parse(b.next_review_at) : 0),
+      )
+    else rows.sort((a, b) => b.created_at.localeCompare(a.created_at))
+    const off = Number(q.get('offset') ?? 0),
+      lim = Number(q.get('limit') ?? 1000)
+    return json(r, rows.slice(off, off + lim))
+  }
+  const phrasesRoute = async (r, req, url, method) => {
+    if (state.historyDelay) await sleep(state.historyDelay)
+    const q = url.searchParams
+    let rows = state.rows.slice()
+    const lang = q.get('target_lang')
+    if (lang?.startsWith('eq.')) rows = rows.filter((x) => x.target_lang === lang.slice(3))
+    if (q.get('practice_again') === 'eq.true') rows = rows.filter((x) => x.practice_again)
+    if (q.get('or')) rows = rows.filter(dueRow)
+    const id = q.get('id')
+    if (id?.startsWith('eq.')) rows = rows.filter((x) => x.id === id.slice(3))
+    if (
+      method === 'HEAD' ||
+      (method === 'GET' &&
+        (req.headers()['prefer'] ?? '').includes('count=exact') &&
+        q.get('select') === 'id')
+    ) {
+      return r.fulfill({
+        status: 200,
+        headers: { 'content-range': `*/${rows.length}` },
+        body: '',
+      })
+    }
+    if (method === 'GET') return phrasesGet(r, req, rows, q, lang)
+    if (method === 'PATCH') {
+      const patch = req.postDataJSON()
+      for (const x of rows) Object.assign(x, patch)
+      return r.fulfill({ status: 204, body: '' })
+    }
+    if (method === 'DELETE') {
+      const ids = new Set(rows.map((x) => x.id))
+      state.rows = state.rows.filter((x) => !ids.has(x.id))
+      return r.fulfill({ status: 204, body: '' })
+    }
+  }
   await page.route('**/bk/**', async (r) => {
     const req = r.request()
     const url = new URL(req.url())
     const p = url.pathname.replace(/^\/bk/, '')
     const method = req.method()
-    if (p.startsWith('/auth/')) {
-      const a = p.slice(6)
-      if (a === 'get-session') return json(r, state.signedIn ? SESSION() : null)
-      if (a === 'token')
-        return state.signedIn
-          ? json(r, { token: JWT() })
-          : json(r, { message: 'Unauthorized' }, 401)
-      if (a === 'sign-in/email') {
-        if (state.authError) return json(r, state.authError, 400)
-        state.signedIn = true
-        return json(r, { redirect: false, token: 'tok', user: USER })
-      }
-      if (a === 'sign-up/email') {
-        if (state.authError) return json(r, state.authError, 400)
-        return json(r, { token: null, user: USER })
-      }
-      if (a === 'sign-out') {
-        state.signedIn = false
-        return json(r, { success: true })
-      }
-      if (a === 'request-password-reset' || a === 'forget-password')
-        return json(r, { status: true, message: 'ok' })
-      if (a === 'reset-password') return json(r, { status: true })
-      if (a === 'change-password') return json(r, { token: null, user: USER })
-      state.unhandled.push(`${method} ${p}`)
-      return json(r, { message: 'not mocked' }, 404)
-    }
-    if (p.startsWith('/rest/phrases')) {
-      if (state.historyDelay) await sleep(state.historyDelay)
-      const q = url.searchParams
-      let rows = state.rows.slice()
-      const lang = q.get('target_lang')
-      if (lang?.startsWith('eq.')) rows = rows.filter((x) => x.target_lang === lang.slice(3))
-      if (q.get('practice_again') === 'eq.true') rows = rows.filter((x) => x.practice_again)
-      if (q.get('or')) rows = rows.filter(dueRow)
-      const id = q.get('id')
-      if (id?.startsWith('eq.')) rows = rows.filter((x) => x.id === id.slice(3))
-      if (
-        method === 'HEAD' ||
-        (method === 'GET' &&
-          (req.headers()['prefer'] ?? '').includes('count=exact') &&
-          q.get('select') === 'id')
-      ) {
-        return r.fulfill({
-          status: 200,
-          headers: { 'content-range': `*/${rows.length}` },
-          body: '',
-        })
-      }
-      if (method === 'GET') {
-        const sel = q.get('select') ?? ''
-        const single = (req.headers()['accept'] ?? '').includes('vnd.pgrst.object')
-        if (sel === 'audio_mp3')
-          return single
-            ? json(r, { audio_mp3: MP3 })
-            : json(
-                r,
-                rows.map(() => ({ audio_mp3: MP3 })),
-              )
-        if (sel === 'id, interval_days, practice_again') return json(r, rows[0] ?? null)
-        if (sel === 'last_practiced_at')
-          return json(
-            r,
-            state.rows
-              .filter((x) => x.last_practiced_at && (!lang || x.target_lang === lang.slice(3)))
-              .map((x) => ({ last_practiced_at: x.last_practiced_at })),
-          )
-        // list
-        if (q.get('order')?.includes('next_review_at'))
-          rows.sort(
-            (a, b) =>
-              (a.next_review_at ? Date.parse(a.next_review_at) : 0) -
-              (b.next_review_at ? Date.parse(b.next_review_at) : 0),
-          )
-        else rows.sort((a, b) => b.created_at.localeCompare(a.created_at))
-        const off = Number(q.get('offset') ?? 0),
-          lim = Number(q.get('limit') ?? 1000)
-        return json(r, rows.slice(off, off + lim))
-      }
-      if (method === 'PATCH') {
-        const patch = req.postDataJSON()
-        for (const x of rows) Object.assign(x, patch)
-        return r.fulfill({ status: 204, body: '' })
-      }
-      if (method === 'DELETE') {
-        const ids = new Set(rows.map((x) => x.id))
-        state.rows = state.rows.filter((x) => !ids.has(x.id))
-        return r.fulfill({ status: 204, body: '' })
-      }
-    }
+    if (p.startsWith('/auth/')) return authRoute(r, p, method)
+    if (p.startsWith('/rest/phrases')) return phrasesRoute(r, req, url, method)
     if (p.startsWith('/rest/rpc/')) return r.fulfill({ status: 204, body: '' })
     state.unhandled.push(`${method} ${p}${url.search}`)
     return json(r, [], 200)

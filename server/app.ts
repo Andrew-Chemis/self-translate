@@ -87,9 +87,13 @@ function bearer(header: string | undefined): string | null {
   return m?.[1]?.trim() || null
 }
 
+const capsOf = (c: Caps) => ({ perUser: c.perUser, anonymous: c.anonymous, total: c.total })
+
+const ipOf = (c: Context) =>
+  clientIp(c.req.header('cloudfront-viewer-address'), c.req.header('x-forwarded-for'))
+
 /** What the app runs on, read from config only: no paid call, no secret. */
 export function healthDetails(config: ServerConfig) {
-  const caps = (c: Caps) => ({ perUser: c.perUser, anonymous: c.anonymous, total: c.total })
   return {
     version: pkg.version,
     services: {
@@ -98,9 +102,9 @@ export function healthDetails(config: ServerConfig) {
       transcribe: { languages: [...TRANSCRIBE_LANGUAGES] },
     },
     caps: {
-      sentences: caps(config.caps),
-      transcribe: caps(config.presignCaps),
-      checks: caps(config.checkCaps),
+      sentences: capsOf(config.caps),
+      transcribe: capsOf(config.presignCaps),
+      checks: capsOf(config.checkCaps),
       examplesPerDay: config.exampleCaps.total,
     },
   }
@@ -110,8 +114,6 @@ export function createApp(deps: AppDeps): Hono {
   const app = new Hono()
   const limiter = createIpLimiter(deps.config.ipRequestsPerMinute, deps.now)
   const anonymousCheckCap = createDailyIpCap(deps.config.anonymousCheckPerIpDaily, deps.now)
-  const ipOf = (c: Context) =>
-    clientIp(c.req.header('cloudfront-viewer-address'), c.req.header('x-forwarded-for'))
 
   const limitByIp = async (c: Context, next: Next) => {
     if (!limiter.take(ipOf(c))) {

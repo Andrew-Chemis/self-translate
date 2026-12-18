@@ -17,8 +17,12 @@ export const rec = (id, status, value, threshold, evidence = '') => ({
   threshold,
   evidence,
 })
-const verdict = (id, ok, value, threshold, evidence, bad = 'FAIL') =>
-  rec(id, ok ? 'PASS' : bad, value, threshold, evidence)
+/** WARN when the condition holds, else FAIL. */
+const warnOr = (warn) => (warn ? 'WARN' : 'FAIL')
+/** WARN when the condition holds, else PASS. */
+const passOrWarn = (warn) => (warn ? 'WARN' : 'PASS')
+const verdict = (id, ok, value, threshold, evidence) =>
+  rec(id, ok ? 'PASS' : 'FAIL', value, threshold, evidence)
 
 /** Words in a text: tokens with a letter or digit, so table pipes and rules do not count. */
 export const wordCount = (text) => text.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length
@@ -192,6 +196,8 @@ export function aboutServices(html) {
 
 const same = (a, b) => a.size === b.size && [...a].every((x) => b.has(x))
 
+const lackingServices = (text) => SERVICE_NAMES.filter((s) => !new RegExp(s, 'i').test(text))
+
 /** B2, D5, D1 and D4: the README table against the imports and the About page. */
 export function checkServices({ readme, about, sources, root = '.' }) {
   const claimed = claimedServices(readme)
@@ -231,10 +237,9 @@ export function checkServices({ readme, about, sources, root = '.' }) {
       '',
     ),
   )
-  const named = (text) => SERVICE_NAMES.filter((s) => !new RegExp(s, 'i').test(text))
   const lacking = [
-    ...named(readme).map((s) => `README lacks ${s}`),
-    ...named(about).map((s) => `About lacks ${s}`),
+    ...lackingServices(readme).map((s) => `README lacks ${s}`),
+    ...lackingServices(about).map((s) => `About lacks ${s}`),
   ]
   out.push(
     verdict(
@@ -250,7 +255,7 @@ export function checkServices({ readme, about, sources, root = '.' }) {
     verdict(
       'D4',
       same(aboutSet, claimed),
-      `About ${[...aboutSet].sort().join(', ')}; README ${[...claimed].sort().join(', ')}`,
+      `About ${[...aboutSet].toSorted().join(', ')}; README ${[...claimed].toSorted().join(', ')}`,
       'the About service list matches the README table',
       '',
     ),
@@ -337,7 +342,7 @@ export function checkArticle(md) {
   out.push(
     rec(
       'G2a',
-      todos.length === 0 ? 'PASS' : onlyVideo ? 'WARN' : 'FAIL',
+      todos.length === 0 ? 'PASS' : warnOr(onlyVideo),
       todos.length ? `${todos.length} line(s)` : 'none',
       'no TBD or TODO in the article',
       onlyVideo ? 'owner action: the demo video link' : todos.join(' | '),
@@ -346,6 +351,8 @@ export function checkArticle(md) {
   return out
 }
 
+const sec = (h, m, s, ms) => +h * 3600 + +m * 60 + +s + +ms / 1000
+
 /** The last cue's end time in seconds, and the text of the first cue. */
 export function parseSrt(srt) {
   const cues = [
@@ -353,7 +360,6 @@ export function parseSrt(srt) {
       /(\d+):(\d+):(\d+)[,.](\d+)\s*-->\s*(\d+):(\d+):(\d+)[,.](\d+)\s*\n([\s\S]*?)(?:\n\n|\n*$)/g,
     ),
   ]
-  const sec = (h, m, s, ms) => +h * 3600 + +m * 60 + +s + +ms / 1000
   return cues.map((c) => ({
     start: sec(c[1], c[2], c[3], c[4]),
     end: sec(c[5], c[6], c[7], c[8]),
@@ -388,7 +394,7 @@ export function checkVideoFiles({ srt, description }) {
   out.push(
     rec(
       'F4',
-      cues.length === 0 || !description ? 'FAIL' : todo ? 'WARN' : 'PASS',
+      cues.length === 0 || !description ? 'FAIL' : passOrWarn(todo),
       cues.length ? `${cues.length} cues` : 'none',
       'captions and a description exist',
       todo ? 'owner action: description still has a TODO link' : '',
@@ -478,7 +484,7 @@ export function repoChecks(root) {
   out.push(
     rec(
       'D3',
-      jsonc && manifest ? 'PASS' : jsonc ? 'WARN' : 'FAIL',
+      jsonc && manifest ? 'PASS' : warnOr(jsonc),
       `amplify.jsonc ${jsonc ? 'yes' : 'no'}, manifest ${manifest ? 'yes' : 'no'}`,
       'amplify.jsonc and .amplify/deployment-manifest.json exist',
       manifest ? '' : 'run pnpm run package to produce the manifest',

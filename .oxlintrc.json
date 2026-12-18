@@ -1,7 +1,39 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["typescript", "react", "oxc"],
-  "categories": { "correctness": "error", "suspicious": "warn" },
+  "plugins": ["typescript", "react", "oxc", "unicorn", "import", "promise", "jsx-a11y"],
+  "categories": { "correctness": "error", "suspicious": "error", "perf": "warn" },
   "ignorePatterns": ["dist", "build", ".amplify", "public/sw.js", "public/pcm-worklet.js"],
-  "rules": { "react/react-in-jsx-scope": "off" }
+  "rules": {
+    // The automatic JSX runtime needs no React in scope.
+    "react/react-in-jsx-scope": "off",
+    "eqeqeq": ["error", "always", { "null": "ignore" }],
+    "prefer-const": "error",
+    "no-else-return": "error",
+    "no-nested-ternary": "error",
+    "max-depth": ["error", 4],
+    "max-params": ["error", 5],
+    "complexity": ["error", 25],
+    "typescript/consistent-type-imports": "error",
+    // One handler per socket, recorder or port, owned by one object. A MessagePort also needs start()
+    // with addEventListener, and the tests' fake sockets expose the on* properties.
+    "unicorn/prefer-add-event-listener": "off",
+    // Lists that never reorder (week dots, words in a sentence, fixed rows) have no better key than their index.
+    "react/no-array-index-key": "off",
+    // A then() that ends a chain with a state setter has nothing to return.
+    "promise/always-return": ["error", { "ignoreLastCallback": true }],
+    // Side-effect imports of stylesheets are the point of those imports.
+    "import/no-unassigned-import": ["error", { "allow": ["**/*.css"] }]
+  },
+  "overrides": [
+    {
+      // Tests and scripts run steps one after another on purpose: rate limits, a shared browser page, ordered mocks.
+      "files": ["tests/**", "scripts/**"],
+      "rules": { "no-await-in-loop": "off" }
+    },
+    {
+      // A helper beside the test that uses it reads better than one hoisted above the describe block.
+      "files": ["tests/**"],
+      "rules": { "unicorn/consistent-function-scoping": "off" }
+    }
+  ]
 }

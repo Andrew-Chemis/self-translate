@@ -42,13 +42,16 @@ export function streamPcm(
   return new Promise<string>((resolve, reject) => {
     const accumulator = new TranscriptAccumulator()
     let settled = false
-    let sender: ReturnType<typeof setInterval> | undefined
-    let endTimer: ReturnType<typeof setTimeout> | undefined
+    // The timers start after the handlers that may clear them, so they live in one object.
+    const timers: {
+      sender?: ReturnType<typeof setInterval>
+      end?: ReturnType<typeof setTimeout>
+    } = {}
     const settle = (fn: () => void) => {
       if (settled) return
       settled = true
-      clearInterval(sender)
-      clearTimeout(endTimer)
+      clearInterval(timers.sender)
+      clearTimeout(timers.end)
       try {
         socket.close()
       } catch {
@@ -79,15 +82,15 @@ export function streamPcm(
     const rest = chunker.flush()
     if (rest) chunks.push(rest)
     let next = 0
-    sender = setInterval(() => {
+    timers.sender = setInterval(() => {
       if (settled) return
       if (next < chunks.length) {
         socket.send(new Uint8Array(encodeAudioEvent(chunks[next++] as Uint8Array)))
         return
       }
-      clearInterval(sender)
+      clearInterval(timers.sender)
       socket.send(new Uint8Array(encodeAudioEvent(new Uint8Array(0))))
-      endTimer = setTimeout(() => settle(() => resolve(accumulator.text)), endWaitMs)
+      timers.end = setTimeout(() => settle(() => resolve(accumulator.text)), endWaitMs)
     }, intervalMs)
   })
 }

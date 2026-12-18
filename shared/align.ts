@@ -61,13 +61,20 @@ export function parseSpeechMarks(raw: string): SpeechMark[] {
   return marks
 }
 
+/** Bytes a code point takes in UTF-8. */
+function utf8Length(codePoint: number): number {
+  if (codePoint < 0x80) return 1
+  if (codePoint < 0x800) return 2
+  return codePoint < 0x10000 ? 3 : 4
+}
+
 /** For each UTF-8 byte offset (0..byteLength), the UTF-16 index of the character holding it. */
 export function byteToCharIndex(text: string): number[] {
   const map: number[] = []
   let index = 0
   for (const ch of text) {
     const cp = ch.codePointAt(0) as number
-    const bytes = cp < 0x80 ? 1 : cp < 0x800 ? 2 : cp < 0x10000 ? 3 : 4
+    const bytes = utf8Length(cp)
     for (let b = 0; b < bytes; b++) map.push(index)
     index += ch.length
   }

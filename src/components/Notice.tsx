@@ -7,7 +7,7 @@ export function Notice({
 }: {
   kind?: 'info' | 'error'
   children: React.ReactNode
-  onRetry?: () => void
+  onRetry?: (() => void) | undefined
   retryLabel?: string
 }) {
   return (

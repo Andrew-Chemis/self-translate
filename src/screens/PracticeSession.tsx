@@ -71,9 +71,9 @@ export function PracticeSession({
     <div>
       <section className="card">
         <h2>Review</h2>
-        <p className="muted" role="status">
+        <output className="muted">
           Phrase {index + 1} of {phrases.length}
-        </p>
+        </output>
         <div className="row">
           <button className="btn" onClick={() => setIndex(index + 1)}>
             Skip

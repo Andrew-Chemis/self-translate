@@ -85,6 +85,9 @@ export function groupScores(records) {
   return out
 }
 
+const line = (r) =>
+  `- **${r.id}** (${r.sourced ? 'sourced' : 'inferred'}) ${r.value || ''}${r.threshold ? ` (needs: ${r.threshold})` : ''}${r.evidence ? ` - ${r.evidence}` : ''}`
+
 export function summarize(records, manual, meta) {
   const scores = groupScores(records)
   const lines = [
@@ -100,8 +103,6 @@ export function summarize(records, manual, meta) {
     const s = scores[g]
     if (s) lines.push(`| ${g}. ${GROUPS[g]} | ${s.score}/${s.scored} | ${s.skipped} |`)
   }
-  const line = (r) =>
-    `- **${r.id}** (${r.sourced ? 'sourced' : 'inferred'}) ${r.value || ''}${r.threshold ? ` (needs: ${r.threshold})` : ''}${r.evidence ? ` - ${r.evidence}` : ''}`
   for (const [title, status] of [
     ['Failing', 'FAIL'],
     ['Warning', 'WARN'],
@@ -345,12 +346,14 @@ async function main() {
     voice,
     withVoicePath: voice || !liveUrl || (isLocalUrl(liveUrl) && !flag('--real')),
   })
-  const mode = liveUrl
-    ? isLocalUrl(liveUrl) && !flag('--real')
-      ? `dry run against ${liveUrl} (mock layer, no spend)`
-      : `live ${liveUrl}${voice ? ' with voice' : ''}`
-    : 'local (repo checks and the mocked dist)'
-  let records = []
+  let mode = 'local (repo checks and the mocked dist)'
+  if (liveUrl) {
+    mode =
+      isLocalUrl(liveUrl) && !flag('--real')
+        ? `dry run against ${liveUrl} (mock layer, no spend)`
+        : `live ${liveUrl}${voice ? ' with voice' : ''}`
+  }
+  const records = []
   const finish = () => {
     const merged = mergeById(records)
     const meta = {

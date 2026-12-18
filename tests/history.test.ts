@@ -81,6 +81,8 @@ describe('listPhrases paging', () => {
         return builder
       }
     }
+    // A query builder is awaitable in the client library; this stand-in must be too.
+    // oxlint-disable-next-line unicorn/no-thenable
     builder.then = (resolve: (v: unknown) => void) =>
       resolve({ data: Array.from({ length: 51 }, (_, i) => row({ id: String(i) })), error: null })
     mocks.builder = builder

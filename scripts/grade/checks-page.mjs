@@ -118,10 +118,9 @@ export async function fetchTier({ base, links, dryRun, deadline }) {
   out.push(
     ...(await step(['A3', 'E3'], deadline, async () => {
       if (!html) html = await (await NODE_FETCH(base + '/')).res.text()
-      return checkHtmlMeta(html).map((r) => ({
-        ...r,
-        evidence: `served HTML: ${r.evidence || 'ok'}`,
-      }))
+      return checkHtmlMeta(html).map((r) =>
+        Object.assign(r, { evidence: `served HTML: ${r.evidence || 'ok'}` }),
+      )
     })),
   )
   out.push(

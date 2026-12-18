@@ -27,7 +27,7 @@ export function PhraseCard({
   script: Script
   onScript: (script: Script) => void
   /** Bring the top of the card into view when it appears. */
-  scrollOnMount?: boolean
+  scrollOnMount?: boolean | undefined
   children: React.ReactNode
 }) {
   const card = useRef<HTMLElement | null>(null)

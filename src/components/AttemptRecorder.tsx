@@ -25,9 +25,11 @@ function pickMimeType(): string | undefined {
   )
 }
 
+const DEFAULT_RATE = () => 1
+
 export function AttemptRecorder({
   getTarget,
-  getRate = () => 1,
+  getRate = DEFAULT_RATE,
   onCompare,
   check,
 }: {
@@ -42,7 +44,7 @@ export function AttemptRecorder({
     target: MatchTarget
     anonymous: boolean
     /** A saved phrase's id; its best match is stored. Anonymous users store nothing. */
-    savedId?: string
+    savedId?: string | undefined
   }
 }) {
   const [state, setState] = useState<State>('idle')

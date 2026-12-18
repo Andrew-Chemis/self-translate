@@ -45,9 +45,9 @@ export interface ResultCardProps {
   manualBuild: boolean
   audioError: string
   /** The audio could not be made; the card offers a retry instead of the play buttons. */
-  audioFailed?: { busy: boolean; onRetry: () => void; error?: string }
+  audioFailed?: { busy: boolean; onRetry: () => void; error?: string } | undefined
   /** Focus the sentence when the card appears. */
-  focusOnMount?: boolean
+  focusOnMount?: boolean | undefined
   onSpeed: (mode: SpeedMode) => void
   onPlayWord: (index: number) => void
   onPlayChunk: (index: number) => void
@@ -112,6 +112,8 @@ export function ResultCard(props: ResultCardProps) {
   )
 
   return (
+    // A named group of the tabs and controls; a fieldset would add its own border and min-width.
+    // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
     <div className="result" aria-label="Translation result" role="group">
       <div className="result-main">
         <div className="tabs" role="tablist" aria-label="Translation views">
@@ -222,13 +224,7 @@ export function ResultCard(props: ResultCardProps) {
               />
               Wait for my tap before the next step
             </label>
-            <StatusLine>
-              {build
-                ? `Step ${build.step + 1} of ${build.total} · ${build.phase === 'listen' ? 'Listen' : 'Your turn'}`
-                : buildDone
-                  ? 'Finished. Now say the whole sentence.'
-                  : ''}
-            </StatusLine>
+            <StatusLine>{buildStatus(build, buildDone)}</StatusLine>
             <div className="row buildsteps">
               <button className="btn" disabled={build?.phase !== 'repeat'} onClick={onRepeatStep}>
                 Repeat step
@@ -253,6 +249,13 @@ export function ResultCard(props: ResultCardProps) {
       </div>
     </div>
   )
+}
+
+function buildStatus(build: BuildState | null, buildDone: boolean): string {
+  if (build) {
+    return `Step ${build.step + 1} of ${build.total} · ${build.phase === 'listen' ? 'Listen' : 'Your turn'}`
+  }
+  return buildDone ? 'Finished. Now say the whole sentence.' : ''
 }
 
 function SentenceView({
@@ -434,9 +437,9 @@ function SpeedPicker({
           { value: 'slow', label: 'Slow' },
         ]}
       />
-      <span className="sr-only" role="status" aria-live="polite">
+      <output className="sr-only" aria-live="polite">
         {playing ? 'Playing' : ''}
-      </span>
+      </output>
     </>
   )
 }

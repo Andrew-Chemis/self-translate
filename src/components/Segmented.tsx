@@ -35,6 +35,8 @@ export function Segmented<T extends string>(props: {
             refs.current[i] = el
           }}
           type="button"
+          // A native radio cannot hold the icon slot, and a second tap on the active segment must fire.
+          // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
           role="radio"
           aria-checked={value === o.value}
           aria-label={o.name}

@@ -168,9 +168,9 @@ export function App() {
         </header>
 
         {!online && (
-          <p role="status" className="offline-banner">
+          <output className="offline-banner">
             You are offline. Translating and audio need a connection.
-          </p>
+          </output>
         )}
 
         <main id="main" tabIndex={-1}>

@@ -21,12 +21,12 @@ export interface PhraseSessionProps {
   translation: Translation
   timings: Timings | null
   getAudio: () => Promise<string>
-  audioFailed?: { busy: boolean; onRetry: () => void; error?: string }
+  audioFailed?: { busy: boolean; onRetry: () => void; error?: string } | undefined
   /** A saved phrase: finishing Build up or playing Compare counts as a practice. */
-  practiceId?: string
+  practiceId?: string | undefined
   onPracticed?: () => void
   /** Scroll to the sentence and focus it when the result appears. */
-  focusOnMount?: boolean
+  focusOnMount?: boolean | undefined
   footer?: React.ReactNode
   /** True on Try it and for a signed-out visitor: the attempt check stores nothing. */
   anonymous?: boolean

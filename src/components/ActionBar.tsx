@@ -11,6 +11,8 @@ export function ActionBar({
   return (
     <>
       <div className="actionbar-spacer" aria-hidden="true" />
+      {/* A fieldset brings its own border and min-width; this is only a named group of buttons. */}
+      {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role */}
       <div className="actionbar" role="group" aria-label="Grade this phrase">
         <div className="actionbar-inner">
           <StatusLine>{status}</StatusLine>

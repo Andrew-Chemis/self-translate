@@ -17,7 +17,9 @@ export function WordMarks({
     <p className="heard-words" lang={lang}>
       {words.map((w, i) => {
         const miss = showMisses && w.matched === false
-        const cls = w.matched === true ? 'word-hit' : miss ? 'word-miss' : undefined
+        let cls: string | undefined
+        if (w.matched === true) cls = 'word-hit'
+        else if (miss) cls = 'word-miss'
         return (
           <span key={i} className={cls}>
             {w.text}

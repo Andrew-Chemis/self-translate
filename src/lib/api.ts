@@ -36,14 +36,15 @@ async function request<T>(
 ): Promise<T> {
   let res: Response
   try {
-    res = await fetch(path, {
-      method,
-      headers: {
-        ...(method === 'POST' ? { 'content-type': 'application/json' } : {}),
-        ...(await authHeaders(anonymous)),
-      },
-      body: method === 'POST' ? JSON.stringify(body) : undefined,
-    })
+    const headers = await authHeaders(anonymous)
+    res =
+      method === 'POST'
+        ? await fetch(path, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', ...headers },
+            body: JSON.stringify(body),
+          })
+        : await fetch(path, { method, headers })
   } catch {
     throw new ApiRequestError('network', 0, 'Could not reach the server. Check your connection.')
   }

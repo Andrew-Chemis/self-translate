@@ -261,6 +261,7 @@ export function History({
       const dueAt = new Date().toISOString()
       const all: PhraseRow[] = []
       for (let offset = 0; offset < MAX_SESSION_PHRASES; offset += PAGE_SIZE) {
+        // oxlint-disable-next-line eslint/no-await-in-loop -- each page tells whether another exists
         const page = await listPhrases({ offset, practiceAgainOnly: false, lang, dueAt })
         all.push(...page.rows)
         if (!page.hasMore) break
@@ -382,11 +383,7 @@ export function History({
       {rows === null && !error && <Skeleton lines={4} />}
       {rows !== null && shown.length === 0 && (
         <p className="muted center">
-          {rows.length === 0
-            ? practiceAgainOnly || lang !== 'all'
-              ? 'No phrases match these filters.'
-              : 'Nothing saved yet. Practice a phrase and it will show up here.'
-            : 'No loaded phrases match your search.'}
+          {emptyMessage(rows.length === 0, practiceAgainOnly || lang !== 'all')}
         </p>
       )}
       <ul className="list">
@@ -411,4 +408,11 @@ export function History({
       )}
     </div>
   )
+}
+
+function emptyMessage(nothingLoaded: boolean, filtered: boolean): string {
+  if (!nothingLoaded) return 'No loaded phrases match your search.'
+  return filtered
+    ? 'No phrases match these filters.'
+    : 'Nothing saved yet. Practice a phrase and it will show up here.'
 }

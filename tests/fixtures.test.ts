@@ -29,7 +29,7 @@ describe('fixtures', () => {
         const r = phraseResult(english, lang)
         expect(r.timings?.words).toHaveLength(r.gloss.length)
         const starts = r.timings?.words.map((w) => w.startMs) ?? []
-        expect(starts).toEqual([...starts].sort((a, b) => a - b))
+        expect(starts).toEqual(starts.toSorted((a, b) => a - b))
         expect(r.timings?.chunks).toHaveLength(Math.max(...r.gloss.map((g) => g.chunk)) + 1)
         expect(r.natural).toBe(byLang[lang].natural)
         expect(r.timings?.estimated).toBe(false)

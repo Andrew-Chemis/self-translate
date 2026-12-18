@@ -171,6 +171,7 @@ export async function translate(
   for (let attempt = 1; ; attempt++) {
     let message: MessageLike
     try {
+      // oxlint-disable-next-line eslint/no-await-in-loop -- a retry must wait for the failed attempt
       message = await client.messages.create(buildRequest(modelId, english, lang))
     } catch (err) {
       logProviderError('translate', err)

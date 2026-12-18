@@ -34,7 +34,7 @@ export type TranscribeMessage =
   | { kind: 'exception'; type: string; message: string }
 
 export interface TranscribeResult {
-  resultId?: string
+  resultId?: string | undefined
   isPartial: boolean
   text: string
 }

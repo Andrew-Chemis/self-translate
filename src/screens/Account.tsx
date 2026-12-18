@@ -90,6 +90,32 @@ function DeleteAccount() {
     setBusy(false)
   }
 
+  let action: React.ReactNode
+  if (sent) {
+    action = (
+      <Notice>
+        Check your email for the confirmation link. Your account stays as it is until you open it.
+      </Notice>
+    )
+  } else if (confirming) {
+    action = (
+      <div className="row">
+        <button className="btn danger" disabled={busy} onClick={() => void send()}>
+          {busy ? 'Please wait' : 'Yes, email me the link'}
+        </button>
+        <button className="btn" disabled={busy} onClick={() => setConfirming(false)}>
+          Keep my account
+        </button>
+      </div>
+    )
+  } else {
+    action = (
+      <button className="btn danger" onClick={() => setConfirming(true)}>
+        Delete account
+      </button>
+    )
+  }
+
   return (
     <section className="card">
       <h2>Delete account</h2>
@@ -97,24 +123,7 @@ function DeleteAccount() {
         This deletes your account and every saved sentence, with its audio. It cannot be undone. We
         email a confirmation link to your address; nothing is deleted until you open it.
       </p>
-      {sent ? (
-        <Notice>
-          Check your email for the confirmation link. Your account stays as it is until you open it.
-        </Notice>
-      ) : confirming ? (
-        <div className="row">
-          <button className="btn danger" disabled={busy} onClick={() => void send()}>
-            {busy ? 'Please wait' : 'Yes, email me the link'}
-          </button>
-          <button className="btn" disabled={busy} onClick={() => setConfirming(false)}>
-            Keep my account
-          </button>
-        </div>
-      ) : (
-        <button className="btn danger" onClick={() => setConfirming(true)}>
-          Delete account
-        </button>
-      )}
+      {action}
       {error && (
         <p role="alert" className="error">
           {error}

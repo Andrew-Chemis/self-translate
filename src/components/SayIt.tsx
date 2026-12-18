@@ -11,7 +11,7 @@ import {
   transcriptOutcome,
 } from '../lib/phrases.ts'
 import { errorMessage } from '../lib/errors.ts'
-import { PHASE_LABEL, useTranscribe } from '../lib/useTranscribe.ts'
+import { PHASE_LABEL, useTranscribe, type TranscribePhase } from '../lib/useTranscribe.ts'
 import { gradeAttempt, type SayItOutcome } from '../lib/sayIt.ts'
 import { Notice } from './Notice.tsx'
 import { Recorder, TranscriptSlot } from './Recorder.tsx'
@@ -23,6 +23,13 @@ const MEANING_TEXT: Record<CheckVerdict, string> = {
   correct: 'matches',
   close: 'close',
   off: 'does not match',
+}
+
+const SOURCE_LABEL = { typed: 'You typed', voice: 'Heard as' } as const
+
+function recorderStatus(phase: TranscribePhase, secondsLeft: number): string {
+  if (phase === 'recording') return `Listening · ${secondsLeft}s left`
+  return phase === 'idle' ? '' : (LABEL[phase] ?? '')
 }
 
 /**
@@ -45,11 +52,11 @@ export function SayIt({
   translation: Translation
   anonymous: boolean
   /** A saved phrase's id: the attempt counts as practice and feeds spaced review. */
-  savedId?: string
+  savedId?: string | undefined
   /** The docked bar grades the phrase, so this only stores the match and the practice. */
   reviewMode?: boolean
   onSeeAnswer: () => void
-  onGraded?: (grade: SayItGrade) => void
+  onGraded?: ((grade: SayItGrade) => void) | undefined
 }) {
   const lang = LANGUAGES[targetLang]
   const [hint, setHint] = useState(false)
@@ -132,12 +139,7 @@ export function SayIt({
   }
 
   const busy = phase !== 'idle' && phase !== 'recording'
-  const status =
-    phase === 'recording'
-      ? `Listening · ${secondsLeft}s left`
-      : phase === 'idle'
-        ? ''
-        : (LABEL[phase] ?? '')
+  const status = recorderStatus(phase, secondsLeft)
   const hintText = `Starts with: ${firstChunkHint(targetLang, translation.natural, translation.gloss)}`
 
   return (
@@ -181,7 +183,7 @@ export function SayIt({
         ) : (
           <TranscriptSlot
             lang={lang.bcp47}
-            label={outcome ? (source === 'typed' ? 'You typed' : 'Heard as') : undefined}
+            label={outcome ? SOURCE_LABEL[source] : undefined}
             text={phase === 'recording' || phase === 'finishing' ? partial : (outcome?.heard ?? '')}
             placeholder={hint ? hintText : 'Your answer appears here.'}
           />

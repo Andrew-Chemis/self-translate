@@ -15,7 +15,7 @@ export function Recorder({
   children,
 }: {
   label: string
-  ariaLabel?: string
+  ariaLabel?: string | undefined
   recording: boolean
   disabled: boolean
   onClick: () => void
@@ -52,7 +52,7 @@ export function TranscriptSlot({
   lang,
   children,
 }: {
-  label?: string
+  label?: string | undefined
   text: string
   placeholder: string
   lang?: string

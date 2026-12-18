@@ -1,9 +1,8 @@
 /** A placeholder card shown while data loads. `reserve` holds the height of the card it stands for. */
 export function Skeleton({ lines = 3, reserve }: { lines?: number; reserve?: string }) {
   return (
-    <div
+    <output
       className="skeleton"
-      role="status"
       aria-busy="true"
       style={reserve ? { minHeight: reserve } : undefined}
     >
@@ -11,6 +10,6 @@ export function Skeleton({ lines = 3, reserve }: { lines?: number; reserve?: str
       {Array.from({ length: lines }, (_, i) => (
         <span key={i} className="skeleton-line" aria-hidden="true" />
       ))}
-    </div>
+    </output>
   )
 }

@@ -21,7 +21,7 @@ import {
   type LastTranslation,
 } from '../lib/translateGate.ts'
 import { errorCodeOf, errorMessage } from '../lib/errors.ts'
-import { PHASE_LABEL, useTranscribe } from '../lib/useTranscribe.ts'
+import { PHASE_LABEL, useTranscribe, type TranscribePhase } from '../lib/useTranscribe.ts'
 import { PhraseSession } from './PhraseSession.tsx'
 import { Notice } from './Notice.tsx'
 import { Recorder } from './Recorder.tsx'
@@ -71,6 +71,65 @@ function SavedControls({ id }: { id: string }) {
   )
 }
 
+/** The saved or fresh phrase under the composer, with the one retry for a failed audio call. */
+function ResultView({
+  result,
+  anonymous,
+  onResult,
+}: {
+  result: PhraseResult
+  anonymous: boolean
+  onResult: (next: PhraseResult) => void
+}) {
+  const [retrying, setRetrying] = useState(false)
+  const [retryError, setRetryError] = useState('')
+
+  const retry = async () => {
+    setRetrying(true)
+    setRetryError('')
+    try {
+      onResult(await retryAudio(result, { anonymous }))
+    } catch (err) {
+      setRetryError(errorMessage(err))
+    }
+    setRetrying(false)
+  }
+
+  return (
+    <>
+      {result.warning && !result.audio_failed && <Notice>{result.warning}</Notice>}
+      <PhraseSession
+        key={result.audio_mp3 || 'no-audio'}
+        english={result.english}
+        targetLang={result.target_lang}
+        translation={resultTranslation(result)}
+        timings={result.timings}
+        audioFailed={
+          result.audio_failed
+            ? { busy: retrying, onRetry: () => void retry(), error: retryError }
+            : undefined
+        }
+        getAudio={() => Promise.resolve(result.audio_mp3)}
+        focusOnMount
+        anonymous={anonymous}
+        practiceId={result.saved && result.id ? result.id : undefined}
+        footer={result.saved && result.id ? <SavedControls id={result.id} /> : null}
+      />
+    </>
+  )
+}
+
+function recordAriaLabel(phase: TranscribePhase, targetLang: LangCode): string | undefined {
+  if (phase === 'recording') return 'Stop recording'
+  if (phase !== 'idle') return undefined
+  return `Speak: record a sentence to translate into ${LANGUAGES[targetLang].label}`
+}
+
+function recordStatus(phase: TranscribePhase, secondsLeft: number): string {
+  if (phase === 'recording') return `Listening · ${secondsLeft}s left`
+  return phase === 'idle' ? `Up to ${MAX_RECORD_SECONDS} seconds, or type below.` : ''
+}
+
 export function PracticePanel({
   targetLang,
   anonymous,
@@ -102,8 +161,6 @@ export function PracticePanel({
   const [result, setResult] = useState<PhraseResult | null>(null)
   // Set when a translation succeeds; Translate stays off until the text changes.
   const [last, setLast] = useState<LastTranslation | null>(null)
-  const [retrying, setRetrying] = useState(false)
-  const [retryError, setRetryError] = useState('')
 
   // A finished recording hands focus to Translate, so the next tap is the one that matters.
   useEffect(() => {
@@ -122,7 +179,6 @@ export function PracticePanel({
       setError('')
       setErrorCode('')
       setResult(null)
-      setRetryError('')
       try {
         setResult(await createPhrase(trimmed, targetLang, { anonymous }))
         setLast({ text: trimmed, lang: targetLang })
@@ -134,18 +190,6 @@ export function PracticePanel({
     },
     [targetLang, anonymous, setPhase],
   )
-
-  const retry = async () => {
-    if (!result) return
-    setRetrying(true)
-    setRetryError('')
-    try {
-      setResult(await retryAudio(result, { anonymous }))
-    } catch (err) {
-      setRetryError(errorMessage(err))
-    }
-    setRetrying(false)
-  }
 
   const startRecording = () => {
     setError('')
@@ -184,21 +228,9 @@ export function PracticePanel({
         recording={phase === 'recording'}
         disabled={phase !== 'idle' && phase !== 'recording'}
         onClick={phase === 'recording' ? stopRecording : startRecording}
-        ariaLabel={
-          phase === 'recording'
-            ? 'Stop recording'
-            : phase === 'idle'
-              ? `Speak: record a sentence to translate into ${LANGUAGES[targetLang].label}`
-              : undefined
-        }
+        ariaLabel={recordAriaLabel(phase, targetLang)}
         label={label}
-        status={
-          phase === 'recording'
-            ? `Listening · ${secondsLeft}s left`
-            : phase === 'idle'
-              ? `Up to ${MAX_RECORD_SECONDS} seconds, or type below.`
-              : ''
-        }
+        status={recordStatus(phase, secondsLeft)}
       >
         <label className="field">
           <span>English</span>
@@ -211,9 +243,9 @@ export function PracticePanel({
             placeholder="Your words appear here as you speak, or type a sentence"
             onChange={(e) => setText(e.target.value)}
           />
-          <span className="sr-only" role="status" aria-live="polite">
+          <output className="sr-only" aria-live="polite">
             {announce}
-          </span>
+          </output>
           <span className="muted small counter" aria-live="off">
             {text.length} / {MAX_ENGLISH_CHARS}
           </span>
@@ -228,9 +260,7 @@ export function PracticePanel({
         {phase === 'working' ? 'Translating' : `Translate to ${LANGUAGES[targetLang].label}`}
       </button>
       {!busy && isRepeat(text, targetLang, last) && (
-        <p className="muted small" role="status">
-          {SAME_TEXT_HINT}
-        </p>
+        <output className="muted small">{SAME_TEXT_HINT}</output>
       )}
       {error && (
         <Notice kind="error" onRetry={text.trim() && !busy ? () => void submit(text) : undefined}>
@@ -256,28 +286,7 @@ export function PracticePanel({
       )}
       {phase === 'working' && <Skeleton lines={4} reserve="22rem" />}
 
-      {result && (
-        <>
-          {result.warning && !result.audio_failed && <Notice>{result.warning}</Notice>}
-          <PhraseSession
-            key={result.audio_mp3 || 'no-audio'}
-            english={result.english}
-            targetLang={result.target_lang}
-            translation={resultTranslation(result)}
-            timings={result.timings}
-            audioFailed={
-              result.audio_failed
-                ? { busy: retrying, onRetry: () => void retry(), error: retryError }
-                : undefined
-            }
-            getAudio={() => Promise.resolve(result.audio_mp3)}
-            focusOnMount
-            anonymous={anonymous}
-            practiceId={result.saved && result.id ? result.id : undefined}
-            footer={result.saved && result.id ? <SavedControls id={result.id} /> : null}
-          />
-        </>
-      )}
+      {result && <ResultView result={result} anonymous={anonymous} onResult={setResult} />}
     </div>
   )
 }
