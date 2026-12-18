@@ -32,7 +32,7 @@ export async function stableBoxes(e) {
     buildUp: await e.rect('.buildbtn'),
     normal: await e.rect(speed, 0),
     slow: await e.rect(speed, 1),
-    yourTurn: await e.rect('.attempt h3'),
+    yourTurn: await e.rect('.attempt h2'),
     sentence: await e.rect('.sentence'),
     mode: await e.rect('.mode-row [role=radio]', 1),
   }

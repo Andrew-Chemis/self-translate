@@ -13,11 +13,11 @@ after(async () => {
 
 // One test per state: each is opened once and scanned in light and dark at 390 and 1280.
 describe(
-  'accessibility (axe, wcag2a and wcag2aa)',
+  'accessibility (axe, wcag 2.1 A and AA, best practice, AAA contrast)',
   { skip: !axeAvailable && 'axe-core missing', concurrency: STATES.length },
   () => {
     for (const [state, open] of STATES) {
-      it(`${state} has no serious or critical issues in either scheme at either width`, async () => {
+      it(`${state} has no axe violations at A, AA or AAA contrast in either scheme at either width`, async () => {
         const [scheme, w, h] = COMBOS[0]
         const e = await makeEnv({ browser, scheme, w, h })
         try {

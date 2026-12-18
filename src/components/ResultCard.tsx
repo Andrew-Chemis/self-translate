@@ -278,7 +278,7 @@ function SentenceView({
       <button
         key={i}
         className={p.word === activeWord ? 'sentence-word word-btn now' : 'sentence-word word-btn'}
-        aria-label={`Hear ${translation.gloss[p.word]?.meaning || p.text}`}
+        aria-label={`${p.text}, ${translation.gloss[p.word]?.meaning ?? ''}. Hear it`}
         onClick={() => onPlayWord(p.word as number)}
       >
         {p.text}
@@ -315,7 +315,7 @@ function GlossList({
             <button
               className="gloss-word word-btn"
               lang={tag}
-              aria-label={`Hear ${g.word}`}
+              aria-label={`${displayWord(g, script)}. Hear it`}
               onClick={() => onPlayWord(i)}
             >
               {displayWord(g, script)}
@@ -382,7 +382,7 @@ function ChunkList({
           lang.hasReadings,
         )
         return (
-          <li key={c.index} className={classes}>
+          <li key={c.index} className={classes} aria-current={inStep ? 'step' : undefined}>
             <button className="chunk-btn" onClick={() => onPlayChunk(c.index)}>
               <span className="chunk-target" lang={tag}>
                 {forms.headline}

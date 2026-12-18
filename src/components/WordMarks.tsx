@@ -21,7 +21,8 @@ export function WordMarks({
         return (
           <span key={i} className={cls}>
             {w.text}
-            {miss && <span className="sr-only"> (missed)</span>}{' '}
+            {miss && <span className="sr-only"> (missed)</span>}
+            {w.matched === true && <span className="sr-only"> (matched)</span>}{' '}
           </span>
         )
       })}

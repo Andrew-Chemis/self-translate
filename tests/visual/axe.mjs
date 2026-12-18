@@ -1,4 +1,4 @@
-// axe-core (wcag2a and wcag2aa) over six app states, shared by the screenshot suite and `pnpm grade`.
+// axe-core (wcag2a, wcag2aa, wcag21a, wcag21aa, best-practice, plus wcag2aaa contrast) over six app states, shared by the screenshot suite and `pnpm grade`.
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { openExample, settle } from './helpers.mjs'
@@ -55,25 +55,31 @@ export const STATES = [
   ],
 ]
 
-/** Serious and critical violations on the current page: `{id, impact, count, nodes}`. */
-export async function seriousViolations(page) {
+/** Every tag the gate runs. `wcag2aaa` switches on color-contrast-enhanced (7:1 body, 4.5:1 large). */
+export const AA_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice']
+export const AAA_TAGS = ['wcag2aaa']
+
+/** Violations of any impact on the current page: `{id, impact, count, nodes, aaa}`; `aaa` marks the report-only tier. */
+export async function violations(page) {
   if (!(await page.evaluate(() => 'axe' in window))) await page.addScriptTag({ content: source })
   await settle(page)
-  const found = await page.evaluate(async () => {
-    const r = await window.axe.run(document, { runOnly: ['wcag2a', 'wcag2aa'] })
-    return r.violations
-      .filter((v) => v.impact === 'serious' || v.impact === 'critical')
-      .map((v) => ({
+  return page.evaluate(
+    async ([tags, aaa]) => {
+      const r = await window.axe.run(document, { runOnly: [...tags, ...aaa] })
+      return r.violations.map((v) => ({
         id: v.id,
         impact: v.impact,
+        aaa: v.tags.includes('wcag2aaa') && !v.tags.some((t) => tags.includes(t)),
         nodes: v.nodes.slice(0, 3).map((n) => n.target.join(' ')),
         count: v.nodes.length,
       }))
-  })
-  return found
+    },
+    [AA_TAGS, AAA_TAGS],
+  )
 }
 
-export const describeViolation = (v) => `${v.id} (${v.impact}, ${v.count}): ${v.nodes.join(' | ')}`
+export const describeViolation = (v) =>
+  `${v.aaa ? 'AAA ' : ''}${v.id} (${v.impact}, ${v.count}): ${v.nodes.join(' | ')}`
 
 /** Both colour schemes at both widths, in the order that needs the fewest changes. */
 export const COMBOS = [
@@ -96,8 +102,7 @@ export async function scanCombos(page) {
   const found = []
   for (const combo of COMBOS) {
     await setCombo(page, combo)
-    for (const v of await seriousViolations(page))
-      found.push({ where: `${combo[0]} ${combo[1]}`, v })
+    for (const v of await violations(page)) found.push({ where: `${combo[0]} ${combo[1]}`, v })
   }
   return found
 }

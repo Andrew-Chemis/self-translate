@@ -144,7 +144,7 @@ describe('desktop', () => {
       const main = await e.rect('.result-main')
       assert.ok(play.y + play.h <= 800)
       assert.ok(side.x > main.x + main.w - 1, 'the chunks sit to the right')
-      const yourTurn = await e.rect('.attempt h3')
+      const yourTurn = await e.rect('.attempt h2')
       assert.ok(yourTurn.y < 800, 'Your turn is above the fold too')
       assert.ok((await cls(e.page)) < 0.01)
     } finally {

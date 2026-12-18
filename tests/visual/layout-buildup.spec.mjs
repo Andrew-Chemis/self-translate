@@ -39,7 +39,7 @@ describe('Build up', () => {
     await shot(e, 'buildup-listen')
     const samples = await sampleUntil(
       e.page,
-      `({h:${heightOf}, t:Math.round(document.querySelector(".attempt h3").getBoundingClientRect().top+scrollY), b:Math.round(document.querySelector(".buildbtn").getBoundingClientRect().top+scrollY), s:document.querySelector(".status-line.muted")?.textContent})`,
+      `({h:${heightOf}, t:Math.round(document.querySelector(".attempt h2").getBoundingClientRect().top+scrollY), b:Math.round(document.querySelector(".buildbtn").getBoundingClientRect().top+scrollY), s:document.querySelector(".status-line.muted")?.textContent})`,
       `/Finished/.test(document.body.textContent)`,
     )
     assert.ok(samples.length > 10, 'sampled the run')

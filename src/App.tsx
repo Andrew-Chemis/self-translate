@@ -141,6 +141,16 @@ export function App() {
   return (
     <PrefsProvider>
       <div className="shell">
+        <a
+          className="skip-link"
+          href="#main"
+          onClick={(e) => {
+            e.preventDefault()
+            document.getElementById('main')?.focus()
+          }}
+        >
+          Skip to content
+        </a>
         <header className="top">
           <h1>Self-translate</h1>
           <Segmented
@@ -163,7 +173,7 @@ export function App() {
           </p>
         )}
 
-        <main>
+        <main id="main" tabIndex={-1}>
           {resetting && <ResetPassword onDone={finishReset} />}
           {!resetting && tab === 'practice' && signedIn && (
             <>

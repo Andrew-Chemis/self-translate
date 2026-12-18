@@ -417,7 +417,7 @@ const NAME_RULES = new Set([
   'svg-img-alt',
 ])
 
-/** E1, E4, E5: axe (wcag2a, wcag2aa) over the states in both schemes at 390 and 1280. */
+/** E1, E4, E5: axe (wcag 2.1 A and AA, best practice, AAA contrast) over the states in both schemes at 390 and 1280. */
 async function accessibility({ browser, mocks, base, live }) {
   const { COMBOS, STATES, axeAvailable, describeViolation, scanCombos, setCombo } =
     await import('../../tests/visual/axe.mjs')
@@ -454,13 +454,13 @@ async function accessibility({ browser, mocks, base, live }) {
       .slice(0, 4)
       .join(' | ')
   const names = found.filter(({ v }) => NAME_RULES.has(v.id))
-  const contrast = found.filter(({ v }) => v.id === 'color-contrast')
+  const contrast = found.filter(({ v }) => v.id.startsWith('color-contrast'))
   return [
     rec(
       'E1',
       found.length ? 'FAIL' : 'PASS',
-      `${found.length} serious or critical`,
-      '0 serious or critical (wcag2a, wcag2aa)',
+      `${found.length} axe violations`,
+      '0 violations (wcag2a, wcag2aa, wcag21a, wcag21aa, best-practice)',
       found.length ? text(found) : scope,
     ),
     rec(
@@ -474,7 +474,7 @@ async function accessibility({ browser, mocks, base, live }) {
       'E5',
       contrast.length ? 'FAIL' : 'PASS',
       `${contrast.length} contrast failures`,
-      'colour contrast meets AA',
+      'colour contrast meets AAA (7:1 body, 4.5:1 large)',
       contrast.length ? text(contrast) : scope,
     ),
   ]

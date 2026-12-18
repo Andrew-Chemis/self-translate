@@ -2,13 +2,16 @@
   --bg: #f6f8fa;
   --surface: #ffffff;
   --text: #1b2733;
-  --muted: #5a6b7b;
-  --brand: #1f5f8b;
+  /* Every text colour is 7:1 or better on every surface it sits on (WCAG 1.4.6). */
+  --muted: #3f4f5f;
+  --brand: #154c73;
   --brand-text: #ffffff;
   --border: #d5dde5;
-  --danger: #b3261e;
+  /* Boundaries of controls and fields: 3:1 against the page and the card (1.4.11). */
+  --control-border: #66788a;
+  --danger: #9b1c15;
   --danger-text: #ffffff;
-  --ok: #1a7f37;
+  --ok: #0f5c27;
   --notice: #eaf3fa;
   --highlight: #fff3b0;
   --nav-h: 66px;
@@ -20,16 +23,17 @@
     --bg: #11181f;
     --surface: #1a232c;
     --text: #e8eef3;
-    --muted: #9aabba;
-    --brand: #5aa7d6;
+    --muted: #c2cfda;
+    --brand: #92c8ec;
     --brand-text: #0b1319;
     --border: #2d3a46;
-    --danger: #ff8a80;
+    --control-border: #7f93a6;
+    --danger: #ffb0a8;
     --danger-text: #1a0b0a;
-    --ok: #7ee2a0;
+    --ok: #8ee9ac;
     --notice: #16303f;
-    /* 7:1 against --text on the dark surface */
-    --highlight: #5c4a00;
+    /* 7:1 against --text and --muted on the dark surface */
+    --highlight: #4d3d00;
   }
 }
 
@@ -77,7 +81,8 @@ h2 {
   font-size: 1.1rem;
   margin: 0 0 8px;
 }
-h3 {
+h3,
+.attempt h2 {
   font-size: 1rem;
   margin: 0 0 4px;
 }
@@ -110,8 +115,9 @@ h3 {
 
 .btn {
   min-height: 44px;
+  min-width: 44px;
   padding: 0 16px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 10px;
   background: var(--surface);
   color: var(--text);
@@ -157,11 +163,31 @@ h3 {
   text-decoration: underline;
   cursor: pointer;
   min-height: 44px;
+  min-width: 44px;
 }
 
+/* 2.4.7 and 2.4.13: a 3 px ring, 8:1 against the page, never clipped. */
 :focus-visible {
   outline: 3px solid var(--brand);
   outline-offset: 2px;
+}
+
+.skip-link {
+  position: absolute;
+  left: 8px;
+  top: -80px;
+  z-index: 10;
+  padding: 12px 16px;
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--control-border);
+}
+.skip-link:focus {
+  top: 8px;
+}
+main:focus {
+  outline: none;
 }
 
 .record {
@@ -225,7 +251,7 @@ textarea {
   width: 100%;
   min-height: 44px;
   padding: 8px 12px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 10px;
   background: var(--bg);
   color: var(--text);
@@ -341,10 +367,13 @@ textarea {
 }
 .word-hit {
   color: var(--ok);
+  text-decoration: underline solid 2px;
+  text-underline-offset: 4px;
 }
 .word-miss {
   color: var(--danger);
-  text-decoration: underline wavy;
+  text-decoration: underline wavy 2px;
+  text-underline-offset: 4px;
 }
 
 .error {
@@ -512,7 +541,7 @@ table.costs td {
 
 .segmented {
   display: inline-flex;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 10px;
   overflow: hidden;
 }
@@ -521,7 +550,7 @@ table.costs td {
   min-width: 44px;
   padding: 0 14px;
   border: 0;
-  border-right: 1px solid var(--border);
+  border-right: 1px solid var(--control-border);
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -529,6 +558,13 @@ table.costs td {
 }
 .seg:last-child {
   border-right: 0;
+}
+/* The group clips its children, so the ring sits inside the segment. */
+.seg:focus-visible {
+  outline-offset: -4px;
+}
+.seg.active:focus-visible {
+  outline-color: var(--brand-text);
 }
 .seg.active {
   background: var(--brand);
@@ -786,7 +822,7 @@ table.costs td {
 .slot {
   height: 4.5rem;
   padding: 8px 12px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: 10px;
   background: var(--bg);
   overflow: auto;
@@ -874,5 +910,17 @@ table.costs tr.total td {
   }
   .actionbar-inner {
     max-width: 1000px;
+  }
+}
+
+/* 2.3.3: with reduced motion asked for, nothing animates or scrolls smoothly. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
   }
 }

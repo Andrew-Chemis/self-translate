@@ -149,7 +149,7 @@ export function AttemptRecorder({
 
   return (
     <div className="attempt">
-      <h3>Your turn</h3>
+      <h2>Your turn</h2>
       <p className="muted small">Repeat it out loud, then listen back next to the target.</p>
       <div className="row">
         {state !== 'recording' ? (

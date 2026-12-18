@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#1f5f8b" />
+    <meta name="theme-color" content="#154c73" />
     <title>About Self-translate: the AWS services it uses</title>
     <meta
       name="description"
@@ -16,8 +16,8 @@
         color-scheme: light dark;
         --bg: #f6f8fa;
         --fg: #14202b;
-        --muted: #5a6b7b;
-        --brand: #1f5f8b;
+        --muted: #3f4f5f;
+        --brand: #154c73;
         --card: #ffffff;
         --line: #d5dde5;
       }
@@ -25,8 +25,8 @@
         :root {
           --bg: #11181f;
           --fg: #e8eef3;
-          --muted: #9aabba;
-          --brand: #5aa7d6;
+          --muted: #c2cfda;
+          --brand: #92c8ec;
           --card: #1a232c;
           --line: #2c3a46;
         }
@@ -47,6 +47,23 @@
       a {
         color: var(--brand);
       }
+      :focus-visible {
+        outline: 3px solid var(--brand);
+        outline-offset: 2px;
+      }
+      .skip-link {
+        position: absolute;
+        left: 8px;
+        top: -64px;
+        padding: 12px 16px;
+        background: var(--card);
+        color: var(--fg);
+        border: 2px solid var(--brand);
+        z-index: 10;
+      }
+      .skip-link:focus {
+        top: 8px;
+      }
       table {
         border-collapse: collapse;
         width: 100%;
@@ -62,10 +79,16 @@
       .muted {
         color: var(--muted);
       }
+      li > a:only-child {
+        display: inline-block;
+        min-height: 44px;
+        line-height: 44px;
+      }
     </style>
   </head>
   <body>
-    <main>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <main id="main">
       <h1>About Self-translate</h1>
       <p>
         Self-translate helps you learn Japanese or Spanish from the sentences you actually say. Say
