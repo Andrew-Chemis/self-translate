@@ -1,0 +1,152 @@
+[
+  {
+    "id": "b01",
+    "level": "beginner",
+    "english": "I need a glass of water."
+  },
+  {
+    "id": "b02",
+    "level": "beginner",
+    "english": "The train is late today."
+  },
+  {
+    "id": "b03",
+    "level": "beginner",
+    "english": "My brother works at a bank."
+  },
+  {
+    "id": "b04",
+    "level": "beginner",
+    "english": "Where can I buy a ticket?"
+  },
+  {
+    "id": "b05",
+    "level": "beginner",
+    "english": "It is very hot outside."
+  },
+  {
+    "id": "b06",
+    "level": "beginner",
+    "english": "I forgot my umbrella."
+  },
+  {
+    "id": "b07",
+    "level": "beginner",
+    "english": "She likes to read before bed."
+  },
+  {
+    "id": "b08",
+    "level": "beginner",
+    "english": "Please close the door."
+  },
+  {
+    "id": "b09",
+    "level": "beginner",
+    "english": "We have two children."
+  },
+  {
+    "id": "b10",
+    "level": "beginner",
+    "english": "The coffee is too cold."
+  },
+  {
+    "id": "e01",
+    "level": "everyday",
+    "english": "Could you recommend a good place to eat near here?"
+  },
+  {
+    "id": "e02",
+    "level": "everyday",
+    "english": "I have a reservation under the name Smith."
+  },
+  {
+    "id": "e03",
+    "level": "everyday",
+    "english": "Is this seat taken, or can I sit here?"
+  },
+  {
+    "id": "e04",
+    "level": "everyday",
+    "english": "I would like to return this shirt because it is too small."
+  },
+  {
+    "id": "e05",
+    "level": "everyday",
+    "english": "How long does it take to get to the airport from here?"
+  },
+  {
+    "id": "e06",
+    "level": "everyday",
+    "english": "My phone battery died, so I could not call you."
+  },
+  {
+    "id": "e07",
+    "level": "everyday",
+    "english": "Can you tell me which platform the train to the city leaves from?"
+  },
+  {
+    "id": "e08",
+    "level": "everyday",
+    "english": "I am allergic to peanuts, so please check the ingredients."
+  },
+  {
+    "id": "e09",
+    "level": "everyday",
+    "english": "We are looking for a hotel that allows dogs."
+  },
+  {
+    "id": "e10",
+    "level": "everyday",
+    "english": "Excuse me, I think you gave me the wrong change."
+  },
+  {
+    "id": "c01",
+    "level": "challenge",
+    "english": "If the weather is nice tomorrow, we are going to walk along the river and have a picnic."
+  },
+  {
+    "id": "c02",
+    "level": "challenge",
+    "english": "I wish I had studied harder when I was younger, because learning a language now takes much more effort."
+  },
+  {
+    "id": "c03",
+    "level": "challenge",
+    "english": "Although the meeting was supposed to end at noon, it ran late, so I missed my lunch."
+  },
+  {
+    "id": "c04",
+    "level": "challenge",
+    "english": "She told me that she would call as soon as she arrived, but I have not heard from her yet."
+  },
+  {
+    "id": "c05",
+    "level": "challenge",
+    "english": "The restaurant that my friend recommended turned out to be closed for renovations this month."
+  },
+  {
+    "id": "c06",
+    "level": "challenge",
+    "english": "Had I known the road was closed, I would have taken the highway instead."
+  },
+  {
+    "id": "c07",
+    "level": "challenge",
+    "english": "It is not that I dislike spicy food, but I cannot eat very much of it at once."
+  },
+  {
+    "id": "c08",
+    "level": "challenge",
+    "english": "By the time we got to the station, the last train had already left."
+  },
+  {
+    "id": "c09",
+    "level": "challenge",
+    "english": "Would you mind telling me whether this museum offers a discount for students and seniors?"
+  },
+  {
+    "id": "c10",
+    "level": "challenge",
+    "english": "He apologized for the misunderstanding and promised that it would not happen again."
+  }
+]

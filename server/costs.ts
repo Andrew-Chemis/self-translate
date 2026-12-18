@@ -37,6 +37,14 @@ export const TYPICAL_SENTENCE = {
   modelOutputTokens: 500,
 }
 
+/** What one spoken Say it check uses: the recording, then one small model call on both texts. */
+export const TYPICAL_CHECK = {
+  recordingSeconds: 6,
+  modelInputTokens: 600,
+  /** The call's max_tokens ceiling, so the figure is an upper bound. */
+  modelOutputTokens: 300,
+}
+
 interface ModelPrice {
   /** Matched against the Bedrock model id, which may carry a region prefix and a version suffix. */
   pattern: RegExp
@@ -91,3 +99,22 @@ export function estimateCostPerSentence(
     priceDate: PRICE_DATE,
   }
 }
+
+/** Upper-bound cost of one spoken Say it check on the given model; null for an unlisted model. */
+export function estimateCostPerCheck(modelId: string = DEFAULT_MODEL_ID): number | null {
+  const price = priceForModel(modelId)
+  if (!price) return null
+  const t = TYPICAL_CHECK
+  return (
+    t.recordingSeconds * TRANSCRIBE_STREAMING_USD_PER_SECOND +
+    t.modelInputTokens * price.inputPerToken +
+    t.modelOutputTokens * price.outputPerToken
+  )
+}
+
+/** The model lines the docs quote, keyed by a Bedrock id each one matches. */
+export const PRICED_MODELS = MODEL_PRICES.map((p) => ({
+  label: p.label,
+  modelId:
+    p.label === 'Claude Haiku 5.5' ? 'anthropic.claude-haiku-5-5' : 'anthropic.claude-haiku-4-5',
+}))

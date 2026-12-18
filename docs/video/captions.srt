@@ -137,7 +137,7 @@ hard daily caps.
 
 31
 00:02:33,785 --> 00:02:38,000
-A sentence costs about half a cent, by my
+A sentence costs under a cent, by my
 estimate.
 
 32

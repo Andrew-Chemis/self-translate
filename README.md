@@ -2,6 +2,8 @@
 
 People learning Japanese or Spanish get taught sentences about someone else's day, so they still cannot say what they said to a coworker this morning. Self-translate is for those learners: say or type your own English sentence, and hear it back in Japanese or Spanish three ways (natural, literal word order, word by word) with neural audio you can slow down, tap word by word and build up from the last chunk. Then switch to Say it, see only the English, and say or type the translation.
 
+![Self-translate on a phone: open an example, hear it, build it up, say it back](docs/media/demo.gif)
+
 Live app: https://self-translate.amplify.app
 
 Built for the AWS Builder Center "Amplify Your Ideas" competition. **#AWSAmplifyCompetition**, category **#daily-life-enhancement**. Source under the MIT license: https://github.com/Andrew-Chemis/self-translate
@@ -10,7 +12,7 @@ Try it needs no account and no microphone: every sample phrase, your own typed s
 
 ## What it does
 
-- **Try it**: 31 sample phrases in three levels, generated once after each deploy and stored, so they load without a model call (0.47 s cached against 4.0 s uncached in one smoke test).
+- **Try it**: 32 sample phrases in three levels, generated once after each deploy and stored, so they load without a model call (0.47 s cached against 4.0 s uncached in one smoke test).
 - **Learn**: natural, literal and word-by-word views, with a kanji, kana and romaji toggle for Japanese.
 - **Slow, word taps, Build up**: slow is 0.7x playback in the browser; Polly word marks place each word in the audio.
 - **Say it**: the target is hidden. Claude checks the meaning and Transcribe shows the words it heard, green for matched and red for missed. It is a transcript check, not a pronunciation score.
@@ -52,14 +54,14 @@ All figures are estimates from `server/costs.ts`: one typical sentence is 6 s of
 
 | Item (estimate)                 | Per sentence, Haiku 4.5 (live) | Per sentence, Haiku 5.5 (planned) |
 | ------------------------------- | ------------------------------ | --------------------------------- |
-| Transcribe streaming, 6 s       | $0.0010                        | $0.0010                           |
+| Transcribe streaming, 6 s       | $0.0024                        | $0.0024                           |
 | Polly neural, 2 calls           | $0.0013                        | $0.0013                           |
-| Claude                          | $0.0032                        | $0.0003                           |
-| **Total**                       | **$0.0055**                    | **$0.0026**                       |
-| Say it check, spoken, at most   | $0.0031                        | $0.0012                           |
-| A full day at every default cap | $5.16                          | $2.28                             |
+| Claude                          | $0.0029                        | $0.0003                           |
+| **Total**                       | **$0.0066**                    | **$0.0040**                       |
+| Say it check, spoken, at most   | $0.0045                        | $0.0026                           |
+| A full day at every default cap | $6.65                          | $3.95                             |
 
-Daily caps bound the worst case: 30 sentences per user, 150 anonymous, 600 in total, with Say it checks and examples on their own counters. The Costs page shows today's usage against them.
+Projected monthly costs at 100 and 1,000 users a day are in [docs/costs.md](docs/costs.md). Daily caps bound the worst case: 30 sentences per user, 150 anonymous, 600 in total, with Say it checks and examples on their own counters. The Costs page shows today's usage against them.
 
 ## Known limits
 

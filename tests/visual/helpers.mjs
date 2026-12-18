@@ -67,19 +67,14 @@ export const recordCount = (page) => page.locator('.record').count()
 export const cls = (page) => page.evaluate(() => window.layoutShiftSum)
 
 /** Collects a number from the page every `every` ms until `until()` is true in the page. */
-export function sampleUntil(page, expr, untilExpr, every = 80, max = 30000) {
-  return page.evaluate(
-    ([e, u, ms, cap]) =>
-      new Promise((resolve) => {
-        const out = []
-        const t0 = performance.now()
-        const tick = () => {
-          out.push(new Function(`return (${e})`)())
-          if (new Function(`return (${u})`)() || performance.now() - t0 > cap) resolve(out)
-          else setTimeout(tick, ms)
-        }
-        tick()
-      }),
-    [expr, untilExpr, every, max],
-  )
+export async function sampleUntil(page, expr, untilExpr, every = 80, max = 30000) {
+  // Expressions run through page.evaluate(string), which the app's CSP does not govern;
+  // `new Function` inside the page would need 'unsafe-eval'.
+  const out = []
+  const t0 = Date.now()
+  for (;;) {
+    out.push(await page.evaluate(expr))
+    if ((await page.evaluate(untilExpr)) || Date.now() - t0 > max) return out
+    await page.waitForTimeout(every)
+  }
 }

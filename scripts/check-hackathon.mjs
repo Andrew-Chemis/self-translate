@@ -8,6 +8,7 @@ import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { repoChecks } from './grade/checks-repo.mjs'
+import { secondRepoChecks } from './grade/checks-second.mjs'
 import { ROOT, SKIP_SCAN, readText, repoFiles, scanText } from './lib/repo.mjs'
 
 const read = (file) => readFileSync(`${ROOT}${file}`, 'utf8')
@@ -188,6 +189,18 @@ export function graderProblems() {
   return { problems, warnings }
 }
 
+/** Group H repo checks (llms.txt, numbers agree, manifest, costs doc, eval files); about 50 ms in all. */
+export async function secondProblems() {
+  const problems = []
+  const warnings = []
+  for (const r of await secondRepoChecks(ROOT)) {
+    if (r.status === 'PASS') continue
+    const text = `grader ${r.id}: ${r.value} (needs: ${r.threshold})${r.evidence ? ` - ${r.evidence}` : ''}`
+    ;(r.status === 'FAIL' ? problems : warnings).push(text)
+  }
+  return { problems, warnings }
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const { final } = parseArgs({ options: { final: { type: 'boolean', default: false } } }).values
   const problems = []
@@ -200,6 +213,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const grader = graderProblems()
   problems.push(...grader.problems)
   warnings.push(...grader.warnings)
+  const second = await secondProblems()
+  problems.push(...second.problems)
+  warnings.push(...second.warnings)
   problems.push(...(await checkAnonymousAccess()))
   problems.push(...(await checkGuards()))
   const pkg = JSON.parse(read('package.json'))
