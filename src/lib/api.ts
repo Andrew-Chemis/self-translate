@@ -21,6 +21,13 @@ export class ApiRequestError extends Error {
   }
 }
 
+interface RequestOptions {
+  method?: 'GET' | 'POST'
+  body?: unknown
+  /** Skips the sign-in token, for calls that never need one. */
+  anonymous?: boolean
+}
+
 async function authHeaders(anonymous: boolean): Promise<Record<string, string>> {
   if (anonymous) return {}
   const res = await backend().auth.token()
@@ -29,22 +36,18 @@ async function authHeaders(anonymous: boolean): Promise<Record<string, string>> 
 }
 
 async function request<T>(
-  method: 'GET' | 'POST',
   path: string,
-  body: unknown,
-  anonymous: boolean,
+  { method = 'GET', body, anonymous = false }: RequestOptions = {},
 ): Promise<T> {
   let res: Response
   try {
-    const headers = await authHeaders(anonymous)
-    res =
-      method === 'POST'
-        ? await fetch(path, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json', ...headers },
-            body: JSON.stringify(body),
-          })
-        : await fetch(path, { method, headers })
+    const headers: Record<string, string> = await authHeaders(anonymous)
+    if (method === 'POST') headers['content-type'] = 'application/json'
+    res = await fetch(path, {
+      method,
+      headers,
+      ...(method === 'POST' ? { body: JSON.stringify(body) } : {}),
+    })
   } catch {
     throw new ApiRequestError('network', 0, 'Could not reach the server. Check your connection.')
   }
@@ -59,37 +62,45 @@ async function request<T>(
   return (await res.json()) as T
 }
 
-const post = <T>(path: string, body: unknown, anonymous: boolean) =>
-  request<T>('POST', path, body, anonymous)
-
 export function createPhrase(
   english: string,
   targetLang: LangCode,
   opts: { anonymous: boolean },
 ): Promise<PhraseResult> {
-  return post<PhraseResult>('/api/phrases', { english, targetLang }, opts.anonymous)
+  return request<PhraseResult>('/api/phrases', {
+    method: 'POST',
+    body: { english, targetLang },
+    anonymous: opts.anonymous,
+  })
 }
 
 /** `language` is a Transcribe code: en-US (the default) or a target language's. */
-export async function getTranscribeUrl(anonymous: boolean, language?: string): Promise<string> {
-  const { url } = await post<{ url: string }>(
-    '/api/transcribe-url',
-    language ? { language } : {},
-    anonymous,
-  )
+export async function getTranscribeUrl(opts: {
+  anonymous: boolean
+  language?: string
+}): Promise<string> {
+  const { url } = await request<{ url: string }>('/api/transcribe-url', {
+    method: 'POST',
+    body: opts.language ? { language: opts.language } : {},
+    anonymous: opts.anonymous,
+  })
   return url
 }
 
 export function getExample(phraseId: string, targetLang: LangCode): Promise<PhraseResult> {
-  return post<PhraseResult>('/api/examples', { phraseId, targetLang }, true)
+  return request<PhraseResult>('/api/examples', {
+    method: 'POST',
+    body: { phraseId, targetLang },
+    anonymous: true,
+  })
 }
 
 export function getUsage(): Promise<UsageSummary> {
-  return request<UsageSummary>('GET', '/api/usage', undefined, false)
+  return request<UsageSummary>('/api/usage')
 }
 
 export function getCosts(): Promise<CostsSummary> {
-  return request<CostsSummary>('GET', '/api/costs', undefined, true)
+  return request<CostsSummary>('/api/costs', { anonymous: true })
 }
 
 /** Makes the audio again for a translation whose speech failed. */
@@ -97,17 +108,17 @@ export function retryAudio(
   result: PhraseResult,
   opts: { anonymous: boolean },
 ): Promise<PhraseResult> {
-  return post<PhraseResult>(
-    '/api/speech',
-    {
+  return request<PhraseResult>('/api/speech', {
+    method: 'POST',
+    body: {
       english: result.english,
       natural: result.natural,
       literal: result.literal,
       gloss: result.gloss,
       targetLang: result.target_lang,
     },
-    opts.anonymous,
-  )
+    anonymous: opts.anonymous,
+  })
 }
 
 /** The meaning check for Say it: the English prompt against what the speech engine heard. */
@@ -117,5 +128,9 @@ export function checkMeaning(
   lang: LangCode,
   opts: { anonymous: boolean },
 ): Promise<CheckResult> {
-  return post<CheckResult>('/api/check', { english, transcript, lang }, opts.anonymous)
+  return request<CheckResult>('/api/check', {
+    method: 'POST',
+    body: { english, transcript, lang },
+    anonymous: opts.anonymous,
+  })
 }

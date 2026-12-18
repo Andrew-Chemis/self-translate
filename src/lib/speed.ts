@@ -23,15 +23,6 @@ export function spanForMode(span: Span, kind: 'words' | 'chunks', mode: SpeedMod
   return { startMs: span.startMs, endMs: span.endMs + SLOW_WORD_PAD_MS }
 }
 
-export function loadSpeed(storage: Pick<Storage, 'getItem'> | null): SpeedMode {
-  try {
-    const saved = storage?.getItem(SPEED_KEY)
-    return isSpeed(saved) ? saved : 'normal'
-  } catch {
-    return 'normal'
-  }
-}
-
 interface SpanPlayer<R> {
   playSpan(span: Span | null, rate: number): Promise<R>
 }

@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PhraseAudio, SLOW_RATE, base64ToBlobUrl } from '../src/lib/audio.ts'
-import { loadSpeed, playInMode, spanForMode, speedRate } from '../src/lib/speed.ts'
+import { playInMode, spanForMode, speedRate } from '../src/lib/speed.ts'
 
 describe('audio helpers', () => {
   it('slow playback is a rate change, not a second synthesis', () => {
@@ -163,8 +163,6 @@ describe('speed mode plumbing', () => {
   it('maps modes to rates', () => {
     expect(speedRate('normal')).toBe(1)
     expect(speedRate('slow')).toBe(SLOW_RATE)
-    expect(loadSpeed({ getItem: () => 'slow' })).toBe('slow')
-    expect(loadSpeed({ getItem: () => 'fast' })).toBe('normal')
   })
 
   it('plays the whole sentence, a word and a chunk at the mode rate', async () => {

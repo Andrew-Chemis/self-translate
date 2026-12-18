@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react'
-import { DIFFICULTY_KEY, loadDifficulty, type Difficulty } from '../../shared/phrases.ts'
-import { SCRIPT_KEY, loadScript, type Script } from './script.ts'
-import { SPEED_KEY, loadSpeed, type SpeedMode } from './speed.ts'
+import { DIFFICULTY_KEY, isDifficulty, type Difficulty } from '../../shared/phrases.ts'
+import { SCRIPT_KEY, isScript, type Script } from './script.ts'
+import { SPEED_KEY, isSpeed, type SpeedMode } from './speed.ts'
+import { loadEnum, saveItem } from './storage.ts'
 
 export interface Prefs {
   speed: SpeedMode
@@ -22,38 +23,24 @@ const PrefsContext = createContext<Prefs>({
   setDifficulty: noop,
 })
 
-function store(key: string, value: string): void {
-  try {
-    localStorage.setItem(key, value)
-  } catch {
-    // storage can be unavailable in private mode
-  }
-}
-
-function safeStorage(): Storage | null {
-  try {
-    return localStorage
-  } catch {
-    return null
-  }
-}
-
 /** Speed, script and sample difficulty, remembered on this device only. */
 export function PrefsProvider({ children }: { children: React.ReactNode }) {
-  const [speed, setSpeedState] = useState<SpeedMode>(() => loadSpeed(safeStorage()))
-  const [script, setScriptState] = useState<Script>(() => loadScript(safeStorage()))
-  const [difficulty, setDifficultyState] = useState<Difficulty>(() => loadDifficulty(safeStorage()))
+  const [speed, setSpeedState] = useState<SpeedMode>(() => loadEnum(SPEED_KEY, isSpeed, 'normal'))
+  const [script, setScriptState] = useState<Script>(() => loadEnum(SCRIPT_KEY, isScript, 'kanji'))
+  const [difficulty, setDifficultyState] = useState<Difficulty>(() =>
+    loadEnum(DIFFICULTY_KEY, isDifficulty, 'beginner'),
+  )
   const setSpeed = useCallback((next: SpeedMode) => {
     setSpeedState(next)
-    store(SPEED_KEY, next)
+    saveItem(SPEED_KEY, next)
   }, [])
   const setScript = useCallback((next: Script) => {
     setScriptState(next)
-    store(SCRIPT_KEY, next)
+    saveItem(SCRIPT_KEY, next)
   }, [])
   const setDifficulty = useCallback((next: Difficulty) => {
     setDifficultyState(next)
-    store(DIFFICULTY_KEY, next)
+    saveItem(DIFFICULTY_KEY, next)
   }, [])
   const value = useMemo(
     () => ({ speed, script, difficulty, setSpeed, setScript, setDifficulty }),

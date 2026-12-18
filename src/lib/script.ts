@@ -11,15 +11,6 @@ export function isScript(value: unknown): value is Script {
   return value === 'kanji' || value === 'kana' || value === 'romaji'
 }
 
-export function loadScript(storage: Pick<Storage, 'getItem'> | null): Script {
-  try {
-    const saved = storage?.getItem(SCRIPT_KEY)
-    return isScript(saved) ? saved : 'kanji'
-  } catch {
-    return 'kanji'
-  }
-}
-
 /** The BCP 47 tag for text in this script; romaji is Japanese in Latin letters. */
 export function scriptLang(script: Script, bcp47: string): string {
   return script === 'romaji' ? 'ja-Latn' : bcp47

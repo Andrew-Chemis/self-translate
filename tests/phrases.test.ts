@@ -5,7 +5,6 @@ import {
   DIFFICULTY_KEY,
   SAMPLE_PHRASES,
   findPhrase,
-  loadDifficulty,
   phrasesAt,
   pickPhrases,
 } from '../shared/phrases.ts'
@@ -80,17 +79,7 @@ describe('pickPhrases', () => {
 })
 
 describe('difficulty preference', () => {
-  it('defaults to beginner and ignores unknown values', () => {
+  it('keeps its storage key', () => {
     expect(DIFFICULTY_KEY).toBe('self-translate.difficulty')
-    expect(loadDifficulty(null)).toBe('beginner')
-    expect(loadDifficulty({ getItem: () => 'expert' })).toBe('beginner')
-    expect(loadDifficulty({ getItem: () => 'challenge' })).toBe('challenge')
-    expect(
-      loadDifficulty({
-        getItem: () => {
-          throw new Error('denied')
-        },
-      }),
-    ).toBe('beginner')
   })
 })

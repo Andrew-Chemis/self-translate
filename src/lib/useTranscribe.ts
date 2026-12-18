@@ -43,7 +43,7 @@ export function useTranscribe({ anonymous, bcp47 }: { anonymous: boolean; bcp47?
     setPartial('')
     setPhase('connecting')
     TranscribeRecorder.start({
-      fetchUrl: () => getTranscribeUrl(anonymous, bcp47),
+      fetchUrl: () => getTranscribeUrl({ anonymous, language: bcp47 }),
       onPartial: (text) => {
         setPartial(text)
         handlers.onPartial?.(text)

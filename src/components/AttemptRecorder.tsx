@@ -111,7 +111,7 @@ export function AttemptRecorder({
     setHeard({ status: 'checking' })
     try {
       const text = await transcribeAttempt(blob, () =>
-        getTranscribeUrl(check.anonymous, LANGUAGES[check.lang].bcp47),
+        getTranscribeUrl({ anonymous: check.anonymous, language: LANGUAGES[check.lang].bcp47 }),
       )
       const match = scoreMatch(check.lang, check.target, text)
       setHeard({ status: 'done', heard: text.trim(), match })

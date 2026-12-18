@@ -8,6 +8,7 @@ import { Notice } from './components/Notice.tsx'
 import { PracticePanel } from './components/PracticePanel.tsx'
 import { backend, initBackend } from './lib/backend.ts'
 import { isResetPath } from './lib/account.ts'
+import { loadEnum, saveItem } from './lib/storage.ts'
 import { Costs } from './screens/Costs.tsx'
 import { Account } from './screens/Account.tsx'
 import { Auth, type AuthMode } from './screens/Auth.tsx'
@@ -21,20 +22,11 @@ type Session = { status: 'loading' } | { status: 'out' } | { status: 'in'; email
 
 const LANG_KEY = 'self-translate.lang'
 
-function loadLang(): LangCode {
-  try {
-    const saved = localStorage.getItem(LANG_KEY)
-    return isLangCode(saved) ? saved : 'ja'
-  } catch {
-    return 'ja'
-  }
-}
-
 export function App() {
   const [ready, setReady] = useState<'loading' | 'ready' | string>('loading')
   const [session, setSession] = useState<Session>({ status: 'loading' })
   const [tab, setTab] = useState<Tab>('try')
-  const [lang, setLang] = useState<LangCode>(loadLang)
+  const [lang, setLang] = useState<LangCode>(() => loadEnum(LANG_KEY, isLangCode, 'ja'))
   const [authMode, setAuthMode] = useState<AuthMode>('sign-in')
   const [resetting, setResetting] = useState(() => isResetPath(window.location.pathname))
   const [infoFrom, setInfoFrom] = useState<Tab>('try')
@@ -83,11 +75,7 @@ export function App() {
 
   const changeLang = (next: LangCode) => {
     setLang(next)
-    try {
-      localStorage.setItem(LANG_KEY, next)
-    } catch {
-      // storage can be unavailable in private mode
-    }
+    saveItem(LANG_KEY, next)
   }
 
   if (ready === 'loading') {

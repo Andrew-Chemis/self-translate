@@ -77,15 +77,6 @@ export function isDifficulty(value: unknown): value is Difficulty {
 
 export const DIFFICULTY_KEY = 'self-translate.difficulty'
 
-export function loadDifficulty(storage: Pick<Storage, 'getItem'> | null): Difficulty {
-  try {
-    const v = storage?.getItem(DIFFICULTY_KEY)
-    return isDifficulty(v) ? v : 'beginner'
-  } catch {
-    return 'beginner'
-  }
-}
-
 /**
  * Picks up to `count` phrases of a level at random, avoiding the `current` ids when
  * enough others exist. `random` returns [0, 1) and is injectable for tests.

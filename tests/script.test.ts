@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  SCRIPT_KEY,
   buildSentence,
   displayWord,
-  loadScript,
   naturalParts,
   otherForms,
   scriptLang,
@@ -84,18 +82,6 @@ describe('sentenceParts', () => {
 })
 
 describe('script preference', () => {
-  it('loads a saved script and ignores junk or a broken store', () => {
-    expect(loadScript({ getItem: (k) => (k === SCRIPT_KEY ? 'romaji' : null) })).toBe('romaji')
-    expect(loadScript({ getItem: () => 'cyrillic' })).toBe('kanji')
-    expect(
-      loadScript({
-        getItem: () => {
-          throw new Error('denied')
-        },
-      }),
-    ).toBe('kanji')
-    expect(loadScript(null)).toBe('kanji')
-  })
   it('tags romaji as ja-Latn', () => {
     expect(scriptLang('romaji', 'ja-JP')).toBe('ja-Latn')
     expect(scriptLang('kana', 'ja-JP')).toBe('ja-JP')
