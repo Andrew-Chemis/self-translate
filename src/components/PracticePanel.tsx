@@ -7,6 +7,13 @@ import {
 } from '../../shared/languages.ts'
 import type { PhraseResult } from '../../shared/types.ts'
 import { createPhrase, retryAudio } from '../lib/api.ts'
+import {
+  replaceResult,
+  resultFor,
+  sentenceToTranslate,
+  withResult,
+  type Translated,
+} from '../lib/langResults.ts'
 import { NO_SPEECH_MESSAGE, resultTranslation, transcriptOutcome } from '../lib/phrases.ts'
 import {
   SAME_TEXT_HINT,
@@ -15,6 +22,7 @@ import {
   type LastTranslation,
 } from '../lib/translateGate.ts'
 import { errorCodeOf, errorMessage } from '../lib/errors.ts'
+import { useLatest } from '../lib/useLatest.ts'
 import { PHASE_LABEL, useTranscribe, type TranscribePhase } from '../lib/useTranscribe.ts'
 import { PhraseSession } from './PhraseSession.tsx'
 import { PracticeControls } from './PracticeControls.tsx'
@@ -76,7 +84,7 @@ function ResultView({
     <>
       {result.warning && !result.audio_failed && <Notice>{result.warning}</Notice>}
       <PhraseSession
-        key={result.audio_mp3 || 'no-audio'}
+        key={`${result.target_lang}:${result.audio_mp3 || 'no-audio'}`}
         english={result.english}
         targetLang={result.target_lang}
         translation={resultTranslation(result)}
@@ -134,9 +142,15 @@ export function PracticePanel({
   // The finished transcript, announced once; partial text is not read out as it changes.
   const [announce, setAnnounce] = useState('')
   const translateButton = useRef<HTMLButtonElement | null>(null)
-  const [result, setResult] = useState<PhraseResult | null>(null)
-  // Set when a translation succeeds; Translate stays off until the text changes.
-  const [last, setLast] = useState<LastTranslation | null>(null)
+  // One sentence's results, a language each, so switching back needs no new call.
+  const [translated, setTranslated] = useState<Translated | null>(null)
+  const result = resultFor(translated, targetLang)
+  // Translate stays off until the text changes or the language has no result yet.
+  const last: LastTranslation | null = result
+    ? { text: translated?.text ?? '', lang: targetLang }
+    : null
+  const requestId = useRef(0)
+  const previousLang = useRef(targetLang)
 
   // A finished recording hands focus to Translate, so the next tap is the one that matters.
   useEffect(() => {
@@ -153,21 +167,39 @@ export function PracticePanel({
       }
       setPhase('working')
       setFailure(null)
-      setResult(null)
+      const id = ++requestId.current
       try {
-        setResult(await createPhrase(trimmed, targetLang, { anonymous }))
-        setLast({ text: trimmed, lang: targetLang })
+        const created = await createPhrase(trimmed, targetLang, { anonymous })
+        if (id === requestId.current) setTranslated((t) => withResult(t, trimmed, created))
       } catch (err) {
-        setFailure({ message: errorMessage(err), code: errorCodeOf(err) })
+        if (id === requestId.current) {
+          setFailure({ message: errorMessage(err), code: errorCodeOf(err) })
+        }
       }
-      setPhase('idle')
+      if (id === requestId.current) setPhase('idle')
     },
     [targetLang, anonymous, setPhase],
   )
 
+  const latest = useLatest({ phase, text, translated, submit, setPhase })
+  // Switching language translates the same unedited sentence; an edited one waits for Translate.
+  /* oxlint-disable react/set-state-in-effect -- the prop change cancels the old request */
+  useEffect(() => {
+    if (previousLang.current === targetLang) return
+    previousLang.current = targetLang
+    requestId.current++
+    setFailure(null)
+    const now = latest.current
+    if (now.phase === 'recording' || now.phase === 'finishing') return
+    const sentence = sentenceToTranslate(now.text, targetLang, now.translated)
+    if (sentence) void now.submit(sentence)
+    else now.setPhase('idle')
+  }, [targetLang, latest])
+  /* oxlint-enable react/set-state-in-effect */
+
   const startRecording = () => {
     setFailure(null)
-    setResult(null)
+    setTranslated(null)
     setText('')
     setAnnounce('')
     // The tap must reach record() synchronously: the recorder sets its audio up before awaiting.
@@ -249,7 +281,7 @@ export function PracticePanel({
     <div>
       {collapsed ? (
         <p>
-          <button className="btn small" onClick={() => setResult(null)}>
+          <button className="btn small" onClick={() => setTranslated(null)}>
             {`< ${backLabel}`}
           </button>
         </p>
@@ -258,7 +290,13 @@ export function PracticePanel({
       )}
       {phase === 'working' && <Skeleton lines={4} reserve="22rem" />}
 
-      {result && <ResultView result={result} anonymous={anonymous} onResult={setResult} />}
+      {result && (
+        <ResultView
+          result={result}
+          anonymous={anonymous}
+          onResult={(next) => setTranslated((t) => replaceResult(t, next))}
+        />
+      )}
     </div>
   )
 }

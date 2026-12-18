@@ -165,6 +165,7 @@ export async function makeEnv({
       error: '',
     },
     phrasesError: null,
+    phrasesCalls: [],
     exampleError: null,
     checkError: null,
     checkResult: null,
@@ -252,6 +253,7 @@ export async function makeEnv({
   await page.route('**/api/phrases', async (r) => {
     const b = r.request().postDataJSON()
     state.lastPhrasesBody = b
+    state.phrasesCalls.push(b.targetLang)
     if (state.phrasesDelay) await sleep(state.phrasesDelay)
     if (state.phrasesError) {
       const [s, m, c] = state.phrasesError

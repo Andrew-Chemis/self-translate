@@ -113,6 +113,55 @@ describe('Try it', () => {
     }
   })
 
+  it('translates the same sentence again when the language switches, and keeps each result', async () => {
+    const e = await makeEnv({ browser, ...MOBILE })
+    try {
+      await e.go('/')
+      await e.page.getByRole('button', { name: 'Say your own sentence' }).click()
+      await e.page.locator('textarea').fill('A window seat, please.')
+      await e.page.getByRole('button', { name: 'Translate to Japanese' }).click()
+      await e.page.locator('.sentence.target[lang^="ja"]').waitFor()
+      assert.deepEqual(e.state.phrasesCalls, ['ja'])
+      const japanese = await e.page.locator('.sentence.target').innerText()
+
+      e.state.phrasesDelay = 600
+      await e.page.getByRole('radio', { name: 'Spanish' }).click()
+      await e.page.locator('.skeleton').waitFor()
+      await e.page.locator('.sentence.target[lang^="es"]').waitFor()
+      assert.deepEqual(e.state.phrasesCalls, ['ja', 'es'])
+      assert.equal(await e.page.locator('.sentence.target[lang^="ja"]').count(), 0)
+      assert.notEqual(await e.page.locator('.sentence.target').innerText(), japanese)
+
+      await e.page.getByRole('radio', { name: 'Japanese' }).click()
+      await e.page.locator('.sentence.target[lang^="ja"]').waitFor()
+      assert.equal(await e.page.locator('.sentence.target').innerText(), japanese)
+      assert.deepEqual(e.state.phrasesCalls, ['ja', 'es'], 'switching back makes no new call')
+    } finally {
+      await e.close()
+    }
+  })
+
+  it('does not translate an edited sentence on a language switch', async () => {
+    const e = await makeEnv({ browser, ...MOBILE })
+    try {
+      await e.go('/')
+      await e.page.getByRole('button', { name: 'Say your own sentence' }).click()
+      await e.page.locator('textarea').fill('A window seat, please.')
+      await e.page.getByRole('button', { name: 'Translate to Japanese' }).click()
+      await e.page.locator('.sentence.target[lang^="ja"]').waitFor()
+      await e.page.getByRole('button', { name: '< New sentence' }).click()
+      await e.page.locator('textarea').fill('A window seat, please. Thanks.')
+      await e.page.getByRole('radio', { name: 'Spanish' }).click()
+      const translate = e.page.getByRole('button', { name: 'Translate to Spanish' })
+      await translate.waitFor()
+      assert.equal(await translate.isEnabled(), true)
+      assert.deepEqual(e.state.phrasesCalls, ['ja'])
+      assert.equal(await e.page.locator('.sentence.target').count(), 0)
+    } finally {
+      await e.close()
+    }
+  })
+
   it('shows a friendly message with a retry for a failed recording, not provider text', async () => {
     const e = await makeEnv({ browser, ...MOBILE })
     try {
