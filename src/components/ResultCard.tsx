@@ -15,6 +15,7 @@ import {
 } from '../lib/script.ts'
 import type { SpeedMode } from '../lib/speed.ts'
 import { Notice } from './Notice.tsx'
+import { Ruby } from './Ruby.tsx'
 import { MachineNote } from './MachineNote.tsx'
 import { Segmented } from './Segmented.tsx'
 import { StatusLine } from './StatusLine.tsx'
@@ -108,34 +109,34 @@ export function ResultCard(props: ResultCardProps) {
           timed={timed}
           sentenceRef={sentence}
           onPlayWord={onPlayWord}
-        />
-        <MachineNote />
-
-        {audioFailed ? (
-          <div className="row">
-            <Notice>The audio could not be made. The translation above is still good.</Notice>
-            <button
-              className="btn primary"
-              disabled={audioFailed.busy}
-              onClick={audioFailed.onRetry}
-            >
-              {audioFailed.busy ? 'Retrying' : 'Retry audio'}
-            </button>
-            {audioFailed.error && <Notice kind="error">{audioFailed.error}</Notice>}
-          </div>
-        ) : (
-          <div className="row playbar">
-            <SpeedPicker playback={playback} speed={speed} onSpeed={onSpeed} />
-            {timed && (
+        >
+          <MachineNote />
+          {audioFailed ? (
+            <div className="row">
+              <Notice>The audio could not be made. The translation above is still good.</Notice>
               <button
-                className={build.state ? 'btn danger buildbtn' : 'btn buildbtn'}
-                onClick={build.state ? build.onStop : build.onStart}
+                className="btn primary"
+                disabled={audioFailed.busy}
+                onClick={audioFailed.onRetry}
               >
-                {build.state ? 'Stop' : 'Build up'}
+                {audioFailed.busy ? 'Retrying' : 'Retry audio'}
               </button>
-            )}
-          </div>
-        )}
+              {audioFailed.error && <Notice kind="error">{audioFailed.error}</Notice>}
+            </div>
+          ) : (
+            <div className="row playbar">
+              <SpeedPicker playback={playback} speed={speed} onSpeed={onSpeed} />
+              {timed && (
+                <button
+                  className={build.state ? 'btn danger buildbtn' : 'btn buildbtn'}
+                  onClick={build.state ? build.onStop : build.onStart}
+                >
+                  {build.state ? 'Stop' : 'Build up'}
+                </button>
+              )}
+            </div>
+          )}
+        </ResultTabs>
       </div>
       <div className="result-side">
         {timed && chunks.length > 0 && (
@@ -210,6 +211,7 @@ function ResultTabs({
   timed,
   sentenceRef,
   onPlayWord,
+  children,
 }: {
   playback: Playback
   translation: Translation
@@ -219,6 +221,8 @@ function ResultTabs({
   timed: boolean
   sentenceRef: React.RefObject<HTMLDivElement | null>
   onPlayWord: (index: number) => void
+  /** The machine note and the play bar, which share the stage with the sentence. */
+  children: React.ReactNode
 }) {
   const [tab, setTab] = useState<Tab>('natural')
   const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
@@ -251,34 +255,38 @@ function ResultTabs({
         ))}
       </div>
 
-      <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="panel">
-        {(tab === 'natural' || tab === 'literal') && (
-          <div className="sentence target" ref={sentenceRef} tabIndex={-1} lang={tag}>
-            <SentenceView
+      <div className="stage">
+        <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="panel">
+          {(tab === 'natural' || tab === 'literal') && (
+            <div className="sentence target" ref={sentenceRef} tabIndex={-1} lang={tag}>
+              <SentenceView
+                playback={playback}
+                translation={translation}
+                script={script}
+                ruby={lang.hasReadings && script === 'kanji'}
+                timed={timed}
+                onPlayWord={onPlayWord}
+              />
+            </div>
+          )}
+          {tab === 'literal' && (
+            <p className="literal" lang="en">
+              {translation.literal}
+            </p>
+          )}
+          {tab === 'gloss' && (
+            <GlossList
               playback={playback}
               translation={translation}
               script={script}
+              lang={lang}
+              tag={tag}
               timed={timed}
               onPlayWord={onPlayWord}
             />
-          </div>
-        )}
-        {tab === 'literal' && (
-          <p className="literal" lang="en">
-            {translation.literal}
-          </p>
-        )}
-        {tab === 'gloss' && (
-          <GlossList
-            playback={playback}
-            translation={translation}
-            script={script}
-            lang={lang}
-            tag={tag}
-            timed={timed}
-            onPlayWord={onPlayWord}
-          />
-        )}
+          )}
+        </div>
+        {children}
       </div>
     </>
   )
@@ -305,32 +313,47 @@ function SentenceView({
   playback,
   translation,
   script,
+  ruby,
   timed,
   onPlayWord,
 }: {
   playback: Playback
   translation: Translation
   script: Script
+  /** Show each word's reading over its kanji. */
+  ruby: boolean
   timed: boolean
   onPlayWord: (index: number) => void
 }) {
   const activeWord = usePlayback(playback, (p) => p.activeWord)
-  if (!timed && script === 'kanji') {
+  if (!timed && script === 'kanji' && !ruby) {
     return <span>{buildSentence(translation.natural, translation.gloss, 'kanji')}</span>
   }
   const parts = sentenceParts(translation.natural, translation.gloss, script)
+  const body = (text: string, word: number | null) =>
+    ruby && word !== null ? (
+      <Ruby text={text} reading={translation.gloss[word]?.reading ?? ''} />
+    ) : (
+      text
+    )
   return parts.map((p, i) =>
     p.word !== null && timed ? (
       <button
         key={i}
         className={p.word === activeWord ? 'sentence-word word-btn now' : 'sentence-word word-btn'}
-        aria-label={`${p.text}, ${translation.gloss[p.word]?.meaning ?? ''}. Hear it`}
+        // A label that drops the reading would not match the visible ruby text (WCAG 2.5.3).
+        aria-label={
+          ruby ? undefined : `${p.text}, ${translation.gloss[p.word]?.meaning ?? ''}. Hear it`
+        }
         onClick={() => onPlayWord(p.word as number)}
       >
-        {p.text}
+        {body(p.text, p.word)}
+        {ruby && (
+          <span className="sr-only">, {translation.gloss[p.word]?.meaning ?? ''}. Hear it</span>
+        )}
       </button>
     ) : (
-      <span key={i}>{p.text}</span>
+      <span key={i}>{body(p.text, p.word)}</span>
     ),
   )
 }

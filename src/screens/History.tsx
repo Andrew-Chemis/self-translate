@@ -18,9 +18,10 @@ import {
   searchPhrases,
 } from '../lib/phrases.ts'
 import { MASTERY_LABEL, isDue, masteryState, sortByDue } from '../lib/review.ts'
-import { buildSentence, scriptLang } from '../lib/script.ts'
+import { buildSentence, scriptLang, sentenceParts } from '../lib/script.ts'
 import { playInMode } from '../lib/speed.ts'
 import { Notice } from '../components/Notice.tsx'
+import { Ruby } from '../components/Ruby.tsx'
 
 const MAX_SESSION_PHRASES = 100
 
@@ -79,7 +80,19 @@ function Row({
       </p>
       <p lang="en">{row.english}</p>
       <p className="target" lang={lang.hasReadings ? scriptLang(shown, lang.bcp47) : lang.bcp47}>
-        {buildSentence(row.natural_text, translation.gloss, shown)}
+        {lang.hasReadings && shown === 'kanji'
+          ? sentenceParts(row.natural_text, translation.gloss, shown).map((part, i) =>
+              part.word !== null ? (
+                <Ruby
+                  key={i}
+                  text={part.text}
+                  reading={translation.gloss[part.word]?.reading ?? ''}
+                />
+              ) : (
+                part.text
+              ),
+            )
+          : buildSentence(row.natural_text, translation.gloss, shown)}
       </p>
       <MachineNote />
       <div className="row">

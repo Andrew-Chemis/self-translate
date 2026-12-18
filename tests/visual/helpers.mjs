@@ -50,6 +50,7 @@ export function wrappedButtons(page) {
         const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
         for (let n = walker.nextNode(); n; n = walker.nextNode()) {
           if (!n.textContent.trim()) continue
+          if (n.parentElement.closest('rt')) continue // furigana sits above its base on purpose
           const range = document.createRange()
           range.selectNodeContents(n)
           for (const r of range.getClientRects()) if (r.width > 0) tops.add(Math.round(r.top / 4))
