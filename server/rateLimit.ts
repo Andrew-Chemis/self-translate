@@ -1,3 +1,5 @@
+import { utcDay } from './time.ts'
+
 /** A token bucket per client key, kept in this server instance's memory. */
 export interface IpLimiter {
   /** True when the request may go ahead. */
@@ -60,7 +62,7 @@ export function createDailyIpCap(limit: number, now: () => number = Date.now): D
   return {
     take(ip) {
       if (limit <= 0) return true
-      const today = new Date(now()).toISOString().slice(0, 10)
+      const today = utcDay(now())
       if (today !== day) {
         day = today
         counts.clear()

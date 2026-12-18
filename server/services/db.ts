@@ -73,14 +73,20 @@ export function createUserDbFactory(config: ServerConfig): UserDbFactory {
   }
 }
 
+const admins = new WeakMap<ServerConfig, Db>()
+
 /**
- * Server-only client signed with the runtime role's AWS credentials; it bypasses RLS.
+ * Server-only client signed with the runtime role's AWS credentials; it bypasses RLS, and both
+ * stores share one per config.
  * TODO(verify-gen3): rpc() through the signed client is assumed to run consume_usage as service_role.
  */
-function adminClient(config: ServerConfig): () => Db {
-  let admin: Db | undefined
-  return () =>
-    (admin ??= createClient(config.backendUrl, { awsCredentialsProvider: fromNodeProviderChain() }))
+function adminClient(config: ServerConfig): Db {
+  let admin = admins.get(config)
+  if (!admin) {
+    admin = createClient(config.backendUrl, { awsCredentialsProvider: fromNodeProviderChain() })
+    admins.set(config, admin)
+  }
+  return admin
 }
 
 const unavailable = () =>
@@ -90,9 +96,28 @@ const unavailable = () =>
     'Usage limits are temporarily unavailable. Please try again shortly.',
   )
 
-export function createSqlUsageStore(config: ServerConfig): UsageStore {
-  const getAdmin = adminClient(config)
+/**
+ * Calls a database function as the admin client. A failure is logged under `label`, then either
+ * thrown as the 503 or swallowed, which returns undefined.
+ */
+async function rpc(
+  config: ServerConfig,
+  name: string,
+  args: Record<string, unknown> | undefined,
+  opts: { label: string; onError: 'throw' | 'swallow' },
+): Promise<unknown> {
+  try {
+    const res = await adminClient(config).rpc(name, args)
+    if (res.error) throw res.error
+    return res.data
+  } catch (err) {
+    logProviderError(opts.label, err)
+    if (opts.onError === 'throw') throw unavailable()
+    return undefined
+  }
+}
 
+export function createSqlUsageStore(config: ServerConfig): UsageStore {
   return {
     async check(
       owner: string | null,
@@ -100,60 +125,54 @@ export function createSqlUsageStore(config: ServerConfig): UsageStore {
       consume: boolean,
       kind: UsageKind = 'sentence',
     ): Promise<UsageDecision> {
-      try {
-        const res = await getAdmin().rpc('consume_usage', {
+      const d = (await rpc(
+        config,
+        'consume_usage',
+        {
           p_owner: owner,
           p_kind: kind,
           p_limit_user: caps.perUser,
           p_limit_total: caps.total,
           p_limit_anon: caps.anonymous,
           p_consume: consume,
-        })
-        if (res.error) throw res.error
-        const d = res.data as { allowed: boolean; reason?: UsageDecision['reason'] }
-        return { allowed: d.allowed, reason: d.reason }
-      } catch (err) {
-        logProviderError('usage', err)
-        throw unavailable()
-      }
+        },
+        { label: 'usage', onError: 'throw' },
+      )) as { allowed: boolean; reason?: UsageDecision['reason'] }
+      return { allowed: d.allowed, reason: d.reason }
     },
 
     async refund(owner: string | null, kind: UsageKind = 'sentence'): Promise<void> {
-      try {
-        const res = await getAdmin().rpc('refund_usage', { p_owner: owner, p_kind: kind })
-        if (res.error) throw res.error
-      } catch (err) {
-        // A failed refund must not hide the original failure from the caller.
-        logProviderError('usage-refund', err)
-      }
+      // A failed refund must not hide the original failure from the caller.
+      await rpc(
+        config,
+        'refund_usage',
+        { p_owner: owner, p_kind: kind },
+        { label: 'usage-refund', onError: 'swallow' },
+      )
     },
 
     async totalsToday(): Promise<Record<UsageKind, number>> {
-      try {
-        const res = await getAdmin().rpc('usage_costs_today')
-        if (res.error) throw res.error
-        const d = (res.data ?? {}) as Partial<Record<UsageKind, number>>
-        return {
-          sentence: d.sentence ?? 0,
-          presign: d.presign ?? 0,
-          example: d.example ?? 0,
-          check: d.check ?? 0,
-        }
-      } catch (err) {
-        logProviderError('usage', err)
-        throw unavailable()
+      const data = await rpc(config, 'usage_costs_today', undefined, {
+        label: 'usage',
+        onError: 'throw',
+      })
+      const d = (data ?? {}) as Partial<Record<UsageKind, number>>
+      return {
+        sentence: d.sentence ?? 0,
+        presign: d.presign ?? 0,
+        example: d.example ?? 0,
+        check: d.check ?? 0,
       }
     },
 
     async usedToday(owner: string | null, kind: UsageKind = 'sentence'): Promise<number> {
-      try {
-        const res = await getAdmin().rpc('usage_today', { p_owner: owner, p_kind: kind })
-        if (res.error) throw res.error
-        return typeof res.data === 'number' ? res.data : Number(res.data ?? 0)
-      } catch (err) {
-        logProviderError('usage', err)
-        throw unavailable()
-      }
+      const data = await rpc(
+        config,
+        'usage_today',
+        { p_owner: owner, p_kind: kind },
+        { label: 'usage', onError: 'throw' },
+      )
+      return typeof data === 'number' ? data : Number(data ?? 0)
     },
   }
 }
@@ -180,29 +199,23 @@ export class InMemoryExampleStore implements ExampleStore {
  *
  * A storage failure is logged and treated as a miss or a skipped write, never as a user error. */
 export function createSqlExampleStore(config: ServerConfig): ExampleStore {
-  const admin = adminClient(config)
   return {
     async get(lang, phraseId) {
-      try {
-        const res = await admin().rpc('example_get', { p_lang: lang, p_phrase_id: phraseId })
-        if (res.error) throw res.error
-        return res.data ? (res.data as PhraseResult) : null
-      } catch (err) {
-        logProviderError('example-get', err)
-        return null
-      }
+      const data = await rpc(
+        config,
+        'example_get',
+        { p_lang: lang, p_phrase_id: phraseId },
+        { label: 'example-get', onError: 'swallow' },
+      )
+      return data ? (data as PhraseResult) : null
     },
     async put(lang, phraseId, result) {
-      try {
-        const res = await admin().rpc('example_put', {
-          p_lang: lang,
-          p_phrase_id: phraseId,
-          p_result: result,
-        })
-        if (res.error) throw res.error
-      } catch (err) {
-        logProviderError('example-put', err)
-      }
+      await rpc(
+        config,
+        'example_put',
+        { p_lang: lang, p_phrase_id: phraseId, p_result: result },
+        { label: 'example-put', onError: 'swallow' },
+      )
     },
   }
 }

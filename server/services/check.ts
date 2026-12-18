@@ -1,7 +1,8 @@
-import { ApiError, logProviderError } from '../errors.ts'
 import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
 import type { CheckResult, CheckVerdict } from '../../shared/types.ts'
-import { supportsEffort, type MessageLike, type MessagesClient } from './translate.ts'
+import type { MessagesClient } from './model.ts'
+import { callModel } from './model.ts'
+import { supportsEffort } from './translate.ts'
 
 export const CHECK_MAX_TOKENS = 300
 
@@ -75,41 +76,26 @@ export function parseCheck(text: string): CheckResult {
   }
 }
 
-const unavailable = () =>
-  new ApiError(
-    'check_failed',
-    502,
-    'The meaning check did not answer. Please try again in a moment.',
-  )
+const UNAVAILABLE = 'The meaning check did not answer. Please try again in a moment.'
 
 /** One call, no retry: the learner can simply say it again. Failures are final so the slot is refunded. */
-export async function checkMeaning(
+export function checkMeaning(
   client: MessagesClient,
   modelId: string,
   english: string,
   transcript: string,
   lang: LangCode,
 ): Promise<CheckResult> {
-  let message: MessageLike
-  try {
-    message = await client.messages.create(buildCheckRequest(modelId, english, transcript, lang))
-  } catch (err) {
-    logProviderError('check', err)
-    throw unavailable()
-  }
-  if (message.stop_reason === 'refusal') {
-    console.error('[check] refusal', JSON.stringify(message.stop_details?.category ?? null))
-    throw new ApiError('refused', 422, 'The model declined to check that sentence.')
-  }
-  const block = message.content.find((b) => b.type === 'text' && typeof b.text === 'string')
-  if (message.stop_reason === 'max_tokens' || !block?.text) {
-    console.error('[check] no usable output')
-    throw unavailable()
-  }
-  try {
-    return parseCheck(block.text)
-  } catch (err) {
-    console.error(`[check] unusable output: ${(err as Error).message}`)
-    throw unavailable()
-  }
+  return callModel(client, {
+    scope: 'check',
+    request: buildCheckRequest(modelId, english, transcript, lang),
+    parse: parseCheck,
+    attempts: 1,
+    messages: {
+      unavailable: UNAVAILABLE,
+      refused: 'The model declined to check that sentence.',
+      incomplete: UNAVAILABLE,
+      unreadable: UNAVAILABLE,
+    },
+  })
 }

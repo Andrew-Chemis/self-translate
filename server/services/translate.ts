@@ -1,9 +1,11 @@
 import AnthropicBedrock, { AnthropicBedrockMantle } from '@anthropic-ai/bedrock-sdk'
-import { ApiError, logProviderError } from '../errors.ts'
 import { bedrockRegion } from '../config.ts'
 import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
 import { normalizeChunks } from '../../shared/align.ts'
 import type { GlossEntry, Translation } from '../../shared/types.ts'
+import { callModel, type MessagesClient } from './model.ts'
+
+export type { MessageLike, MessagesClient } from './model.ts'
 
 export const TRANSLATION_SCHEMA = {
   type: 'object',
@@ -29,20 +31,6 @@ export const TRANSLATION_SCHEMA = {
   required: ['natural', 'literal', 'gloss'],
   additionalProperties: false,
 } as const
-
-/** The slice of the Anthropic SDK that this service uses, so tests can inject a fake. */
-export interface MessagesClient {
-  messages: {
-    create(params: Record<string, unknown>): Promise<MessageLike>
-  }
-}
-
-export interface MessageLike {
-  stop_reason: string | null
-  content: Array<{ type: string; text?: string }>
-  stop_details?: { category?: string | null; explanation?: string | null } | null
-  usage?: { input_tokens?: number; output_tokens?: number } | null
-}
 
 /**
  * Inference profile ids (us., global.) and versioned ids (with a colon) only exist on
@@ -151,73 +139,23 @@ export function parseTranslation(text: string): Translation {
   return { natural: o.natural.trim(), literal: o.literal.trim(), gloss }
 }
 
-const MAX_ATTEMPTS = 2
-
-/** Token counts only, so a billed week of CloudWatch logs can replace the cost estimate. */
-function logUsage(message: MessageLike) {
-  const { input_tokens: input, output_tokens: output } = message.usage ?? {}
-  if (Number.isFinite(input) && Number.isFinite(output)) {
-    console.info(`[translate] usage input_tokens=${input} output_tokens=${output}`)
-  }
-}
-
 /** One retry when the model's output cannot be parsed; provider errors and refusals are final. */
-export async function translate(
+export function translate(
   client: MessagesClient,
   modelId: string,
   english: string,
   lang: LangCode,
 ): Promise<Translation> {
-  for (let attempt = 1; ; attempt++) {
-    let message: MessageLike
-    try {
-      // oxlint-disable-next-line eslint/no-await-in-loop -- a retry must wait for the failed attempt
-      message = await client.messages.create(buildRequest(modelId, english, lang))
-    } catch (err) {
-      logProviderError('translate', err)
-      throw new ApiError(
-        'translate_failed',
-        502,
-        'The translation service did not answer. Please try again in a moment.',
-      )
-    }
-    logUsage(message)
-
-    if (message.stop_reason === 'refusal') {
-      console.error('[translate] refusal', JSON.stringify(message.stop_details?.category ?? null))
-      throw new ApiError(
-        'refused',
-        422,
-        'The model declined to translate that sentence. Try rewording it.',
-      )
-    }
-    if (message.stop_reason === 'max_tokens') {
-      console.error('[translate] stopped at max_tokens')
-      throw new ApiError(
-        'translate_failed',
-        502,
-        'The translation came back incomplete. Try a shorter sentence.',
-      )
-    }
-
-    const block = message.content.find((b) => b.type === 'text' && isString(b.text))
-    let problem = ''
-    if (!block?.text) {
-      problem = `no text block (${message.content.map((b) => b.type).join(',')})`
-    } else {
-      try {
-        return parseTranslation(block.text)
-      } catch (err) {
-        problem = (err as Error).message
-      }
-    }
-    console.error(`[translate] unusable output on attempt ${attempt}: ${problem}`)
-    if (attempt >= MAX_ATTEMPTS) {
-      throw new ApiError(
-        'translate_failed',
-        502,
-        'The translation service returned an unreadable answer. Please try again.',
-      )
-    }
-  }
+  return callModel(client, {
+    scope: 'translate',
+    request: buildRequest(modelId, english, lang),
+    parse: parseTranslation,
+    attempts: 2,
+    messages: {
+      unavailable: 'The translation service did not answer. Please try again in a moment.',
+      refused: 'The model declined to translate that sentence. Try rewording it.',
+      incomplete: 'The translation came back incomplete. Try a shorter sentence.',
+      unreadable: 'The translation service returned an unreadable answer. Please try again.',
+    },
+  })
 }

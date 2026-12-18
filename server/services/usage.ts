@@ -1,7 +1,11 @@
 import type { Caps } from '../config.ts'
+import { utcDay } from '../time.ts'
 
 /** 'example' is the shared example budget, whichever of its caps was hit. */
 export type CapReason = 'user' | 'total' | 'anonymous' | 'example'
+
+/** A cap that can refuse a request: a counter's reason, or the per-IP check limit. */
+export type CapScope = CapReason | 'ip'
 
 /** Each kind has its own counters and its own caps. */
 export type UsageKind = 'sentence' | 'presign' | 'example' | 'check'
@@ -70,7 +74,7 @@ export class InMemoryUsageStore implements UsageStore {
 
   private readonly today: () => string
 
-  constructor(today: () => string = () => new Date().toISOString().slice(0, 10)) {
+  constructor(today: () => string = () => utcDay(Date.now())) {
     this.today = today
   }
 
@@ -129,7 +133,7 @@ export class InMemoryUsageStore implements UsageStore {
   }
 }
 
-export const CAP_MESSAGES: Record<CapReason, string> = {
+export const CAP_MESSAGES: Record<CapScope, string> = {
   user: 'You have reached your daily limit of phrases. It resets at midnight UTC; come back tomorrow.',
   total:
     'The app has reached its daily limit for everyone. It resets at midnight UTC; please try again tomorrow.',
@@ -137,4 +141,5 @@ export const CAP_MESSAGES: Record<CapReason, string> = {
     'The free try-it limit for today has been used up. Create a free account to keep practising, or come back tomorrow.',
   example:
     "Today's shared examples are used up, so no new one can be made. Create a free account to translate your own sentences, or come back tomorrow.",
+  ip: 'You have used the free checks for today from this connection. Sign in or try again tomorrow.',
 }
