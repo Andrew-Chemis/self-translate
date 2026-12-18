@@ -93,6 +93,42 @@ export const STATES = [
     true,
   ],
   [
+    'practice-empty',
+    async (e) => {
+      e.state.signedIn = true
+      e.state.rows = []
+      await e.go('/')
+      await e.page.getByText('No sentences yet.').waitFor()
+    },
+    true,
+  ],
+  [
+    'history-empty',
+    async (e) => {
+      e.state.signedIn = true
+      e.state.rows = []
+      await e.go('/')
+      await e.page.getByRole('button', { name: 'History', exact: true }).click()
+      await e.page.getByText('Nothing saved yet.').waitFor()
+    },
+    true,
+  ],
+  [
+    'review-empty',
+    async (e) => {
+      e.state.signedIn = true
+      for (const row of e.state.rows) {
+        row.practice_again = false
+        row.next_review_at = new Date(Date.now() + 5 * 86_400_000).toISOString()
+      }
+      await e.go('/')
+      await e.page.getByRole('button', { name: 'History', exact: true }).click()
+      await e.page.getByRole('button', { name: 'Review due phrases' }).click()
+      await e.page.getByText('Nothing is due right now.').waitFor()
+    },
+    true,
+  ],
+  [
     'account',
     async (e) => {
       e.state.signedIn = true

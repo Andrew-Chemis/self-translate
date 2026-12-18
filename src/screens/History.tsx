@@ -18,8 +18,9 @@ import {
   searchPhrases,
 } from '../lib/phrases.ts'
 import { MASTERY_LABEL, isDue, masteryState, sortByDue } from '../lib/review.ts'
-import { buildSentence, scriptLang, sentenceParts } from '../lib/script.ts'
+import { buildSentence, scriptLang, sentenceParts, type Script } from '../lib/script.ts'
 import { playInMode } from '../lib/speed.ts'
+import { EmptyState } from '../components/EmptyState.tsx'
 import { Notice } from '../components/Notice.tsx'
 import { Ruby } from '../components/Ruby.tsx'
 
@@ -67,17 +68,19 @@ function Row({
   }
 
   return (
-    <li className="card row-card">
-      <p className="muted small">
-        {lang.label} · {new Date(row.created_at).toLocaleDateString()}
-        {row.last_practiced_at
-          ? ` · practiced ${new Date(row.last_practiced_at).toLocaleDateString()}`
-          : ''}
-      </p>
-      <p>
-        <span className={`badge ${mastery}`}>{MASTERY_LABEL[mastery]}</span>
-        {due && <span className="badge due">Due</span>}
-      </p>
+    <li className="row-card">
+      <div className="row-meta">
+        <p className="muted small">
+          {lang.label} · {new Date(row.created_at).toLocaleDateString()}
+          {row.last_practiced_at
+            ? ` · practiced ${new Date(row.last_practiced_at).toLocaleDateString()}`
+            : ''}
+        </p>
+        <p className="badges">
+          <span className={`badge ${mastery}`}>{MASTERY_LABEL[mastery]}</span>
+          {due && <span className="badge due">Due</span>}
+        </p>
+      </div>
       <p lang="en">{row.english}</p>
       <p className="target" lang={lang.hasReadings ? scriptLang(shown, lang.bcp47) : lang.bcp47}>
         {lang.hasReadings && shown === 'kanji'
@@ -261,14 +264,17 @@ function useHistoryList(defaultLang: LangCode) {
 export function History({
   defaultLang,
   startReview,
+  onNewSentence,
 }: {
   defaultLang: LangCode
   /** Bumped by the Practice screen to open a review session straight away. */
   startReview: number
+  /** Opens the Practice screen, where a new sentence is said. */
+  onNewSentence: () => void
 }) {
   const list = useHistoryList(defaultLang)
   const { rows, shown, lang, setError, replaceRow } = list
-  const [notice, setNotice] = useState('')
+  const [noneDue, setNoneDue] = useState(false)
   const [session, setSession] = useState<PhraseRow[] | null>(null)
   const [starting, setStarting] = useState(false)
   const [openId, setOpenId] = useState<string | null>(null)
@@ -278,7 +284,7 @@ export function History({
   const startSession = useCallback(async () => {
     setStarting(true)
     setError('')
-    setNotice('')
+    setNoneDue(false)
     try {
       const page = await listPhrases({
         offset: 0,
@@ -287,7 +293,7 @@ export function History({
         lang,
         dueAt: new Date().toISOString(),
       })
-      if (page.rows.length === 0) setNotice('No phrases are due right now. Check back later.')
+      if (page.rows.length === 0) setNoneDue(true)
       else setSession(sortByDue(page.rows))
     } catch (err) {
       setError((err as Error).message)
@@ -325,51 +331,35 @@ export function History({
     )
   }
 
+  const newSentence = (
+    <button className="btn primary" onClick={onNewSentence}>
+      Say a new sentence
+    </button>
+  )
+  const nothingSaved = rows !== null && rows.length === 0 && !list.practiceAgainOnly && !list.query
+
   return (
     <div>
       <section className="card">
-        <h2>History</h2>
-        <button className="btn" disabled={starting} onClick={() => void startSession()}>
-          {starting ? 'Loading' : 'Review due phrases'}
-        </button>
-        {notice && <Notice>{notice}</Notice>}
-        <label className="field">
-          <span>Search loaded phrases</span>
-          <input type="search" value={list.query} onChange={(e) => list.setQuery(e.target.value)} />
-        </label>
-        <div className="row">
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={list.practiceAgainOnly}
-              onChange={(e) => list.setPracticeAgainOnly(e.target.checked)}
-            />
-            Practice again only
-          </label>
-          <label className="field inline">
-            <span>Language</span>
-            <select value={lang} onChange={(e) => list.setLang(e.target.value as LangCode | 'all')}>
-              <option value="all">All</option>
-              {Object.values(LANGUAGES).map((l) => (
-                <option key={l.code} value={l.code}>
-                  {l.label}
-                </option>
-              ))}
-            </select>
-          </label>
+        <div className="titlerow">
+          <h2>History</h2>
+          {!nothingSaved && (
+            <button className="btn primary" disabled={starting} onClick={() => void startSession()}>
+              {starting ? 'Loading' : 'Review due phrases'}
+            </button>
+          )}
         </div>
-        {lang !== 'es' && (
-          <Segmented
-            label="Writing"
-            className="script-toggle"
-            value={script}
-            onSelect={setScript}
-            options={[
-              { value: 'kanji', label: '漢字', lang: 'ja', name: 'Kanji' },
-              { value: 'kana', label: 'かな', lang: 'ja', name: 'Kana' },
-              { value: 'romaji', label: 'abc', name: 'Romaji' },
-            ]}
-          />
+        {noneDue && (
+          <EmptyState title="Nothing is due right now." action={newSentence}>
+            Check back later, or say a new sentence to practice more.
+          </EmptyState>
+        )}
+        {nothingSaved ? (
+          <EmptyState title="Nothing saved yet." action={newSentence}>
+            Practice a phrase and it will show up here.
+          </EmptyState>
+        ) : (
+          <HistoryFilters list={list} lang={lang} script={script} setScript={setScript} />
         )}
       </section>
 
@@ -379,10 +369,8 @@ export function History({
         </p>
       )}
       {rows === null && !list.error && <Skeleton lines={4} />}
-      {rows !== null && shown.length === 0 && (
-        <p className="muted center">
-          {emptyMessage(rows.length === 0, list.practiceAgainOnly || lang !== 'all')}
-        </p>
+      {rows !== null && shown.length === 0 && !nothingSaved && (
+        <p className="muted center">{emptyMessage(rows.length === 0)}</p>
       )}
       <ul className="list">
         {shown.map((row) => (
@@ -407,9 +395,61 @@ export function History({
   )
 }
 
-function emptyMessage(nothingLoaded: boolean, filtered: boolean): string {
-  if (!nothingLoaded) return 'No loaded phrases match your search.'
-  return filtered
-    ? 'No phrases match these filters.'
-    : 'Nothing saved yet. Practice a phrase and it will show up here.'
+function emptyMessage(nothingLoaded: boolean): string {
+  return nothingLoaded ? 'No phrases match these filters.' : 'No loaded phrases match your search.'
+}
+
+function HistoryFilters({
+  list,
+  lang,
+  script,
+  setScript,
+}: {
+  list: ReturnType<typeof useHistoryList>
+  lang: LangCode | 'all'
+  script: Script
+  setScript: (script: Script) => void
+}) {
+  return (
+    <>
+      <label className="field">
+        <span>Search loaded phrases</span>
+        <input type="search" value={list.query} onChange={(e) => list.setQuery(e.target.value)} />
+      </label>
+      <div className="row">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={list.practiceAgainOnly}
+            onChange={(e) => list.setPracticeAgainOnly(e.target.checked)}
+          />
+          Practice again only
+        </label>
+        <label className="field inline">
+          <span>Language</span>
+          <select value={lang} onChange={(e) => list.setLang(e.target.value as LangCode | 'all')}>
+            <option value="all">All</option>
+            {Object.values(LANGUAGES).map((l) => (
+              <option key={l.code} value={l.code}>
+                {l.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {lang !== 'es' && (
+        <Segmented
+          label="Writing"
+          className="script-toggle"
+          value={script}
+          onSelect={setScript}
+          options={[
+            { value: 'kanji', label: '漢字', lang: 'ja', name: 'Kanji' },
+            { value: 'kana', label: 'かな', lang: 'ja', name: 'Kana' },
+            { value: 'romaji', label: 'abc', name: 'Romaji' },
+          ]}
+        />
+      )}
+    </>
+  )
 }

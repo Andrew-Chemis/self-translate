@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
-import type { LangCode } from '../../shared/languages.ts'
+import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
 import { loadProgress, type Progress } from '../lib/phrases.ts'
+import { EmptyState } from './EmptyState.tsx'
 import { Skeleton } from './Skeleton.tsx'
 
 const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
@@ -23,6 +24,15 @@ export function ProgressStrip({ lang, onReview }: { lang: LangCode; onReview: ()
 
   if (failed) return <p className="muted small">{failed}</p>
   if (!progress) return <Skeleton lines={2} />
+
+  if (progress.total === 0) {
+    return (
+      <EmptyState title="No sentences yet.">
+        Say one in English below. You will hear it in {LANGUAGES[lang].label}, and it is saved here
+        for review.
+      </EmptyState>
+    )
+  }
 
   return (
     <div className="progress">

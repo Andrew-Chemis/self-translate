@@ -100,3 +100,46 @@ describe('History', () => {
     }
   })
 })
+
+describe('empty states', () => {
+  for (const [name, setup, title, button] of [
+    ['history', 'history', 'Nothing saved yet.', 'Say a new sentence'],
+    ['practice', 'practice', 'No sentences yet.', null],
+  ]) {
+    it(`${name} tells a new user the next step`, async () => {
+      const e = await makeEnv({ browser, ...MOBILE, signedIn: true })
+      try {
+        e.state.rows = []
+        await e.go('/')
+        if (setup === 'history')
+          await e.page.getByRole('button', { name: 'History', exact: true }).click()
+        await e.page.getByText(title).waitFor()
+        await shot(e, `${name}-empty`)
+        if (button) {
+          await e.page.getByRole('button', { name: button }).click()
+          await e.page.getByRole('heading', { name: 'Say a new sentence' }).waitFor()
+        }
+      } finally {
+        await e.close()
+      }
+    })
+  }
+
+  it('review says nothing is due and offers a new sentence', async () => {
+    const e = await makeEnv({ browser, ...MOBILE, signedIn: true })
+    try {
+      for (const row of e.state.rows) {
+        row.practice_again = false
+        row.next_review_at = new Date(Date.now() + 5 * 86_400_000).toISOString()
+      }
+      await e.go('/')
+      await e.page.getByRole('button', { name: 'History', exact: true }).click()
+      await e.page.getByRole('button', { name: 'Review due phrases' }).click()
+      await e.page.getByText('Nothing is due right now.').waitFor()
+      await shot(e, 'review-empty')
+      assert.equal(await e.page.getByRole('button', { name: 'Say a new sentence' }).count(), 1)
+    } finally {
+      await e.close()
+    }
+  })
+})

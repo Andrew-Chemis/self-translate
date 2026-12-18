@@ -190,7 +190,11 @@ export function App() {
               </>
             )}
             {!resetting && tab === 'history' && signedIn && (
-              <History defaultLang={lang} startReview={reviewRequest} />
+              <History
+                defaultLang={lang}
+                startReview={reviewRequest}
+                onNewSentence={() => setTab('practice')}
+              />
             )}
             {!resetting && tab === 'try' && <TryIt targetLang={lang} onSignUp={goSignUp} />}
             {!resetting && tab === 'privacy' && <Privacy onBack={() => setTab(infoFrom)} />}

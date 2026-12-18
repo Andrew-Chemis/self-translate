@@ -405,9 +405,6 @@ rt {
   padding: 8px 0;
   border-top: 1px solid var(--border);
 }
-.row-card {
-  list-style: none;
-}
 
 .attempt {
   border-top: 1px solid var(--border);
@@ -1228,4 +1225,112 @@ table.costs tr.total td {
   .hero {
     font-size: 26px;
   }
+}
+
+.titlerow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin: 0 0 12px;
+}
+.titlerow h2 {
+  margin: 0;
+}
+.row-card {
+  list-style: none;
+  margin: 0;
+  padding: 16px 0;
+  border-top: 1px solid var(--border);
+}
+.row-card p {
+  margin: 0;
+}
+.row-card .target {
+  font-size: 22px;
+}
+.row-card .row {
+  margin-top: 8px;
+}
+.row-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.badges {
+  display: inline-flex;
+  flex: none;
+}
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  margin: 0 0 0 6px;
+  padding: 0 8px;
+}
+.badge::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+}
+.badge.new::before {
+  border-radius: 50%;
+}
+.badge.learning::before {
+  border-radius: 2px;
+}
+.badge.due::before {
+  transform: rotate(45deg);
+}
+.empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 12px;
+  padding: 40px 12px 0;
+}
+.empty p {
+  margin: 0;
+}
+.empty-title {
+  font-size: 18px;
+  font-weight: 600;
+}
+.bub {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.bub span {
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 60px;
+  border-radius: var(--radius-l);
+  font-size: 22px;
+  font-weight: 700;
+}
+.bub .a {
+  background: var(--surface-2);
+  border: 1px solid var(--control-border);
+  border-bottom-left-radius: 2px;
+}
+.bub .z {
+  margin-bottom: 20px;
+  background: var(--brand-soft);
+  border: 1px solid var(--brand);
+  color: var(--brand);
+  border-bottom-right-radius: 2px;
+}
+.progress .week {
+  margin: 8px 0 12px;
+}
+.dot-mark {
+  border-radius: 50%;
 }
