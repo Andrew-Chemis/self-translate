@@ -8,7 +8,7 @@ Courses choose the sentences. A year of textbook dialogue about someone else's t
 
 ## What I built
 
-- **Try it**, with no account and no microphone: 31 sample phrases at three levels (12 Beginner, 12 Everyday, 7 Challenge), three on screen at a time, with Shuffle.
+- **Try it**, with no account and no microphone: 32 sample phrases at three levels (12 Beginner, 12 Everyday, 8 Challenge), three on screen at a time, with Shuffle.
 - Three views of every translation: natural, literal (the target word order, in English) and word by word. Japanese has a kanji, kana and romaji toggle.
 - Normal and slow speed modes. Slow is `playbackRate` 0.7 in the browser rather than a second synthesis, and tapping any word plays only that word, because Amazon Polly's word speech marks tie each word to its moment in the audio.
 - **Build up** plays the last chunk, then the last two, then three, with a pause after each for me to repeat.
@@ -47,25 +47,25 @@ The Amplify Basic plan is $0; past its allowances the backend pauses rather than
 
 | Per use                                             | Claude Haiku 4.5 (live now) | Claude Haiku 5.5 (planned) |
 | --------------------------------------------------- | --------------------------- | -------------------------- |
-| Transcribe, 6 s                                     | $0.0010                     | $0.0010                    |
+| Transcribe, 6 s                                     | $0.0024                     | $0.0024                    |
 | Polly, 2 calls of 40 characters                     | $0.0013                     | $0.0013                    |
-| Claude, 400 in and 500 out                          | $0.0032                     | $0.0003                    |
-| **One spoken sentence**                             | **$0.0055**                 | **$0.0026**                |
-| One spoken Say it check (300 output tokens at most) | up to $0.0031               | up to $0.0012              |
+| Claude, 400 in and 500 out                          | $0.0029                     | $0.0003                    |
+| **One spoken sentence**                             | **$0.0066**                 | **$0.0040**                |
+| One spoken Say it check (300 output tokens at most) | up to $0.0045               | up to $0.0026              |
 
 I'm on Haiku 4.5 because Haiku 5.5's tokens-per-minute quota was 0 in every account I checked; I've asked for 11M. The daily caps bound the worst case: 30 sentences per user, 150 anonymous and 600 in total, with Say it checks on their own counter (600 in total) so they never drain the sentence pool.
 
 | Month   | Use                                | Haiku 4.5 | Haiku 5.5 |
 | ------- | ---------------------------------- | --------- | --------- |
-| Quiet   | 10 sentences and 10 checks a day   | $2.58     | $1.14     |
-| Busy    | 100 sentences and 100 checks a day | $25.80    | $11.40    |
-| Ceiling | every cap full, every day          | $154.80   | $68.40    |
+| Quiet   | 10 sentences and 10 checks a day   | $3.32     | $1.97     |
+| Busy    | 100 sentences and 100 checks a day | $33.24    | $19.74    |
+| Ceiling | every cap full, every day          | $199.44   | $118.44   |
 
-Warming the 62 examples costs about $0.34 each time. Polly's free tier (1M characters a month for 12 months) covers about 12,500 sentences.
+Warming the 64 examples costs about $0.27 each time (Polly and Claude, no recording). Polly's free tier (1M characters a month for 12 months) covers about 12,500 sentences.
 
-Every figure above is an estimate. The server logs the model's token counts, and a week of Cost Explorer data will replace the estimates, including the us-west-2 Transcribe rate (`server/costs.ts` assumes $0.024 a minute, which adds $0.0014 per recording).
+Every figure above is an estimate. The server logs the model's token counts, and a week of Cost Explorer data will replace the estimates, including the us-west-2 Transcribe rate (`server/costs.ts` assumes $0.024 a minute).
 
-Prices read December 17, 2026: [Amplify pricing](https://docs.aws.amazon.com/amplify/latest/userguide/pricing.html), [Polly pricing](https://aws.amazon.com/polly/pricing/), [Transcribe pricing](https://aws.amazon.com/transcribe/pricing/), [Claude pricing](https://platform.claude.com/docs/en/about-claude/pricing) (including the 10% regional endpoint premium), [Bedrock pricing](https://aws.amazon.com/bedrock/pricing/).
+Prices read December 17, 2026: [Amplify pricing](https://docs.aws.amazon.com/amplify/latest/userguide/pricing.html), [Polly pricing](https://aws.amazon.com/polly/pricing/), [Transcribe pricing](https://aws.amazon.com/transcribe/pricing/), [Claude pricing](https://platform.claude.com/docs/en/about-claude/pricing) (the 10% regional endpoint premium is not modelled), [Bedrock pricing](https://aws.amazon.com/bedrock/pricing/).
 
 ## How I built it with a coding agent
 
@@ -75,7 +75,7 @@ The agent got three things wrong. `natural` is a reserved word in PostgreSQL, wh
 
 ## What's next
 
-Haiku 5.5 goes live the day the quota arrives, which halves the per-sentence cost. Saved audio moves out of Postgres rows (about 31 KB of base64 each by my estimate) to `bytea` and later S3, so the 1 GiB branch limit stops being the first wall. `/api/health` reports which AWS services are configured, for anyone checking the app from a script.
+Haiku 5.5 goes live the day the quota arrives, which cuts the per-sentence cost by about 40 percent. Saved audio moves out of Postgres rows (about 31 KB of base64 each by my estimate) to `bytea` and later S3, so the 1 GiB branch limit stops being the first wall. `/api/health` reports which AWS services are configured, for anyone checking the app from a script.
 
 ## Links
 
