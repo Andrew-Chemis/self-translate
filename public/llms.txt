@@ -1,0 +1,25 @@
+# Self-translate
+
+> Self-translate teaches Japanese and Spanish from your own sentences. Say or type an English sentence, hear it back three ways (natural, literal word order, word by word), slow it down, build it up and say it back. Try it needs no account and no microphone.
+
+It is a phone-first web app on AWS Amplify Gen 3, built for the AWS "Amplify Your Ideas" competition (#AWSAmplifyCompetition, category #daily-life-enhancement). The source is MIT licensed. Every cost figure is an estimate from server/costs.ts, not a measurement.
+
+## AWS services
+
+- AWS Amplify Gen 3: hosting, one compute function for the API, Postgres with row-level security, and email sign-in
+- Amazon Bedrock: Claude translates each sentence and checks your Say it answer
+- Amazon Polly: neural voices (Kazuha for Japanese, Lupe for Spanish) and word timings
+- Amazon Transcribe: streaming speech to text, from your browser, for your own sentence and Say it
+
+## Links
+
+- [Open the app](https://self-translate.amplify.app/): Try it works with no account and no microphone
+- [About](https://self-translate.amplify.app/about.html): the services and what each does
+- [Service status](https://self-translate.amplify.app/api/health): JSON with the model, voices, caps, commit and sample phrase count
+- [Today's usage and cost estimate](https://self-translate.amplify.app/api/costs): JSON
+- [Source code](https://github.com/Andrew-Chemis/self-translate): MIT license
+
+## Docs
+
+- [Running costs and free-plan headroom](https://github.com/Andrew-Chemis/self-translate/blob/main/docs/costs.md): projected monthly cost at 100 and 1,000 users a day
+- [Article](https://github.com/Andrew-Chemis/self-translate/blob/main/docs/article.md): how it was built, what it costs
