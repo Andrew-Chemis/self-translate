@@ -1,9 +1,19 @@
 // Caches the app shell only. API calls, other origins and non-GET requests always go to the network.
-const CACHE = 'self-translate-shell-v1'
+const CACHE = 'self-translate-shell-v2'
 const SHELL = ['/', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/pcm-worklet.js']
 
+// The page that registered this worker loaded its scripts before the worker could see them, so the
+// built assets named in the HTML are cached here; without them an offline reload has no app code.
+async function precache() {
+  const cache = await caches.open(CACHE)
+  await cache.addAll(SHELL)
+  const html = await (await cache.match('/')).text()
+  const assets = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1])
+  await cache.addAll(assets)
+}
+
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)))
+  event.waitUntil(precache())
   self.skipWaiting()
 })
 
