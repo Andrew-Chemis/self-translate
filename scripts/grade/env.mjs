@@ -71,7 +71,7 @@ export async function openEnv({
   return e
 }
 
-export async function mocksSettle(page) {
+async function mocksSettle(page) {
   await page.evaluate(async () => {
     await document.fonts.ready
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))

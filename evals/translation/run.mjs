@@ -11,9 +11,9 @@ import { parseArgs } from 'node:util'
 import { fileURLToPath } from 'node:url'
 
 const DIR = fileURLToPath(new URL('.', import.meta.url))
-export const PACE_MS = 3300
+const PACE_MS = 3300
 
-export const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 /** One retry after a minute-bucket refill when the per-IP limit answers 429. */
 async function post(base, path, body) {
@@ -69,7 +69,7 @@ const cell = (s) =>
 const tableRow = (name, t) =>
   `| ${name} | ${t.total} | ${t.correct} | ${t.close} | ${t.off} | ${t.error} | ${pct(t.agreement)} |`
 
-export function renderMarkdown({ date, url, lang, modelId, summary, spentUsd }) {
+function renderMarkdown({ date, url, lang, modelId, summary, spentUsd }) {
   return [
     '# Translation quality eval',
     '',
@@ -101,7 +101,7 @@ export function renderMarkdown({ date, url, lang, modelId, summary, spentUsd }) 
 }
 
 /** Estimated USD for n translations and n checks on this model, without the recording both include in server/costs.ts. */
-export async function estimateSpend(modelId, n) {
+async function estimateSpend(modelId, n) {
   const costs = await import('../../server/costs.ts')
   const sentence = costs.estimateCostPerSentence(modelId)
   const recording =

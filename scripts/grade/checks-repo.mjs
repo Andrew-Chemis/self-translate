@@ -148,7 +148,7 @@ const SERVICES = [
 ]
 
 /** Services whose client or endpoint a source file uses. */
-export function importedServices(sources) {
+function importedServices(sources) {
   const found = new Set()
   for (const text of sources) {
     for (const [key, , used] of SERVICES) if (used.test(text)) found.add(key)
@@ -159,7 +159,7 @@ export function importedServices(sources) {
 }
 
 /** Rows of the first markdown table whose header starts with "Service". */
-export function serviceTable(md) {
+function serviceTable(md) {
   const lines = md.split('\n')
   const start = lines.findIndex((l) => /^\|\s*Service\s*\|/i.test(l))
   if (start < 0) return null
@@ -264,7 +264,7 @@ export function checkServices({ readme, about, sources, root = '.' }) {
 }
 
 /** Relative links and images in a Markdown file that point at nothing. */
-export function brokenRelativeLinks(md, dir) {
+function brokenRelativeLinks(md, dir) {
   const bad = []
   for (const m of md.matchAll(/!?\[[^\]]*\]\(([^)\s]+)\)|(?:src|href)="([^"]+)"/g)) {
     const target = (m[1] ?? m[2]).split('#')[0]
@@ -275,7 +275,7 @@ export function brokenRelativeLinks(md, dir) {
 }
 
 /** Files the owner generates after the redesign; the README may link them before they exist (H10 reports them). */
-export const PENDING_ARTIFACTS = ['docs/media/demo.gif']
+const PENDING_ARTIFACTS = new Set(['docs/media/demo.gif'])
 
 export function absoluteLinks(md) {
   return [
@@ -407,7 +407,7 @@ export function checkVideoFiles({ srt, description }) {
 }
 
 /** The files a source scan reads: app code, not tests. */
-export function sourceFiles(root) {
+function sourceFiles(root) {
   const out = []
   const walk = (dir) => {
     for (const e of readdirSync(join(root, dir), { withFileTypes: true })) {
@@ -434,7 +434,7 @@ export function repoChecks(root) {
     ...checkServices({ readme, about, sources: sourceFiles(root).map((f) => read(root, f)), root }),
   )
   const broken = [
-    ...brokenRelativeLinks(readme, root).filter((t) => !PENDING_ARTIFACTS.includes(t)),
+    ...brokenRelativeLinks(readme, root).filter((t) => !PENDING_ARTIFACTS.has(t)),
     ...(article
       ? brokenRelativeLinks(article, join(root, 'docs'))
       : ['docs/article.md is missing']),

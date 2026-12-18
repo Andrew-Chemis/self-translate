@@ -6,10 +6,8 @@ import { pathToFileURL } from 'node:url'
 import { git } from '../lib/repo.mjs'
 import { SERVICE_NAMES, aboutServices, claimedServices, keyOf, rec } from './checks-repo.mjs'
 
-export { PENDING_ARTIFACTS } from './checks-repo.mjs'
-
-export const DAY_MS = 86_400_000
-export const STALE_DAYS = 30
+const DAY_MS = 86_400_000
+const STALE_DAYS = 30
 
 const verdict = (id, ok, value, threshold, evidence = '') =>
   rec(id, ok ? 'PASS' : 'FAIL', value, threshold, evidence)
@@ -188,7 +186,7 @@ export function numbersRecord(problems, live) {
 }
 
 /** H5 local half: the build and the server are wired to report the commit. */
-export function commitWiring(root) {
+function commitWiring(root) {
   const app = read(root, 'server/app.ts') ?? ''
   const build = read(root, 'scripts/build-server.mjs') ?? ''
   const ok = /BUILD_COMMIT/.test(app) && /define:\s*\{\s*BUILD_COMMIT/.test(build)

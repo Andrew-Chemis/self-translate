@@ -36,7 +36,7 @@ async function authHeaders(anonymous: boolean): Promise<Record<string, string>> 
 }
 
 /** Above the server's own 60 s limit, so a slow answer still arrives and a lost one stops waiting. */
-export const REQUEST_TIMEOUT_MS = 65_000
+const REQUEST_TIMEOUT_MS = 65_000
 
 async function request<T>(
   path: string,
