@@ -229,3 +229,82 @@ describe('Say it without a microphone path', () => {
     }
   })
 })
+
+describe('The record dock at 390x844', () => {
+  let e
+  before(async () => {
+    e = await makeEnv({ browser, ...MOBILE })
+  })
+  after(async () => e.close())
+
+  const inside = (inner, outer) =>
+    inner.x >= outer.x &&
+    inner.y >= outer.y &&
+    inner.x + inner.w <= outer.x + outer.w &&
+    inner.y + inner.h <= outer.y + outer.h
+
+  async function assertDocked(selector) {
+    const dock = await e.rect('.dock')
+    const nav = await e.rect('.tabbar')
+    assert.ok(inside(await e.rect(selector), dock), `${selector} is inside the dock`)
+    assert.equal(dock.y + dock.h, nav.y, 'the dock ends where the tab bar starts')
+    assert.equal(await e.page.locator('.dock').count(), 1, 'one docked control')
+  }
+
+  async function assertPhraseInView() {
+    const phrase = await e.rect('.phrase-english')
+    const dock = await e.rect('.dock')
+    assert.ok(phrase.y >= 0 && phrase.y + phrase.h <= dock.y, 'the phrase is above the dock')
+  }
+
+  async function assertScrollsClear() {
+    await e.page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
+    await settleBriefly()
+    const dock = await e.rect('.dock')
+    const last = await e.page.evaluate(() => {
+      const r = document.querySelector('main').lastElementChild.getBoundingClientRect()
+      return r.bottom
+    })
+    assert.ok(last <= dock.y + 0.5, 'the last content clears the dock')
+    await e.page.evaluate(() => window.scrollTo(0, 0))
+  }
+
+  const settleBriefly = () => e.page.waitForTimeout(100)
+
+  it('docks Record yourself in Learn, above the tab bar', async () => {
+    await openExample(e)
+    await assertDocked('.attempt .btn')
+    await assertScrollsClear()
+    await shot(e, 'dock-learn-idle')
+  })
+
+  it('docks the Say it record button, with the phrase in view while recording', async () => {
+    await sayItRadio(e.page).click()
+    await e.page.waitForSelector('.sayit .record')
+    await assertDocked('.sayit .record')
+    await assertPhraseInView()
+    await shot(e, 'dock-sayit-idle')
+    e.state.ws.final = TARGET
+    e.state.ws.partial = TARGET.slice(0, 4)
+    await e.page.locator('.sayit .record').click()
+    await heardPartial(e)
+    await assertDocked('.sayit .record')
+    await assertPhraseInView()
+    assert.ok(
+      inside(await e.rect('.dock .status-line'), await e.rect('.dock')),
+      'the status line stays in the dock',
+    )
+    await shot(e, 'dock-sayit-recording')
+    await stopAndGrade(e)
+    await assertScrollsClear()
+  })
+
+  it('takes the dock away while the typed field is open, so nothing covers it', async () => {
+    await e.page.getByRole('button', { name: 'Type it instead' }).click()
+    assert.equal(await e.page.locator('.dock').isVisible(), false)
+    const field = e.page.getByLabel('Type your answer in Japanese')
+    await field.focus()
+    const box = await field.boundingBox()
+    assert.ok(box.y + box.height <= 844 - (await e.rect('.tabbar')).h)
+  })
+})

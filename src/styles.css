@@ -75,7 +75,7 @@ body {
 .shell {
   max-width: 640px;
   margin: 0 auto;
-  padding: 0 var(--gutter) calc(84px + env(safe-area-inset-bottom));
+  padding: 0 var(--gutter) calc(84px + var(--dock-h, 0px) + env(safe-area-inset-bottom));
 }
 
 .boot {
@@ -1040,6 +1040,24 @@ table.costs td {
   flex: 1;
 }
 
+/* The record dock: fixed above the tab bar on phones, inline from 900 px. */
+.dock {
+  position: fixed;
+  inset: auto 0 calc(var(--nav-h) + env(safe-area-inset-bottom)) 0;
+  z-index: 3;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  box-shadow: var(--bar-shadow);
+}
+.dock-inner {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 0 var(--gutter) 4px;
+}
+.dock-off {
+  display: none;
+}
+
 table.costs thead th {
   border-top: 0;
   color: var(--muted);
@@ -1135,6 +1153,18 @@ table.costs tr.total td {
   }
   .actionbar-inner {
     max-width: 1120px;
+  }
+  .dock,
+  .dock-off {
+    position: static;
+    display: block;
+    background: none;
+    border: 0;
+    box-shadow: none;
+  }
+  .dock-inner {
+    max-width: none;
+    padding: 0;
   }
 }
 

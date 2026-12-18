@@ -224,6 +224,7 @@ export function PhraseSession(props: PhraseSessionProps) {
               getTarget={audio}
               getRate={() => speedRate(speedRef.current)}
               onCompare={practised}
+              dock={!reviewMode}
               check={{
                 lang: props.targetLang,
                 target: props.translation,

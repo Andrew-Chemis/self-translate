@@ -160,6 +160,8 @@ export function SayIt({
         ariaLabel={phase === 'recording' ? 'Stop recording' : `Record your answer in ${lang.label}`}
         label={LABEL[phase] ?? (outcome ? 'Try again' : 'Record')}
         status={status}
+        dock={!reviewMode}
+        dockOff={typing}
         aside={
           <button className="btn small" onClick={() => setHint(true)} disabled={hint || busy}>
             Hint

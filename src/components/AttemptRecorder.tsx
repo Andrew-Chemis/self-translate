@@ -6,6 +6,7 @@ import { audioErrorMessage, type PhraseAudio } from '../lib/audio.ts'
 import { transcribeAttempt } from '../lib/checkAttempt.ts'
 import { recordMatch } from '../lib/phrases.ts'
 import { micError } from '../lib/recorder.ts'
+import { Dock } from './Dock.tsx'
 import { Notice } from './Notice.tsx'
 import { StatusLine } from './StatusLine.tsx'
 import { WordMarks } from './WordMarks.tsx'
@@ -32,12 +33,15 @@ export function AttemptRecorder({
   getRate = DEFAULT_RATE,
   onCompare,
   check,
+  dock = true,
 }: {
   getTarget: () => PhraseAudio
   /** The playback rate of the current speed mode, read when the target plays. */
   getRate?: () => number
   /** Called when the target and the attempt play back to back. */
   onCompare?: () => void
+  /** Docks the buttons above the tab bar on phones; off where another bar holds that place. */
+  dock?: boolean
   /** Enables the optional "Heard as" step for this phrase. */
   check?: {
     lang: LangCode
@@ -153,36 +157,38 @@ export function AttemptRecorder({
     <div className="attempt">
       <h2>Your turn</h2>
       <p className="muted small">Repeat it out loud, then listen back next to the target.</p>
-      <div className="row">
-        {state !== 'recording' ? (
-          <button className="btn" onClick={() => void start()}>
-            {state === 'recorded' ? 'Record again' : 'Record yourself'}
-          </button>
-        ) : (
-          <button className="btn danger" onClick={stop}>
-            Stop
-          </button>
-        )}
-        {state === 'recorded' && (
-          <>
-            <button className="btn" onClick={compare}>
-              Compare
+      <Dock label="Record yourself" docked={dock}>
+        <div className="row">
+          {state !== 'recording' ? (
+            <button className="btn" onClick={() => void start()}>
+              {state === 'recorded' ? 'Record again' : 'Record yourself'}
             </button>
-            {check && (
-              <button
-                className="btn"
-                disabled={heard.status === 'checking'}
-                onClick={() => void checkAttempt()}
-              >
-                {heard.status === 'checking' ? 'Checking' : 'Check'}
+          ) : (
+            <button className="btn danger" onClick={stop}>
+              Stop
+            </button>
+          )}
+          {state === 'recorded' && (
+            <>
+              <button className="btn" onClick={compare}>
+                Compare
               </button>
-            )}
-          </>
-        )}
-      </div>
-      <StatusLine>
-        {state === 'recording' ? `Recording · up to ${MAX_RECORD_SECONDS} seconds` : ''}
-      </StatusLine>
+              {check && (
+                <button
+                  className="btn"
+                  disabled={heard.status === 'checking'}
+                  onClick={() => void checkAttempt()}
+                >
+                  {heard.status === 'checking' ? 'Checking' : 'Check'}
+                </button>
+              )}
+            </>
+          )}
+        </div>
+        <StatusLine>
+          {state === 'recording' ? `Recording · up to ${MAX_RECORD_SECONDS} seconds` : ''}
+        </StatusLine>
+      </Dock>
       {error && <Notice kind="error">{error}</Notice>}
       <div aria-live="polite">
         {heard.status === 'failed' && (

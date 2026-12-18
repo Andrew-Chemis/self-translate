@@ -1,3 +1,4 @@
+import { Dock } from './Dock.tsx'
 import { MicIcon } from './Icons.tsx'
 import { StatusLine } from './StatusLine.tsx'
 
@@ -13,6 +14,8 @@ export function Recorder({
   onClick,
   status,
   aside,
+  dock = false,
+  dockOff = false,
   children,
 }: {
   label: string
@@ -23,11 +26,15 @@ export function Recorder({
   status: React.ReactNode
   /** Sits beside the button, such as a Hint. */
   aside?: React.ReactNode
+  /** Docks the button and status above the tab bar on phones. */
+  dock?: boolean
+  /** Takes the dock away, such as while a text field is open. */
+  dockOff?: boolean
   /** The transcript slot. */
   children: React.ReactNode
 }) {
-  return (
-    <div className="recorder">
+  const controls = (
+    <>
       <div className="recorder-row">
         <button
           className={recording ? 'record active' : 'record'}
@@ -43,6 +50,13 @@ export function Recorder({
         {aside}
       </div>
       <StatusLine className="center">{status}</StatusLine>
+    </>
+  )
+  return (
+    <div className="recorder">
+      <Dock label="Record" docked={dock} off={dockOff}>
+        {controls}
+      </Dock>
       {children}
     </div>
   )
