@@ -107,10 +107,10 @@ describe('Say it', () => {
     assert.equal(await e.page.locator('.record').count(), 1)
   })
 
-  it('shows Correct with no red words, a Meaning row and a Words recognised row', async () => {
+  it('shows Correct with no red words and a Words recognised row, without a Meaning row that repeats the grade', async () => {
     assert.equal(await e.page.locator('.grade').innerText(), 'Correct')
     assert.equal(await e.page.locator('.word-miss').count(), 0)
-    assert.ok(await e.page.getByText('Meaning', { exact: true }).isVisible())
+    assert.equal(await e.page.getByText('Meaning', { exact: true }).count(), 0)
     assert.ok(await e.page.getByText('Words recognised', { exact: true }).isVisible())
     assert.match(await e.page.locator('.slot').innerText(), /Heard as/)
   })

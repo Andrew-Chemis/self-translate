@@ -4,6 +4,7 @@ import {
   lcsMarks,
   normalizeKana,
   scoreMatch,
+  wordPercent,
   spanishWords,
 } from '../shared/match.ts'
 import { gloss } from './fixtures/phrases.ts'
@@ -120,6 +121,20 @@ describe('Japanese match', () => {
     const r = scoreMatch('ja', station, '')
     expect(r.percent).toBe(0)
     expect(r.words.map((w) => w.matched)).toEqual([false, false, false, false, null])
+  })
+})
+
+describe('wordPercent', () => {
+  it('counts the ticks shown, not the characters', () => {
+    const r = scoreMatch('ja', station, 'えきはどこ')
+    expect(r.percent).toBe(63)
+    expect(wordPercent(r.words)).toBe(75)
+  })
+
+  it('ignores words with nothing to compare and is 0 for none', () => {
+    expect(wordPercent([{ text: '。', matched: null }])).toBe(0)
+    expect(wordPercent([])).toBe(0)
+    expect(wordPercent(scoreMatch('ja', station, '駅はどこですか').words)).toBe(100)
   })
 })
 

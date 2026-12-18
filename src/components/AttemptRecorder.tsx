@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { LANGUAGES, MAX_RECORD_SECONDS, type LangCode } from '../../shared/languages.ts'
-import { scoreMatch, type MatchResult, type MatchTarget } from '../../shared/match.ts'
+import { scoreMatch, wordPercent, type MatchResult, type MatchTarget } from '../../shared/match.ts'
 import { getTranscribeUrl } from '../lib/api.ts'
 import { audioErrorMessage, type PhraseAudio } from '../lib/audio.ts'
 import { transcribeAttempt } from '../lib/checkAttempt.ts'
@@ -209,7 +209,7 @@ function HeardAs({ heard, match, lang }: { heard: string; match: MatchResult; la
         Heard as: <strong lang={lang}>{heard || 'nothing'}</strong>
       </p>
       <p>
-        Words recognised: <strong>{match.percent}%</strong>
+        Words recognised: <strong>{wordPercent(match.words)}%</strong>
       </p>
       <WordMarks words={match.words} lang={lang} showMisses />
       <p className="muted small">

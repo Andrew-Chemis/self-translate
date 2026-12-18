@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { wordPercent } from '../../shared/match.ts'
 import { GRADE_LABEL, firstChunkHint, reviewGradeFor, type SayItGrade } from '../../shared/grade.ts'
 import { LANGUAGES, MAX_ENGLISH_CHARS, type LangCode } from '../../shared/languages.ts'
 import type { CheckVerdict, Translation } from '../../shared/types.ts'
@@ -24,6 +25,12 @@ const MEANING_TEXT: Record<CheckVerdict, string> = {
   correct: 'matches',
   close: 'close',
   off: 'does not match',
+}
+
+const VERDICT_GRADE: Record<CheckVerdict, SayItGrade> = {
+  correct: 'correct',
+  close: 'close',
+  off: 'try-again',
 }
 
 const SOURCE_LABEL = { typed: 'You typed', voice: 'Heard as' } as const
@@ -225,11 +232,18 @@ export function SayIt({
 
 function Graded({ outcome, lang }: { outcome: SayItOutcome; lang: LangCode }) {
   const { grade, check, match } = outcome
+  const percent = wordPercent(match.words)
+  // The heading already states the meaning when the check agrees with it.
+  const meaningRepeatsGrade = check !== null && VERDICT_GRADE[check.verdict] === grade
   return (
     <div className="heard">
       <dl className="kv">
-        <dt>Meaning</dt>
-        <dd>{check ? MEANING_TEXT[check.verdict] : 'not checked'}</dd>
+        {!meaningRepeatsGrade && (
+          <>
+            <dt>Meaning</dt>
+            <dd>{check ? MEANING_TEXT[check.verdict] : 'not checked'}</dd>
+          </>
+        )}
         {check && (
           <>
             <dt>You said</dt>
@@ -237,10 +251,10 @@ function Graded({ outcome, lang }: { outcome: SayItOutcome; lang: LangCode }) {
           </>
         )}
         <dt>Words recognised</dt>
-        <dd className="num">{match.percent}%</dd>
+        <dd className="num">{percent}%</dd>
       </dl>
       <div className="meter" aria-hidden="true">
-        <i style={{ width: `${match.percent}%` }} />
+        <i style={{ width: `${percent}%` }} />
       </div>
       {check?.note && <p className="muted small">{check.note}</p>}
       <WordMarks

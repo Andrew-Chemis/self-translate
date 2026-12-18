@@ -14,6 +14,13 @@ export interface MatchResult {
   words: MatchedWord[]
 }
 
+/** Share of the compared words that were heard, so the number agrees with the ticks shown. */
+export function wordPercent(words: readonly MatchedWord[]): number {
+  const compared = words.filter((w) => w.matched !== null)
+  if (compared.length === 0) return 0
+  return Math.round((100 * compared.filter((w) => w.matched).length) / compared.length)
+}
+
 const KATAKANA_FIRST = 0x30a1
 const KATAKANA_LAST = 0x30f6
 const KATA_TO_HIRA = 0x60
