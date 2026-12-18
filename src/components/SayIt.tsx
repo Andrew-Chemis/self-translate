@@ -192,11 +192,7 @@ export function SayIt({
       </Recorder>
 
       <div className="grade-row">
-        <span className={outcome ? 'gi on' : 'gi'} aria-hidden="true">
-          {outcome?.grade === 'correct' && <CheckIcon />}
-          {outcome?.grade === 'close' && <NearIcon />}
-          {outcome?.grade === 'try-again' && <CrossIcon />}
-        </span>
+        <GradeIcon grade={outcome?.grade} />
         <p className={`grade ${outcome ? `grade-${outcome.grade}` : ''}`} aria-live="polite">
           {outcome ? GRADE_LABEL[outcome.grade] : ''}
         </p>
@@ -263,5 +259,16 @@ function Graded({ outcome, lang }: { outcome: SayItOutcome; lang: LangCode }) {
         </span>
       </p>
     </div>
+  )
+}
+
+/** The grade's icon box is always mounted; it only becomes visible once there is a grade. */
+function GradeIcon({ grade }: { grade: SayItGrade | undefined }) {
+  return (
+    <span className={grade ? 'gi on' : 'gi'} aria-hidden="true">
+      {grade === 'correct' && <CheckIcon />}
+      {grade === 'close' && <NearIcon />}
+      {grade === 'try-again' && <CrossIcon />}
+    </span>
   )
 }
