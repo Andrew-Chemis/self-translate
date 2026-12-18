@@ -21,7 +21,6 @@ import { MASTERY_LABEL, isDue, masteryState, sortByDue } from '../lib/review.ts'
 import { buildSentence, scriptLang, sentenceParts, type Script } from '../lib/script.ts'
 import { playInMode } from '../lib/speed.ts'
 import { EmptyState } from '../components/EmptyState.tsx'
-import { Notice } from '../components/Notice.tsx'
 import { Ruby } from '../components/Ruby.tsx'
 
 const MAX_SESSION_PHRASES = 100
