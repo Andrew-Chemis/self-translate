@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-export interface PlaybackState {
+interface PlaybackState {
   /** The whole sentence is playing from a speed button. */
   playing: boolean
   /** Index of the gloss entry sounding now, or -1. */

@@ -4,7 +4,7 @@ import { HttpRequest } from '@smithy/protocol-http'
 import { SignatureV4 } from '@smithy/signature-v4'
 import type { AwsCredentialIdentity, Provider } from '@smithy/types'
 
-export interface PresignOptions {
+interface PresignOptions {
   region: string
   credentials: AwsCredentialIdentity | Provider<AwsCredentialIdentity>
   expiresInSeconds: number
@@ -28,7 +28,7 @@ export function isTranscribeLanguage(value: unknown): value is string {
   return typeof value === 'string' && TRANSCRIBE_LANGUAGES.includes(value)
 }
 
-export const TRANSCRIBE_QUERY = {
+const TRANSCRIBE_QUERY = {
   'language-code': DEFAULT_TRANSCRIBE_LANGUAGE,
   'media-encoding': 'pcm',
   'sample-rate': '16000',

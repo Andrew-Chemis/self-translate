@@ -4,10 +4,9 @@ import { SLOW_RATE } from './audio.ts'
 export type SpeedMode = 'normal' | 'slow'
 
 export const SPEED_KEY = 'self-translate.speed'
-export const SPEEDS: ReadonlyArray<SpeedMode> = ['normal', 'slow']
 
 /** Slow playback cuts a short word off a little early, so a word span runs this much longer. */
-export const SLOW_WORD_PAD_MS = 60
+const SLOW_WORD_PAD_MS = 60
 
 export function isSpeed(value: unknown): value is SpeedMode {
   return value === 'normal' || value === 'slow'

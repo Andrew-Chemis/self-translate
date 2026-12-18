@@ -1,4 +1,4 @@
-export const TRANSCRIBE_HOST_SUFFIX = '.amazonaws.com'
+const TRANSCRIBE_HOST_SUFFIX = '.amazonaws.com'
 
 /** Refuse to stream the microphone anywhere except a Transcribe streaming endpoint. */
 export function isTranscribeUrl(url: string): boolean {

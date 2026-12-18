@@ -62,7 +62,7 @@ const ipOf = (c: Context) =>
   clientIp(c.req.header('cloudfront-viewer-address'), c.req.header('x-forwarded-for'))
 
 /** What the app runs on, read from config only: no paid call, no secret. */
-export function healthDetails(config: ServerConfig) {
+function healthDetails(config: ServerConfig) {
   return {
     version: pkg.version,
     services: {

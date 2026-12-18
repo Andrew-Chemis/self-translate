@@ -5,7 +5,7 @@ import type { GlossEntry } from '../../shared/types.ts'
 export type Script = 'kanji' | 'kana' | 'romaji'
 
 export const SCRIPT_KEY = 'self-translate.script'
-export const SCRIPTS: ReadonlyArray<Script> = ['kanji', 'kana', 'romaji']
+const SCRIPTS: ReadonlyArray<Script> = ['kanji', 'kana', 'romaji']
 
 export function isScript(value: unknown): value is Script {
   return value === 'kanji' || value === 'kana' || value === 'romaji'
@@ -64,7 +64,7 @@ export function buildSentence(
   return out
 }
 
-export interface SentencePart {
+interface SentencePart {
   text: string
   /** Index of the gloss entry this text is, or null for text between words. */
   word: number | null
@@ -122,11 +122,7 @@ function joinTexts(texts: string[], separator: string): string {
 }
 
 /** The words of one chunk in the chosen script: spaced for romaji and for languages with no readings. */
-export function joinWords(
-  entries: ReadonlyArray<Readable>,
-  script: Script,
-  hasReadings: boolean,
-): string {
+function joinWords(entries: ReadonlyArray<Readable>, script: Script, hasReadings: boolean): string {
   const useScript = hasReadings ? script : 'kanji'
   const separator = !hasReadings || script === 'romaji' ? ' ' : ''
   return joinTexts(

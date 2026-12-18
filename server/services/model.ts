@@ -14,7 +14,7 @@ export interface MessageLike {
   usage?: { input_tokens?: number; output_tokens?: number } | null
 }
 
-export interface ModelCall<T> {
+interface ModelCall<T> {
   /** Log prefix and the stem of the error code. */
   scope: 'translate' | 'check'
   request: Record<string, unknown>

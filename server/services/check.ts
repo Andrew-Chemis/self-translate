@@ -17,7 +17,7 @@ export const CHECK_SCHEMA = {
   additionalProperties: false,
 } as const
 
-export function buildCheckSystemPrompt(lang: LangCode): string {
+function buildCheckSystemPrompt(lang: LangCode): string {
   const label = LANGUAGES[lang].label
   return [
     `You check whether a learner of ${label} said an English sentence correctly in ${label}.`,

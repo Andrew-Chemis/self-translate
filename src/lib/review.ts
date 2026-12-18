@@ -1,13 +1,13 @@
 import type { PhraseRow } from '../../shared/types.ts'
 
 export type Grade = 'again' | 'got-it'
-export type Mastery = 'new' | 'learning' | 'known'
+type Mastery = 'new' | 'learning' | 'known'
 
 export const AGAIN_DELAY_MS = 10 * 60 * 1000
 export const DAY_MS = 24 * 60 * 60 * 1000
-export const MAX_INTERVAL_DAYS = 60
+const MAX_INTERVAL_DAYS = 60
 /** A phrase is Known once its interval reaches a week. */
-export const KNOWN_INTERVAL_DAYS = 7
+const KNOWN_INTERVAL_DAYS = 7
 
 export interface Review {
   interval_days: number
@@ -67,7 +67,7 @@ export function weekDots(practicedAt: ReadonlyArray<string>, now: Date): boolean
   })
 }
 
-export interface SessionSummary {
+interface SessionSummary {
   practised: number
   nowKnown: number
   /** The earliest next review among the graded phrases, or null when none was graded. */

@@ -27,8 +27,8 @@ export interface ServerConfig {
 }
 
 export const DEFAULT_MODEL_ID = 'anthropic.claude-haiku-5-5'
-export const DEFAULT_MAX_SAVED_PHRASES = 300
-export const DEFAULT_REGION = 'us-west-2'
+const DEFAULT_MAX_SAVED_PHRASES = 300
+const DEFAULT_REGION = 'us-west-2'
 
 function intFromEnv(value: string | undefined, fallback: number): number {
   if (value === undefined || value.trim() === '') return fallback

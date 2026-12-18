@@ -41,8 +41,8 @@ export function usesRuntimeEndpoint(modelId: string): boolean {
 }
 
 /** One model call may take about 20 s; with a single retry the worst case stays under 60 s. */
-export const BEDROCK_TIMEOUT_MS = 20_000
-export const BEDROCK_MAX_RETRIES = 1
+const BEDROCK_TIMEOUT_MS = 20_000
+const BEDROCK_MAX_RETRIES = 1
 
 export function createBedrockClient(
   modelId: string,
@@ -56,7 +56,7 @@ export function createBedrockClient(
   return client as unknown as MessagesClient
 }
 
-export function buildSystemPrompt(lang: LangCode): string {
+function buildSystemPrompt(lang: LangCode): string {
   const l = LANGUAGES[lang]
   const readings = l.hasReadings
     ? 'For each gloss entry give the kana reading in "reading" and the Hepburn romaji in "romaji".'

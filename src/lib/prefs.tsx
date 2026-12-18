@@ -4,7 +4,7 @@ import { SCRIPT_KEY, isScript, type Script } from './script.ts'
 import { SPEED_KEY, isSpeed, type SpeedMode } from './speed.ts'
 import { loadEnum, saveItem } from './storage.ts'
 
-export interface Prefs {
+interface Prefs {
   speed: SpeedMode
   script: Script
   difficulty: Difficulty

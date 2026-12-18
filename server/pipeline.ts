@@ -8,7 +8,7 @@ import type { PhraseResult, Translation } from '../shared/types.ts'
 
 const AUDIO_FAILED_WARNING =
   'The translation is ready, but the audio could not be made. Tap Retry audio to try again.'
-export const HISTORY_FULL_MESSAGE =
+const HISTORY_FULL_MESSAGE =
   'History is full: delete some phrases to save new ones. Here is the result.'
 
 export interface Pipeline {

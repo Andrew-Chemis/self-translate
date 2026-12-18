@@ -2,7 +2,7 @@ import type { Caps } from '../config.ts'
 import { utcDay } from '../time.ts'
 
 /** 'example' is the shared example budget, whichever of its caps was hit. */
-export type CapReason = 'user' | 'total' | 'anonymous' | 'example'
+type CapReason = 'user' | 'total' | 'anonymous' | 'example'
 
 /** A cap that can refuse a request: a counter's reason, or the per-IP check limit. */
 export type CapScope = CapReason | 'ip'

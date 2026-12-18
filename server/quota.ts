@@ -9,7 +9,7 @@ export function throwCap(kind: UsageKind, scope: CapScope): never {
 }
 
 /** Whose slot of which counter, against which caps. */
-export interface QuotaSpec {
+interface QuotaSpec {
   owner: string | null
   caps: Caps
   kind: UsageKind

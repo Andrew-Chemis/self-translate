@@ -19,12 +19,12 @@ export const CLAUDE_HAIKU_5_5_INPUT_USD_PER_TOKEN = 0.1 / 1_000_000
 export const CLAUDE_HAIKU_5_5_OUTPUT_USD_PER_TOKEN = 0.5 / 1_000_000
 
 /** https://aws.amazon.com/bedrock/pricing/ (Claude Haiku 4.5, input, 1 USD per 1M tokens). Estimate, 2026-12-17. */
-export const CLAUDE_HAIKU_4_5_INPUT_USD_PER_TOKEN = 1 / 1_000_000
+const CLAUDE_HAIKU_4_5_INPUT_USD_PER_TOKEN = 1 / 1_000_000
 
 /** https://aws.amazon.com/bedrock/pricing/ (Claude Haiku 4.5, output, 5 USD per 1M tokens). Estimate, 2026-12-17. */
-export const CLAUDE_HAIKU_4_5_OUTPUT_USD_PER_TOKEN = 5 / 1_000_000
+const CLAUDE_HAIKU_4_5_OUTPUT_USD_PER_TOKEN = 5 / 1_000_000
 
-export const PRICE_DATE = '2026-12-17'
+const PRICE_DATE = '2026-12-17'
 
 /** What one typical spoken sentence uses; measured figures replace these after a live week. */
 export const TYPICAL_SENTENCE = {
@@ -45,7 +45,7 @@ interface ModelPrice {
   outputPerToken: number
 }
 
-export const MODEL_PRICES: ReadonlyArray<ModelPrice> = [
+const MODEL_PRICES: ReadonlyArray<ModelPrice> = [
   {
     pattern: /haiku[-._]?5[-._]5/i,
     label: 'Claude Haiku 5.5',
@@ -60,7 +60,7 @@ export const MODEL_PRICES: ReadonlyArray<ModelPrice> = [
   },
 ]
 
-export function priceForModel(modelId: string): ModelPrice | null {
+function priceForModel(modelId: string): ModelPrice | null {
   return MODEL_PRICES.find((p) => p.pattern.test(modelId)) ?? null
 }
 

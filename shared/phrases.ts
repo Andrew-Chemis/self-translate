@@ -8,7 +8,7 @@ export const DIFFICULTY_LABELS: Record<Difficulty, string> = {
   challenge: 'Challenge',
 }
 
-export interface SamplePhrase {
+interface SamplePhrase {
   /** Stable key for caches and the example_phrases table. Never reuse or renumber an id. */
   id: string
   level: Difficulty
@@ -61,7 +61,7 @@ export const SAMPLE_PHRASES: readonly SamplePhrase[] = [
   ),
 ]
 
-export const PHRASES_PER_PAGE = 3
+const PHRASES_PER_PAGE = 3
 
 export function phrasesAt(level: Difficulty): SamplePhrase[] {
   return SAMPLE_PHRASES.filter((s) => s.level === level)

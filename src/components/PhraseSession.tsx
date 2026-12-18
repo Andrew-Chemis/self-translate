@@ -15,7 +15,7 @@ import { SayIt } from './SayIt.tsx'
 import { AttemptRecorder } from './AttemptRecorder.tsx'
 import { ResultCard, type AudioFailure } from './ResultCard.tsx'
 
-export interface PhraseSessionProps {
+interface PhraseSessionProps {
   english: string
   targetLang: LangCode
   translation: Translation

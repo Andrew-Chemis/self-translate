@@ -3,7 +3,7 @@ import { PcmChunker, PcmDownsampler, floatTo16BitPcm, TARGET_SAMPLE_RATE } from 
 import { audioContextCtor } from './audioContext.ts'
 import { isTranscribeUrl } from './transcribeUrl.ts'
 
-export type RecorderErrorCode =
+type RecorderErrorCode =
   | 'unsupported'
   | 'mic_denied'
   | 'mic_missing'
@@ -22,7 +22,7 @@ export class RecorderError extends Error {
   }
 }
 
-export interface RecorderOptions {
+interface RecorderOptions {
   fetchUrl(): Promise<string>
   onPartial(text: string): void
   maxSeconds: number

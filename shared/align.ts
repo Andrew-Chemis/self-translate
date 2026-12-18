@@ -9,7 +9,7 @@ export interface SpeechMark {
 }
 
 /** A word mark whose offsets are UTF-16 string indexes, ready for slicing the text. */
-export interface CharMark {
+interface CharMark {
   timeMs: number
   startChar: number
   endChar: number

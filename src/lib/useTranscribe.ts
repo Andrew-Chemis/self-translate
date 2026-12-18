@@ -13,7 +13,7 @@ export const PHASE_LABEL: Partial<Record<TranscribePhase, string>> = {
   finishing: 'Finishing',
 }
 
-export interface TranscribeHandlers {
+interface TranscribeHandlers {
   /** Each partial transcript while the learner speaks. */
   onPartial?: (text: string) => void
   /** The final transcript. The caller moves the phase on (to `idle`, or to its own `working`). */

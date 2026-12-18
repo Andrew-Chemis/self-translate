@@ -12,9 +12,9 @@ function fail(what: string, error: { message?: string } | null): never {
   throw new Error(`${what}. ${friendlyMessage(error)}`)
 }
 
-export const PAGE_SIZE = 50
+const PAGE_SIZE = 50
 
-export interface ListOptions {
+interface ListOptions {
   offset: number
   /** Rows in the page; one more is requested to learn whether another page exists. */
   limit?: number
@@ -24,7 +24,7 @@ export interface ListOptions {
   dueAt?: string
 }
 
-export interface PhrasePage {
+interface PhrasePage {
   rows: PhraseRow[]
   hasMore: boolean
 }

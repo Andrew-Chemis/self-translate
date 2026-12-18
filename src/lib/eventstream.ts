@@ -29,11 +29,11 @@ export function encodeAudioEvent(pcm: Uint8Array): Uint8Array {
   )
 }
 
-export type TranscribeMessage =
+type TranscribeMessage =
   | { kind: 'transcript'; results: TranscribeResult[] }
   | { kind: 'exception'; type: string; message: string }
 
-export interface TranscribeResult {
+interface TranscribeResult {
   resultId?: string | undefined
   isPartial: boolean
   text: string

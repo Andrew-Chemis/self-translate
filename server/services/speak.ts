@@ -27,9 +27,9 @@ export interface PollyLike {
 }
 
 /** One attempt gives up after this; with `maxAttempts` 3 the SDK stays near the speak deadline. */
-export const POLLY_REQUEST_TIMEOUT_MS = 8_000
+const POLLY_REQUEST_TIMEOUT_MS = 8_000
 
-export const POLLY_CONNECTION_TIMEOUT_MS = 3_000
+const POLLY_CONNECTION_TIMEOUT_MS = 3_000
 
 /**
  * HTTP/1.1, not the client's HTTP/2 default: on a shared HTTP/2 session one aborted or failed
@@ -69,7 +69,7 @@ export function buildSynthesizeInput(text: string, lang: LangCode) {
 }
 
 /** Hard ceiling for one speak call, audio and marks together, inside the 60 s function limit. */
-export const SPEAK_DEADLINE_MS = 25_000
+const SPEAK_DEADLINE_MS = 25_000
 
 /** The audio call. Its failure fails the request; the SDK already retried the network. */
 async function fetchAudio(

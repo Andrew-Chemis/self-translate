@@ -29,7 +29,7 @@ export interface AudioFailure {
 }
 
 /** Build up state and the controls that drive it. */
-export interface BuildControls {
+interface BuildControls {
   /** The running step, or null when idle. */
   state: BuildState | null
   /** Build up ran to the end and nothing has replaced that yet. */

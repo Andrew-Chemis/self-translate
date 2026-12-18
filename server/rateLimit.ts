@@ -1,7 +1,7 @@
 import { utcDay } from './time.ts'
 
 /** A token bucket per client key, kept in this server instance's memory. */
-export interface IpLimiter {
+interface IpLimiter {
   /** True when the request may go ahead. */
   take(ip: string): boolean
 }
@@ -47,7 +47,7 @@ export function createIpLimiter(perMinute: number, now: () => number = Date.now)
 }
 
 /** A per-client counter that resets each UTC day, kept in this server instance's memory. */
-export interface DailyIpCap {
+interface DailyIpCap {
   /** True when the request may go ahead. */
   take(ip: string): boolean
 }

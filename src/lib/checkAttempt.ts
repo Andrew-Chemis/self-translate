@@ -5,11 +5,11 @@ import { offlineContextCtor } from './audioContext.ts'
 import { RecorderError, openTranscribeSocket } from './recorder.ts'
 
 /** Audio is sent a little faster than real time; the whole attempt is under 15 seconds. */
-export const SEND_INTERVAL_MS = 25
+const SEND_INTERVAL_MS = 25
 const END_WAIT_MS = 8000
 
 /** Decodes the recorded attempt (mp4 or webm) to mono 16 kHz samples. */
-export async function decodeAttempt(blob: Blob): Promise<Float32Array> {
+async function decodeAttempt(blob: Blob): Promise<Float32Array> {
   const Ctor = offlineContextCtor()
   if (!Ctor) throw new RecorderError('unsupported', 'This browser cannot decode the recording.')
   // decodeAudioData resamples to the context's rate, so no separate downsampling is needed.

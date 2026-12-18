@@ -2,7 +2,7 @@ import { backend, backendUrl } from './backend.ts'
 
 export const MIN_PASSWORD_LENGTH = 8
 
-export interface DeleteRequest {
+interface DeleteRequest {
   baseUrl: string
   token: string
   /** The app's own origin; it must be on the backend's trusted origins. */
@@ -46,7 +46,7 @@ export async function requestAccountDeletion(): Promise<void> {
   await postDeleteUser({ baseUrl: backendUrl(), token, origin: window.location.origin })
 }
 
-export const RESET_PATH = '/reset-password'
+const RESET_PATH = '/reset-password'
 
 export function resetRedirectUrl(origin: string): string {
   return `${origin}${RESET_PATH}`

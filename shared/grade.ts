@@ -6,7 +6,7 @@ export type SayItGrade = 'correct' | 'close' | 'try-again'
 /** A word match at or above this counts as correct whatever the meaning check said. */
 export const LENIENT_MATCH_PERCENT = 85
 /** With no better signal, a word match from here up counts as close. */
-export const CLOSE_MATCH_PERCENT = 50
+const CLOSE_MATCH_PERCENT = 50
 
 export const GRADE_LABEL: Record<SayItGrade, string> = {
   correct: 'Correct',

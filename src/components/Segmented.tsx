@@ -1,7 +1,7 @@
 import { useRef } from 'react'
 import { arrowTarget } from '../lib/keys.ts'
 
-export interface SegmentOption<T extends string> {
+interface SegmentOption<T extends string> {
   value: T
   label: string
   /** Language tag of the label, when it is not the page language. */

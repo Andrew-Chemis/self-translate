@@ -2,10 +2,10 @@ import type { Span } from '../../shared/types.ts'
 import type { PlayEnd } from './audio.ts'
 
 /** The repeat pause is this many times the span just heard, plus a fixed allowance. */
-export const PAUSE_FACTOR = 1.5
-export const PAUSE_EXTRA_MS = 600
+const PAUSE_FACTOR = 1.5
+const PAUSE_EXTRA_MS = 600
 
-export interface BuildStep {
+interface BuildStep {
   /** First and last chunk of this step; `from` is the chunk being added. */
   from: number
   to: number
@@ -32,7 +32,7 @@ export function buildUpSteps(chunks: ReadonlyArray<Span>, rate = 1): BuildStep[]
   return steps
 }
 
-export type Wake = 'elapsed' | 'continue' | 'repeat' | 'cancelled'
+type Wake = 'elapsed' | 'continue' | 'repeat' | 'cancelled'
 
 /** A cancel switch that also wakes a wait in progress, and tells it why. */
 export class Canceller {
@@ -80,7 +80,7 @@ export class Canceller {
   }
 }
 
-export type BuildPhase = 'listen' | 'repeat'
+type BuildPhase = 'listen' | 'repeat'
 
 export interface BuildState {
   step: number
