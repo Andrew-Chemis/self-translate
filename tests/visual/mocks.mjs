@@ -166,6 +166,8 @@ export async function makeEnv({
     },
     phrasesError: null,
     phrasesCalls: [],
+    exampleCalls: [],
+    checkCalls: 0,
     exampleError: null,
     checkError: null,
     checkResult: null,
@@ -248,6 +250,7 @@ export async function makeEnv({
       const [s, m, c] = state.exampleError
       return json(r, apiError(c, m), s)
     }
+    state.exampleCalls.push(b.targetLang)
     const english = SAMPLE_PHRASES.find((p) => p.id === b.phraseId)?.english ?? 'Nice to meet you.'
     state.shown.push(english)
     json(r, phraseResult(english, b.targetLang))
@@ -283,6 +286,7 @@ export async function makeEnv({
     json(r, phraseResult(b.english, b.targetLang))
   })
   await page.route('**/api/check', async (r) => {
+    state.checkCalls++
     if (state.checkDelay) await sleep(state.checkDelay)
     if (state.checkError) {
       const [s, m, c] = state.checkError
