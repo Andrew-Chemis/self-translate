@@ -78,7 +78,7 @@ export function parseCheck(text: string): CheckResult {
 
 const UNAVAILABLE = 'The meaning check did not answer. Please try again in a moment.'
 
-/** One call, no retry: the learner can simply say it again. Failures are final so the slot is refunded. */
+/** One call, no retry: the learner can simply say it again. Through withQuota other failures refund the slot, but a refusal keeps its charge to deter abuse. */
 export function checkMeaning(
   client: MessagesClient,
   modelId: string,
