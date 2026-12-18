@@ -8,7 +8,7 @@ import { ROOT } from './lib/repo.mjs'
 
 export const OUT = `${ROOT}docs/media/demo.gif`
 export const MAX_BYTES = 2 * 1024 * 1024
-const SCALE = 0.6
+const SCALE = 1
 const W = 390
 const H = 844
 
@@ -73,7 +73,8 @@ async function main() {
     const page = e.page
     await e.go('/')
     await frame(1500)
-    await page.locator('.example-btn').first().click()
+    // An example the mock lexicon covers, so the result matches the sentence; the typed answer below matches it too.
+    await page.locator('.example-btn', { hasText: 'Nice to meet you.' }).first().click()
     await page.waitForSelector('.phrase .result .playbar')
     await frame(2000)
     await page.locator('.playbar [role=radio]').first().click()
@@ -88,6 +89,11 @@ async function main() {
     await page.getByRole('button', { name: 'Type it instead' }).click()
     await page.getByLabel('Type your answer in Japanese').fill('はじめまして。')
     await frame(1500)
+    e.state.checkResult = {
+      back_translation: 'Nice to meet you.',
+      verdict: 'correct',
+      note: 'Natural and polite for a first meeting.',
+    }
     await page.getByRole('button', { name: 'Check' }).click()
     await page.locator('.grade:not(:empty)').waitFor()
     await frame(3000)

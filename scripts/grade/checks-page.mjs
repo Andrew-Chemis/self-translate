@@ -386,22 +386,28 @@ async function accessibility({ browser, mocks, base, live }) {
   const halves = [states.filter((_, i) => i % 2 === 0), states.filter((_, i) => i % 2 === 1)]
   await Promise.all(
     halves.map(async (half, i) => {
-      const e = await openEnv({ browser, mocks, base, scheme: 'light' })
-      try {
-        for (const [name, open] of half) {
+      // A fresh page per state: states mutate the mock session (signed in, emptied rows).
+      for (const [name, open] of half) {
+        const e = await openEnv({ browser, mocks, base, scheme: 'light' })
+        try {
           await setCombo(e.page, COMBOS[0])
           await open(e)
           for (const { where, v } of await scanCombos(e.page))
             found.push({ where: `${name} ${where}`, v })
+        } finally {
+          await e.close()
         }
-        if (i === 0) {
+      }
+      if (i === 0) {
+        const e = await openEnv({ browser, mocks, base, scheme: 'light' })
+        try {
           await setCombo(e.page, COMBOS[0])
           await e.page.goto(`${base}/about.html`)
           for (const { where, v } of await scanCombos(e.page))
             found.push({ where: `about ${where}`, v })
+        } finally {
+          await e.close()
         }
-      } finally {
-        await e.close()
       }
     }),
   )
