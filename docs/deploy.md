@@ -1,10 +1,8 @@
 # Deploy and configuration
 
-Moved out of the README. Requires the AWS CLI v2.44 or later (the `amplifygen3` commands), `gh`, pnpm, Docker for local runs, and an AWS account you do not use for anything else.
+Needs the AWS CLI v2.44 or later (the `amplifygen3` commands), `gh`, pnpm, Docker for local runs, and an AWS account you do not use for anything else.
 
 ## Local development
-
-Requires Node.js 24+, pnpm, Docker, and the AWS CLI v2 with the `amplifygen3` commands.
 
 ```bash
 pnpm install
@@ -27,19 +25,17 @@ pnpm run dev:server
 
 The AI calls always go to real AWS (cost applies); the database and auth are local.
 
-Scripts: `dev`, `dev:server`, `build`, `package` (the adapter build that produces `.amplify/`), `test`, `test:visual`, `lint`, `format`, `format:check`, `typecheck`, `verify`.
+Node.js 24+. Scripts: `dev`, `dev:server`, `build`, `package` (the adapter build that produces `.amplify/`), `test`, `test:visual`, `lint`, `format`, `format:check`, `typecheck`, `icons`, `og`, `check:secrets`, `check:pushed`, `check:jsonc`, `check:hackathon`, `grade`, `verify`.
 
 ### Checks before every push
 
-`pnpm verify --quick` runs while you work and `pnpm verify` before every push, cheapest stage first, stopping at the first failure: format, lint, typecheck, unit tests, build, package, `cfn-lint` on `infra/bootstrap.yaml` (skipped when the binary is missing), the no-trailing-comma check on `amplify.jsonc`, a scan for secrets, account IDs and email addresses, the hackathon-rules check (`scripts/check-hackathon.mjs`) and the screenshot suite in `tests/visual/`. `--quick` skips build, package and the screenshot suite. `pnpm install` points git at `.githooks/`, whose pre-push hook runs `verify --quick` with no network access.
+`pnpm verify --quick` runs while you work and `pnpm verify` (about 26 s) before every push, cheapest stage first, stopping at the first failure: format, lint, typecheck, unit tests, build, package, `cfn-lint` on `infra/bootstrap.yaml` (skipped when the binary is missing), the no-trailing-comma check on `amplify.jsonc`, a scan for secrets, account IDs and email addresses, the hackathon-rules check (`scripts/check-hackathon.mjs`), the prose check (`scripts/check-prose.mjs`: history phrasing, filler and emojis in tracked `.md` and `.html`) and the screenshot suite in `tests/visual/`. `--quick` skips build, package and the screenshot suite. `pnpm install` points git at `.githooks/`, whose pre-push hook runs `verify --quick` with no network access.
 
 The screenshot suite serves the built `dist/` with `vite preview` and drives it with the Playwright library and a committed mock layer (`tests/visual/mocks.mjs`: backend, Transcribe socket, microphone and a silent MP3 made in code). It needs no `@playwright/test` and downloads no browser: it uses the pre-installed Playwright (set `PLAYWRIGHT_MODULE` to its path if it is not found). Its gate is geometric assertions (nothing moves while a sentence plays, the card keeps its height through Build up, no wrapped button text, layout shift under 0.01); screenshots are written to the ignored `tests/visual/out/`.
 
 After a deploy, `node scripts/warm-examples.mjs <app URL>` fills the example store (every sample phrase, both languages, sequentially); `scripts/first-deploy.sh` runs it at the end.
 
 ## Deploy your own
-
-Requires the AWS CLI v2.44 or later (the `amplifygen3` commands), `gh`, pnpm, and an AWS account you do not use for anything else.
 
 **Before the script, once per AWS account:** fill in the Bedrock use-case form. In the Bedrock console open the model catalog, choose the Claude model the app uses (`anthropic.claude-haiku-5-5` by default), submit Anthropic's use-case form and accept the agreement. Until that is done the first Claude call is refused and the deploy stops.
 
@@ -92,7 +88,7 @@ The deploy role can reach every backend in its account (Amplify's backend action
 
 ## The grader scan
 
-`pnpm grade` scores what an automated scorer could see of this entry. It runs the repo checks and the built `dist/` against the mock layer in under 15 s, and writes `grade-out/report.json` (one record per check), `summary.md` and `meta.json`. `grade-out/` is git-ignored. It exits 0 unless `--strict` is passed.
+`pnpm grade` scores what an automated scorer could see of this entry. It runs the repo checks and the built `dist/` against the mock layer in about 9 s, and writes `grade-out/report.json` (one record per check), `summary.md` and `meta.json`. `grade-out/` is git-ignored. It exits 0 unless `--strict` is passed.
 
 - `pnpm grade --live <url>` adds a fetch tier (timing, https, the served HTML, absolute links, `/about`, `/api/health`, `/api/costs`) and a real-browser tier. A live run spends at most 2 cached examples, 1 typed translate and 1 typed check (about 1 cent), finishes in 90 s and is cut off at 110 s. Without Playwright every browser check reports SKIP. A localhost URL is a dry run: it uses the mock layer and spends nothing.
 - `--voice` adds the voice path (fake media and one Transcribe presign).

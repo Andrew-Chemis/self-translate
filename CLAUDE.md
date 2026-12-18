@@ -6,9 +6,13 @@ Gen 3. Read `docs/build-notes.md` first; it is append-only and lists what is unv
 ## The loop
 
 - While working: `pnpm verify --quick` (format, lint, typecheck, unit tests, cfn-lint, amplify.jsonc,
-  secret scan, hackathon rules; a few seconds, no network).
-- Before every push: `pnpm verify` (adds build, package and the Playwright screenshot suite).
+  secret scan, hackathon rules, prose check; a few seconds, no network).
+- Before every push: `pnpm verify` (about 26 s; adds build, package and the Playwright screenshot suite).
   The pre-push hook scans the added lines of every pushed commit for secrets, then runs the quick form; `pnpm install` wires it through `prepare`.
+- Editing a `.md` or `.html` file triggers `.claude/hooks/prose-check.mjs`, which reports history
+  phrasing, filler and emojis from `.claude/hooks/prose-patterns.json`; `scripts/check-prose.mjs`
+  fails verify on the same patterns. Mark a deliberate use with `<!-- prose-ok -->`.
+  `docs/build-notes.md` and `.kiro/specs/` are exempt.
 - After a change to copy, HTML or docs: `pnpm grade` (about 9 s, writes the git-ignored `grade-out/`). After a deploy: `pnpm grade --live <app URL>`, which spends about 1 cent.
 - Before each deploy: a blind review. A fresh reviewer with no context reads only the press
   release (`.kiro/specs/self-translate-blind-prfaq/press-release.md`) and the screenshots, then
@@ -40,6 +44,7 @@ Gen 3. Read `docs/build-notes.md` first; it is append-only and lists what is unv
 - `amplify.jsonc` keeps no trailing commas.
 - Keep anonymous Try it fully usable. No Storybook, no Atomic Design.
 - No emojis in code, copy or docs.
+- Accessibility target and tests: `docs/accessibility.md` (WCAG AAA palette, skip link, 44 px targets).
 - UI states change colour, background, outline and opacity only: never border-width, font-weight
   or content width. Status lines are always mounted.
 

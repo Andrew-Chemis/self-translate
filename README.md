@@ -10,7 +10,7 @@ Try it needs no account and no microphone: every sample phrase, your own typed s
 
 ## What it does
 
-- **Try it**: 32 sample phrases in three levels, generated once after each deploy and stored, so they load without a model call (0.47 s cached against 4.0 s uncached in one smoke test).
+- **Try it**: 31 sample phrases in three levels, generated once after each deploy and stored, so they load without a model call (0.47 s cached against 4.0 s uncached in one smoke test).
 - **Learn**: natural, literal and word-by-word views, with a kanji, kana and romaji toggle for Japanese.
 - **Slow, word taps, Build up**: slow is 0.7x playback in the browser; Polly word marks place each word in the audio.
 - **Say it**: the target is hidden. Claude checks the meaning and Transcribe shows the words it heard, green for matched and red for missed. It is a transcript check, not a pronunciation score.
@@ -44,11 +44,11 @@ eval "$(aws configure export-credentials --profile <profile> --format env)"   # 
 pnpm run dev:server
 ```
 
-Before the last two lines, put the `AMPLIFY_BACKEND_URL` and `AMPLIFY_BACKEND_PUBLISHABLE_KEY` that `local run` prints into `.env`. Before every push run `pnpm verify` (format, lint, typecheck, unit tests, build, a Playwright screenshot and axe suite, a secret scan, the competition-rules check). Deploying your own copy is in [docs/deploy.md](docs/deploy.md).
+Before the last two lines, put the `AMPLIFY_BACKEND_URL` and `AMPLIFY_BACKEND_PUBLISHABLE_KEY` that `local run` prints into `.env`. Run `pnpm verify` before every push (stages in [docs/deploy.md](docs/deploy.md), which also covers deploying your own copy). Accessibility: [docs/accessibility.md](docs/accessibility.md).
 
 ## Running costs
 
-All figures are estimates from `server/costs.ts`: one typical sentence is 6 s of recording, 40 characters of audio and 400 input and 500 output tokens, at prices read on 2026-12-17. The Amplify Basic plan is $0 and the backend pauses past its allowances instead of billing. The server now logs token counts so a billed week can replace these.
+All figures are estimates from `server/costs.ts`: one typical sentence is 6 s of recording, 40 characters of audio and 400 input and 500 output tokens, at prices read on 2026-12-17. The Amplify Basic plan is $0 and the backend pauses past its allowances instead of billing. The server logs token counts so a billed week can replace these.
 
 | Item (estimate)                 | Per sentence, Haiku 4.5 (live) | Per sentence, Haiku 5.5 (planned) |
 | ------------------------------- | ------------------------------ | --------------------------------- |
