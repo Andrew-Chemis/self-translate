@@ -7,13 +7,15 @@ Gen 3. Read `docs/build-notes.md` first; it is append-only and lists what is unv
 
 - While working: `pnpm verify --quick` (format, lint, typecheck, unit tests, cfn-lint, amplify.jsonc,
   secret scan, hackathon rules, prose check; a few seconds, no network).
-- Before every push: `pnpm verify` (about 26 s; adds build, package and the Playwright screenshot suite).
+- Before every push: `pnpm verify` (about 23 s; adds build, package and the Playwright screenshot suite).
   The pre-push hook scans the added lines of every pushed commit for secrets, then runs the quick form; `pnpm install` wires it through `prepare`.
 - Editing a `.md` or `.html` file triggers `.claude/hooks/prose-check.mjs`, which reports history
   phrasing, filler and emojis from `.claude/hooks/prose-patterns.json`; `scripts/check-prose.mjs`
   fails verify on the same patterns. Mark a deliberate use with `<!-- prose-ok -->`.
   `docs/build-notes.md` and `.kiro/specs/` are exempt.
-- After a change to copy, HTML or docs: `pnpm grade` (about 9 s, writes the git-ignored `grade-out/`). After a deploy: `pnpm grade --live <app URL>`, which spends about 1 cent.
+- After a change to copy, HTML or docs: `pnpm grade` (about 16 s, writes the git-ignored `grade-out/`; groups A to H, A to G from the first scan and H "Second look", table in `docs/deploy.md`). After a deploy: `pnpm grade --live <app URL>`, which spends about 1 cent.
+- Owner-run paid steps, never part of verify or a working session: `node evals/translation/run.mjs --url <app URL>` (grader H11) and `node scripts/measure-latency.mjs --url <app URL>` (H16) call the deployed app, print an estimate and refuse to run above `--max-usd`; `pnpm grade --judge bedrock` costs about 2 cents. `node scripts/project-costs.mjs --write` regenerates `docs/costs.md` for free.
+- Security headers come from `shared/securityHeaders.ts` (API, `vite preview`, the `index.html` meta tag) and `scripts/add-headers-route.mjs` (static host); see `docs/deploy.md`.
 - Before each deploy: a blind review. A fresh reviewer with no context reads only the press
   release (`.kiro/specs/self-translate-blind-prfaq/press-release.md`) and the screenshots, then
   says what is confusing or missing. Fix, then deploy.
