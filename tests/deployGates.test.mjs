@@ -415,3 +415,20 @@ describe('the eval counts a cap as capped, not as an error', () => {
     expect(s.overall).toMatchObject({ correct: 1, capped: 1, error: 0, agreement: 1 })
   })
 })
+
+describe('scanLogs on real runtime lines (staging, 2026-12-17 and 18)', () => {
+  const lines = [
+    '[nodejs] Starting server on 0.0.0.0:3000 (startupTimeout=30000ms, gracePeriod=500ms)',
+    '{"timestamp":"2026-12-18T05:42:41.983Z","level":"INFO","message":"[server] listening on 0.0.0.0:3000","region":"us-west-2"}',
+    '{"timestamp":"2026-12-17T20:24:07.339Z","level":"ERROR","message":"[speak] {\\"name\\":\\"Error\\",\\"code\\":\\"ERR_HTTP2_SESSION_ERROR\\"}","requestId":"R1","region":"us-west-2"}',
+    '{"timestamp":"2026-12-17T20:24:07.340Z","level":"ERROR","message":"[speak-marks] {\\"name\\":\\"AbortError\\"}","requestId":"R1","region":"us-west-2"}',
+    '{"timestamp":"2026-12-17T20:30:00.000Z","level":"WARN","message":"{\\"event\\":\\"cap_hit\\",\\"kind\\":\\"check\\",\\"scope\\":\\"ip\\"}","region":"us-west-2"}',
+  ]
+
+  it('fails on the two Polly lines, counts the cap warning, and passes the startup lines', () => {
+    const r = scanLogs(lines.join('\n'))
+    expect(r.failures).toHaveLength(2)
+    expect(r.warns).toBe(1)
+    expect(scanLogs(lines.slice(0, 2).join('\n')).failures).toHaveLength(0)
+  })
+})

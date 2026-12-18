@@ -98,7 +98,7 @@ function main() {
       .slice(0, 3)
       .join(' ')
     console.error(
-      `Could not read the logs: ${detail}\nSet LOGS_COMMAND to a command that prints the compute logs; see scripts/scan-logs.mjs.`,
+      `Could not read the logs: ${detail}\nSet LOGS_COMMAND to a command that prints the runtime logs; see scripts/scan-logs.mjs.`,
     )
     process.exit(2)
   }
