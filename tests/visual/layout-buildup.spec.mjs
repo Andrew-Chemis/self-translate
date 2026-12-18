@@ -11,6 +11,7 @@ import {
   settle,
   shot,
   stableBoxes,
+  watchButtons,
 } from './helpers.mjs'
 
 let browser
@@ -34,6 +35,7 @@ describe('Build up', () => {
     const heightOf =
       '(()=>{const r=document.querySelector(".phrase").getBoundingClientRect();return Math.round(r.height*10)/10})()'
     const idleHeight = await e.page.evaluate(heightOf)
+    const stopWatching = await watchButtons(e.page)
     await e.page.getByRole('button', { name: 'Build up' }).click()
     await e.page.getByText('Listen', { exact: false }).first().waitFor()
     await shot(e, 'buildup-listen')
@@ -47,6 +49,8 @@ describe('Build up', () => {
       samples.some((s) => /Your turn/.test(s.s ?? '')),
       'saw the repeat phase',
     )
+    const watched = await stopWatching()
+    assert.deepEqual(watched.bad, [], 'a control moved or resized during Build up')
     assert.deepEqual([...new Set(samples.map((s) => s.h))], [idleHeight], 'card height')
     assert.equal(new Set(samples.map((s) => s.t)).size, 1, 'Your turn heading y')
     assert.equal(new Set(samples.map((s) => s.b)).size, 1, 'Build up button y')

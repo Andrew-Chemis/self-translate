@@ -43,7 +43,7 @@ describe('every control keeps its box through its own state changes', { concurre
     }
   })
 
-  it('example Learn: play, slow, Build up to the end', async () => {
+  it('example Learn: play and slow (Build up is watched in layout-buildup.spec.mjs)', async () => {
     const e = await makeEnv({ browser, ...MOBILE })
     try {
       await openExample(e)
@@ -52,8 +52,6 @@ describe('every control keeps its box through its own state changes', { concurre
         await e.page.waitForTimeout(1800)
         await e.page.getByRole('radio', { name: 'Slow' }).click()
         await e.page.waitForTimeout(2200)
-        await e.page.getByRole('button', { name: 'Build up' }).click()
-        await e.page.getByText('Finished').waitFor({ timeout: 30000 })
       })
     } finally {
       await e.close()
