@@ -163,3 +163,15 @@ Append-only. Facts only. Dates are 2026-12-16 unless stated.
 - axe-core (wcag2a, wcag2aa) runs over six states in both schemes at 390 and 1280 in `tests/visual/a11y.spec.mjs`. It found no violation after the recording button text changed to `--danger-text`; reverting that colour made it fail in dark mode (white on #ff8a80, about 2.2:1).
 - README rewritten from the d7 draft (word count excludes code fences and table pipes); deploy and configuration moved to `docs/deploy.md`. The article is `docs/article.md`. The voiceover caption for the cost line says "by my estimate"; say it that way when recording.
 - Every cost figure is an estimate from `server/costs.ts`; none is measured.
+
+## Accessibility and lint pass (2026-12-18)
+
+- axe now runs wcag2a, wcag2aa, wcag21a, wcag21aa, best-practice and wcag2aaa (color-contrast-enhanced) with every impact failing, over 11 states (the six anonymous ones, Sign in, and Practice, History, Review and Account on the mock backend). Before: 12 AA and best-practice nodes (heading-order, label-content-name-mismatch) and 248 AAA contrast nodes in the first six states. After: 0 and 0. `pnpm grade` E5 now gates on AAA contrast.
+- Palette in `src/styles.css` moved to 7:1 or better for all text: muted, brand, danger and ok in both schemes, plus `--control-border` for control boundaries (3:1). The brand blue is darker in light mode (`#154c73`); `public/about.html` carries the same values. The PNG icons and manifest `theme_color` still use the old blue.
+- New probes (`tests/visual/a11y-checks.mjs`, run by `a11y-manual.spec.mjs`): 44 px targets, focus ring on every tab stop, skip link, landmarks and heading order, reflow at 320 px, text spacing override, reduced motion, `lang` on Japanese and Spanish text. They found and drove: an h3 with no h2, aria-labels that did not contain the visible text, chunk readings without `lang`, the Difficulty switch overflowing at 320 px (segmented controls now wrap), and status lines clipping under text spacing (at 360 px and below they reserve two lines).
+- Segmented, tabs and status lines keep their 0 px geometry at 390 and 1280. `.seg:focus-visible` draws its ring inset because the group clips.
+- Lint: `.oxlintrc.json` adds unicorn, import, promise and jsx-a11y; suspicious is an error and perf a warning; max-depth 4, max-params 5, complexity 25, no-nested-ternary, eqeqeq, prefer-const, no-else-return, consistent-type-imports. Config-level offs, each with a reason in the file: `unicorn/prefer-add-event-listener`, `react/no-array-index-key`, `no-await-in-loop` in tests and scripts, `consistent-function-scoping` in tests. Zero errors and zero warnings.
+- `exactOptionalPropertyTypes` is on in `tsconfig.json`; `noUncheckedIndexedAccess` already was. Optional props that receive `undefined` say so in their type.
+- Status text that was `role="status"` on a span or paragraph is now an `output` element (same live region, enforced by jsx-a11y). `output` is `display: block` globally.
+- oxfmt already covers md, json, css, html and yml (`pnpm exec oxfmt --check` reads 160 files).
+- Not run: a real screen reader, a real keyboard on a phone, forced-colours mode.
