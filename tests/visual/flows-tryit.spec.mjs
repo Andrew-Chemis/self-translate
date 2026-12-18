@@ -51,6 +51,19 @@ describe('Try it', () => {
     }
   })
 
+  it('goes home from the title link, from an open example', async () => {
+    const e = await makeEnv({ browser, ...MOBILE })
+    try {
+      await openExample(e)
+      const home = e.page.getByRole('link', { name: 'Self-translate' })
+      assert.ok((await home.boundingBox()).height >= 44, 'the title link is a 44 px target')
+      await home.click()
+      await e.page.locator('.examples').waitFor()
+    } finally {
+      await e.close()
+    }
+  })
+
   it('reserves the card height while an example loads and shows no skeleton after a failure', async () => {
     const e = await makeEnv({ browser, ...MOBILE })
     try {

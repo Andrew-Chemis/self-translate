@@ -31,6 +31,8 @@ export function App() {
   const [ready, setReady] = useState<'loading' | 'ready' | string>('loading')
   const [session, setSession] = useState<Session>({ status: 'loading' })
   const [tab, setTab] = useState<Tab>('try')
+  // Bumped by the title link so the home screen remounts at its start, even when already open.
+  const [homeKey, setHomeKey] = useState(0)
   const [lang, setLang] = useState<LangCode>(() => loadEnum(LANG_KEY, isLangCode, 'ja'))
   const [authMode, setAuthMode] = useState<AuthMode>('sign-in')
   const [resetting, setResetting] = useState(() => isResetPath(window.location.pathname))
@@ -101,6 +103,12 @@ export function App() {
   }
 
   const signedIn = session.status === 'in'
+  const goHome = () => {
+    setResetting(false)
+    setTab(signedIn ? 'practice' : 'try')
+    setHomeKey((k) => k + 1)
+    window.scrollTo?.(0, 0)
+  }
 
   const openInfo = (next: 'privacy' | 'costs') => {
     setInfoFrom(tab === 'privacy' || tab === 'costs' ? infoFrom : tab)
@@ -145,7 +153,18 @@ export function App() {
           Skip to content
         </a>
         <header className="top">
-          <h1>Self-translate</h1>
+          <h1>
+            <a
+              className="home-link"
+              href="/"
+              onClick={(e) => {
+                e.preventDefault()
+                goHome()
+              }}
+            >
+              Self-translate
+            </a>
+          </h1>
           <Segmented
             label="Language to learn"
             className="lang-toggle"
@@ -182,6 +201,7 @@ export function App() {
                   />
                 </section>
                 <PracticePanel
+                  key={homeKey}
                   targetLang={lang}
                   anonymous={false}
                   title="Say a new sentence"
@@ -196,7 +216,9 @@ export function App() {
                 onNewSentence={() => setTab('practice')}
               />
             )}
-            {!resetting && tab === 'try' && <TryIt targetLang={lang} onSignUp={goSignUp} />}
+            {!resetting && tab === 'try' && (
+              <TryIt key={homeKey} targetLang={lang} onSignUp={goSignUp} />
+            )}
             {!resetting && tab === 'privacy' && <Privacy onBack={() => setTab(infoFrom)} />}
             {!resetting && tab === 'costs' && <Costs onBack={() => setTab(infoFrom)} />}
             {!resetting &&
