@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { arrowTarget } from '../src/lib/keys.ts'
 import { friendlyMessage } from '../src/lib/errors.ts'
-import { dueFilter, filterPhrases, gradePhrase } from '../src/lib/phrases.ts'
+import { dueFilter, gradePhrase, searchPhrases } from '../src/lib/phrases.ts'
 import type { PhraseRow } from '../shared/types.ts'
 
 const mocks = vi.hoisted(() => ({ update: vi.fn(), eq: vi.fn() }))
@@ -82,8 +82,6 @@ describe('helpers', () => {
       literal_text: 'z',
       gloss: [{ word: '駅', reading: 'えき', romaji: '', meaning: 'm', chunk: 0 }],
     } as unknown as PhraseRow
-    expect(
-      filterPhrases([row], { query: 'えき', practiceAgainOnly: false, lang: 'all' }),
-    ).toHaveLength(1)
+    expect(searchPhrases([row], 'えき')).toHaveLength(1)
   })
 })

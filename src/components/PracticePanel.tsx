@@ -7,13 +7,7 @@ import {
 } from '../../shared/languages.ts'
 import type { PhraseResult } from '../../shared/types.ts'
 import { createPhrase, retryAudio } from '../lib/api.ts'
-import {
-  NO_SPEECH_MESSAGE,
-  markPracticed,
-  resultTranslation,
-  setPracticeAgain,
-  transcriptOutcome,
-} from '../lib/phrases.ts'
+import { NO_SPEECH_MESSAGE, resultTranslation, transcriptOutcome } from '../lib/phrases.ts'
 import {
   SAME_TEXT_HINT,
   canTranslate,
@@ -23,6 +17,7 @@ import {
 import { errorCodeOf, errorMessage } from '../lib/errors.ts'
 import { PHASE_LABEL, useTranscribe, type TranscribePhase } from '../lib/useTranscribe.ts'
 import { PhraseSession } from './PhraseSession.tsx'
+import { PracticeControls } from './PracticeControls.tsx'
 import { Notice } from './Notice.tsx'
 import { Recorder } from './Recorder.tsx'
 import { Skeleton } from './Skeleton.tsx'
@@ -36,32 +31,14 @@ function SavedControls({ id }: { id: string }) {
   const [error, setError] = useState('')
   return (
     <div className="row saved">
-      <label className="check">
-        <input
-          type="checkbox"
-          checked={again}
-          onChange={(e) => {
-            const value = e.target.checked
-            setAgain(value)
-            setPracticeAgain(id, value).catch((err: unknown) => {
-              setAgain(!value)
-              setError(errorMessage(err))
-            })
-          }}
-        />
-        Practice again
-      </label>
-      <button
-        className="btn small"
-        disabled={practiced}
-        onClick={() => {
-          markPracticed(id)
-            .then(() => setPracticed(true))
-            .catch((err: unknown) => setError(errorMessage(err)))
-        }}
-      >
-        {practiced ? 'Marked as practiced' : 'Mark practiced'}
-      </button>
+      <PracticeControls
+        id={id}
+        again={again}
+        practiced={practiced}
+        onAgain={setAgain}
+        onPracticed={() => setPracticed(true)}
+        onError={setError}
+      />
       {error && (
         <p role="alert" className="error">
           {error}
@@ -152,8 +129,7 @@ export function PracticePanel({
     start: record,
     stop: stopRecording,
   } = useTranscribe({ anonymous })
-  const [error, setError] = useState('')
-  const [errorCode, setErrorCode] = useState('')
+  const [failure, setFailure] = useState<{ message: string; code: string } | null>(null)
   const [transcriptTick, setTranscriptTick] = useState(0)
   // The finished transcript, announced once; partial text is not read out as it changes.
   const [announce, setAnnounce] = useState('')
@@ -172,19 +148,17 @@ export function PracticePanel({
       const trimmed = english.trim()
       if (!trimmed) {
         setPhase('idle')
-        setError(NO_SPEECH_MESSAGE)
+        setFailure({ message: NO_SPEECH_MESSAGE, code: '' })
         return
       }
       setPhase('working')
-      setError('')
-      setErrorCode('')
+      setFailure(null)
       setResult(null)
       try {
         setResult(await createPhrase(trimmed, targetLang, { anonymous }))
         setLast({ text: trimmed, lang: targetLang })
       } catch (err) {
-        setError(errorMessage(err))
-        setErrorCode(errorCodeOf(err))
+        setFailure({ message: errorMessage(err), code: errorCodeOf(err) })
       }
       setPhase('idle')
     },
@@ -192,8 +166,7 @@ export function PracticePanel({
   )
 
   const startRecording = () => {
-    setError('')
-    setErrorCode('')
+    setFailure(null)
     setResult(null)
     setText('')
     setAnnounce('')
@@ -205,13 +178,12 @@ export function PracticePanel({
         const outcome = transcriptOutcome(finalText)
         setText(outcome.text)
         setAnnounce(outcome.text ? `Transcript: ${outcome.text}` : '')
-        setError(outcome.error)
+        setFailure(outcome.error ? { message: outcome.error, code: '' } : null)
         setPhase('idle')
         if (outcome.text) setTranscriptTick((n) => n + 1)
       },
       onError: (err) => {
-        setError(errorMessage(err))
-        setErrorCode(errorCodeOf(err))
+        setFailure({ message: errorMessage(err), code: errorCodeOf(err) })
       },
     })
   }
@@ -262,12 +234,12 @@ export function PracticePanel({
       {!busy && isRepeat(text, targetLang, last) && (
         <output className="muted small">{SAME_TEXT_HINT}</output>
       )}
-      {error && (
+      {failure && (
         <Notice kind="error" onRetry={text.trim() && !busy ? () => void submit(text) : undefined}>
-          {error}
+          {failure.message}
         </Notice>
       )}
-      {anonymous && errorCode === 'cap_anonymous' && onSignUp && (
+      {anonymous && failure?.code === 'cap_anonymous' && onSignUp && (
         <SignUpPrompt onSignUp={onSignUp} />
       )}
     </section>

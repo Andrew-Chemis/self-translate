@@ -16,6 +16,8 @@ export const PAGE_SIZE = 50
 
 export interface ListOptions {
   offset: number
+  /** Rows in the page; one more is requested to learn whether another page exists. */
+  limit?: number
   practiceAgainOnly: boolean
   lang: LangCode | 'all'
   /** ISO time: only phrases that are flagged or whose review date has come. */
@@ -32,13 +34,14 @@ export function splitPage(fetched: PhraseRow[], limit: number = PAGE_SIZE): Phra
   return { rows: fetched.slice(0, limit), hasMore: fetched.length > limit }
 }
 
-/** The practice-again and language filters run in the database so every page honours them. */
 /** The PostgREST filter for "flagged, or due by this time". */
 export function dueFilter(dueAt: string): string {
   return `practice_again.eq.true,next_review_at.lte.${dueAt}`
 }
 
+/** The practice-again and language filters run in the database so every page honours them. */
 export async function listPhrases(opts: ListOptions): Promise<PhrasePage> {
+  const limit = opts.limit ?? PAGE_SIZE
   let query = backend().from('phrases').select(LIST_COLUMNS)
   if (opts.practiceAgainOnly) query = query.eq('practice_again', true)
   if (opts.lang !== 'all') query = query.eq('target_lang', opts.lang)
@@ -49,9 +52,9 @@ export async function listPhrases(opts: ListOptions): Promise<PhrasePage> {
   const { data, error } = await ordered
     .order('created_at', { ascending: Boolean(opts.dueAt) })
     .order('id', { ascending: Boolean(opts.dueAt) })
-    .range(opts.offset, opts.offset + PAGE_SIZE)
+    .range(opts.offset, opts.offset + limit)
   if (error) fail('Could not load your history', error)
-  return splitPage((data ?? []) as unknown as PhraseRow[])
+  return splitPage((data ?? []) as unknown as PhraseRow[], limit)
 }
 
 export async function fetchAudio(id: string): Promise<string> {
@@ -66,9 +69,10 @@ export async function setPracticeAgain(id: string, value: boolean): Promise<void
 }
 
 /** Counts one practice: bumps practice_count and last_practiced_at in one atomic step. */
-export async function recordPractice(id: string): Promise<void> {
+export async function recordPractice(id: string): Promise<string> {
   const { error } = await backend().rpc('record_practice', { p_id: id })
   if (error) fail('Could not update the phrase', error)
+  return new Date().toISOString()
 }
 
 /** Raises the phrase's best match; it never lowers it. Signed-in users only. */
@@ -76,11 +80,6 @@ export async function recordMatch(id: string, percent: number): Promise<void> {
   const value = Math.min(100, Math.max(0, Math.round(percent)))
   const { error } = await backend().rpc('record_match', { p_id: id, p_percent: value })
   if (error) fail('Could not save your match', error)
-}
-
-export async function markPracticed(id: string): Promise<string> {
-  await recordPractice(id)
-  return new Date().toISOString()
 }
 
 export interface Graded extends Review {
@@ -172,19 +171,12 @@ export function resultTranslation(result: PhraseResult): Translation {
   return { natural: result.natural, literal: result.literal, gloss: result.gloss }
 }
 
-export interface HistoryFilter {
-  query: string
-  practiceAgainOnly: boolean
-  lang: LangCode | 'all'
-}
-
-export function filterPhrases(rows: PhraseRow[], filter: HistoryFilter): PhraseRow[] {
-  const q = filter.query.trim().toLowerCase()
-  return rows.filter((r) => {
-    if (filter.practiceAgainOnly && !r.practice_again) return false
-    if (filter.lang !== 'all' && r.target_lang !== filter.lang) return false
-    if (!q) return true
-    return [
+/** Rows whose English, target text or any gloss field contains the query, ignoring case. */
+export function searchPhrases(rows: PhraseRow[], query: string): PhraseRow[] {
+  const q = query.trim().toLowerCase()
+  if (!q) return rows
+  return rows.filter((r) =>
+    [
       r.english,
       r.natural_text,
       r.literal_text,
@@ -192,8 +184,8 @@ export function filterPhrases(rows: PhraseRow[], filter: HistoryFilter): PhraseR
     ]
       .join(' ')
       .toLowerCase()
-      .includes(q)
-  })
+      .includes(q),
+  )
 }
 
 export const NO_SPEECH_MESSAGE =

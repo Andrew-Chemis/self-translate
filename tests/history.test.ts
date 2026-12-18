@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { filterPhrases, listPhrases, splitPage } from '../src/lib/phrases.ts'
+import { listPhrases, searchPhrases, splitPage } from '../src/lib/phrases.ts'
 import type { PhraseRow } from '../shared/types.ts'
 
 const mocks = vi.hoisted(() => ({ builder: {} as unknown }))
@@ -42,24 +42,15 @@ const rows = [
     gloss: [],
   }),
 ]
-const base = { query: '', practiceAgainOnly: false, lang: 'all' as const }
-
-describe('filterPhrases', () => {
+describe('searchPhrases', () => {
   it('returns everything for an empty filter', () => {
-    expect(filterPhrases(rows, base)).toHaveLength(3)
+    expect(searchPhrases(rows, '')).toHaveLength(3)
   })
 
   it('searches English, the target text and gloss entries, ignoring case', () => {
-    expect(filterPhrases(rows, { ...base, query: 'COFFEE' }).map((r) => r.id)).toEqual(['2'])
-    expect(filterPhrases(rows, { ...base, query: 'コーヒー' }).map((r) => r.id)).toEqual(['2'])
-    expect(filterPhrases(rows, { ...base, query: 'eki' }).map((r) => r.id)).toEqual(['1'])
-  })
-
-  it('filters by practice-again and by language', () => {
-    expect(filterPhrases(rows, { ...base, practiceAgainOnly: true }).map((r) => r.id)).toEqual([
-      '2',
-    ])
-    expect(filterPhrases(rows, { ...base, lang: 'es' }).map((r) => r.id)).toEqual(['3'])
+    expect(searchPhrases(rows, 'COFFEE').map((r) => r.id)).toEqual(['2'])
+    expect(searchPhrases(rows, 'コーヒー').map((r) => r.id)).toEqual(['2'])
+    expect(searchPhrases(rows, 'eki').map((r) => r.id)).toEqual(['1'])
   })
 })
 
@@ -92,5 +83,29 @@ describe('listPhrases paging', () => {
     expect(calls).toContainEqual(['eq', 'practice_again', true])
     expect(calls).toContainEqual(['eq', 'target_lang', 'es'])
     expect(calls).toContainEqual(['range', 100, 150])
+  })
+
+  it('takes the window size from limit', async () => {
+    const calls: Array<[string, ...unknown[]]> = []
+    const builder: Record<string, unknown> = {}
+    for (const name of ['select', 'eq', 'order', 'range', 'or']) {
+      builder[name] = (...args: unknown[]) => {
+        calls.push([name, ...args])
+        return builder
+      }
+    }
+    // oxlint-disable-next-line unicorn/no-thenable
+    builder.then = (resolve: (v: unknown) => void) =>
+      resolve({ data: Array.from({ length: 101 }, (_, i) => row({ id: String(i) })), error: null })
+    mocks.builder = builder
+    const page = await listPhrases({
+      offset: 0,
+      limit: 100,
+      practiceAgainOnly: false,
+      lang: 'all',
+    })
+    expect(page.rows).toHaveLength(100)
+    expect(page.hasMore).toBe(true)
+    expect(calls).toContainEqual(['range', 0, 100])
   })
 })
