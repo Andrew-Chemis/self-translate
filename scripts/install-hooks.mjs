@@ -7,7 +7,9 @@ import { ROOT, git } from './lib/repo.mjs'
 try {
   git(['rev-parse', '--git-dir'])
   git(['config', 'core.hooksPath', '.githooks'])
-  if (existsSync(`${ROOT}.githooks/pre-push`)) chmodSync(`${ROOT}.githooks/pre-push`, 0o755)
+  for (const hook of ['pre-commit', 'pre-push']) {
+    if (existsSync(`${ROOT}.githooks/${hook}`)) chmodSync(`${ROOT}.githooks/${hook}`, 0o755)
+  }
 } catch {
   // not a git checkout, or git is missing
 }

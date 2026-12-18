@@ -1,0 +1,4 @@
+#!/bin/sh
+# Before every commit: the quick verification loop (a few seconds, no network access needed).
+cd "$(git rev-parse --show-toplevel)" || exit 1
+exec node scripts/verify.mjs --quick
