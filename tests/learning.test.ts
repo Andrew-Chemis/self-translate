@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { gloss } from './fixtures/phrases.ts'
 import { arrowTarget } from '../src/lib/keys.ts'
 import { friendlyMessage } from '../src/lib/errors.ts'
 import { dueFilter, gradePhrase, searchPhrases } from '../src/lib/phrases.ts'
@@ -80,7 +81,7 @@ describe('helpers', () => {
       english: 'x',
       natural_text: 'y',
       literal_text: 'z',
-      gloss: [{ word: '駅', reading: 'えき', romaji: '', meaning: 'm', chunk: 0 }],
+      gloss: [gloss('駅', 0, { reading: 'えき', meaning: 'm' })],
     } as unknown as PhraseRow
     expect(searchPhrases([row], 'えき')).toHaveLength(1)
   })

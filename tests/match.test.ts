@@ -6,19 +6,17 @@ import {
   scoreMatch,
   spanishWords,
 } from '../shared/match.ts'
-import type { GlossEntry } from '../shared/types.ts'
-
-const g = (word: string, reading: string): GlossEntry => ({
-  word,
-  reading,
-  romaji: '',
-  meaning: '',
-  chunk: 0,
-})
+import { gloss } from './fixtures/phrases.ts'
 
 const station = {
   natural: '駅はどこですか。',
-  gloss: [g('駅', 'えき'), g('は', 'は'), g('どこ', 'どこ'), g('ですか', 'ですか'), g('。', '')],
+  gloss: [
+    gloss('駅', 0, { reading: 'えき' }),
+    gloss('は', 0, { reading: 'は' }),
+    gloss('どこ', 0, { reading: 'どこ' }),
+    gloss('ですか', 0, { reading: 'ですか' }),
+    gloss('。'),
+  ],
 }
 
 describe('kana normalization', () => {
@@ -42,7 +40,10 @@ describe('lcsMarks', () => {
 
 describe('Japanese match', () => {
   it('accepts a different form for each word in one transcript, from the same alignment', () => {
-    const target = { natural: '今日駅', gloss: [g('今日', 'きょう'), g('駅', 'えき')] }
+    const target = {
+      natural: '今日駅',
+      gloss: [gloss('今日', 0, { reading: 'きょう' }), gloss('駅', 0, { reading: 'えき' })],
+    }
     for (const heard of ['今日えき', 'きょう駅', '今日駅', 'きょうえき']) {
       const r = scoreMatch('ja', target, heard)
       expect(r.percent, heard).toBe(100)
@@ -54,7 +55,10 @@ describe('Japanese match', () => {
   })
 
   it('compares a word whose reading equals its surface once', () => {
-    const kana = { natural: 'ありがとう', gloss: [g('ありがとう', 'ありがとう')] }
+    const kana = {
+      natural: 'ありがとう',
+      gloss: [gloss('ありがとう', 0, { reading: 'ありがとう' })],
+    }
     expect(scoreMatch('ja', kana, 'ありがとう')).toEqual({
       percent: 100,
       words: [{ text: 'ありがとう', matched: true }],
@@ -106,7 +110,7 @@ describe('Japanese match', () => {
   it('uses the word itself when an entry has no reading', () => {
     const r = scoreMatch(
       'ja',
-      { natural: 'ありがとう', gloss: [g('ありがとう', '')] },
+      { natural: 'ありがとう', gloss: [gloss('ありがとう')] },
       'ありがとう',
     )
     expect(r.percent).toBe(100)

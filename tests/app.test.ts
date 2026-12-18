@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { gloss } from './fixtures/phrases.ts'
+import { costsFixture, usageFixture } from './fixtures/summaries.ts'
 import { createApp, type AppDeps } from '../server/app.ts'
 import { loadConfig } from '../server/config.ts'
 import { ApiError } from '../server/errors.ts'
@@ -11,7 +13,7 @@ const translation = {
   natural: 'こんにちは',
   literal: 'Hello',
   gloss: [
-    { word: 'こんにちは', reading: 'こんにちは', romaji: 'konnichiwa', meaning: 'hello', chunk: 0 },
+    gloss('こんにちは', 0, { reading: 'こんにちは', romaji: 'konnichiwa', meaning: 'hello' }),
   ],
 }
 
@@ -568,6 +570,10 @@ describe('GET /api/costs', () => {
     expect(body.today).toEqual({ sentences: 1, recordings: 1, examples: 0, checks: 0 })
     expect(body.limits).toMatchObject({ sentencesPerUser: 2, sentencesTotal: 10, examplesTotal: 4 })
     expect(body.estimate.perSentenceUsd).toBeGreaterThan(0)
+    const shape = costsFixture()
+    expect(Object.keys(body.today).toSorted()).toEqual(Object.keys(shape.today).toSorted())
+    expect(Object.keys(body.limits).toSorted()).toEqual(Object.keys(shape.limits).toSorted())
+    expect(Object.keys(body.estimate).toSorted()).toEqual(Object.keys(shape.estimate).toSorted())
     expect(body.estimate.priceDate).toBe('2026-12-17')
   })
 
@@ -614,9 +620,13 @@ describe('GET /api/usage', () => {
 
   it('reports sentences used and left for the signed-in user', async () => {
     const { app } = setup()
-    expect(await (await get(app, 'good-jwt')).json()).toEqual({ used: 0, limit: 2, remaining: 2 })
+    expect(await (await get(app, 'good-jwt')).json()).toEqual(
+      usageFixture({ used: 0, limit: 2, remaining: 2 }),
+    )
     await post(app, '/api/phrases', { english: 'Hi', targetLang: 'ja' }, 'good-jwt')
-    expect(await (await get(app, 'good-jwt')).json()).toEqual({ used: 1, limit: 2, remaining: 1 })
+    expect(await (await get(app, 'good-jwt')).json()).toEqual(
+      usageFixture({ used: 1, limit: 2, remaining: 1 }),
+    )
   })
 
   it('requires a valid session', async () => {

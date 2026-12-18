@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { gloss } from './fixtures/phrases.ts'
 import { listPhrases, searchPhrases, splitPage } from '../src/lib/phrases.ts'
 import type { PhraseRow } from '../shared/types.ts'
 
@@ -12,7 +13,7 @@ function row(over: Partial<PhraseRow>): PhraseRow {
     english: 'Where is the station?',
     natural_text: '駅はどこですか？',
     literal_text: 'Station topic where is?',
-    gloss: [{ word: '駅', reading: 'えき', romaji: 'eki', meaning: 'station', chunk: 0 }],
+    gloss: [gloss('駅', 0, { reading: 'えき', romaji: 'eki', meaning: 'station' })],
     timings: null,
     voice_id: 'Kazuha',
     practice_again: false,

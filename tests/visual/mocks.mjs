@@ -3,6 +3,7 @@
 import { SAMPLE_PHRASES } from '../../shared/phrases.ts'
 import { exceptionFrame, transcriptFrame } from '../fixtures/frames.ts'
 import { MP3, build, phraseResult } from '../fixtures/phrases.ts'
+import { costsFixture, usageFixture } from '../fixtures/summaries.ts'
 import { chromium } from './playwright.mjs'
 
 export { chromium }
@@ -221,32 +222,11 @@ export async function makeEnv({
   await page.route('**/api/health', (r) => json(r, { ok: true, backend: 'up', version: '0.1.0' }))
   await page.route('**/api/usage', (r) =>
     state.signedIn
-      ? json(r, { used: 30 - state.usageRemaining, limit: 30, remaining: state.usageRemaining })
+      ? json(r, usageFixture({ used: 30 - state.usageRemaining, remaining: state.usageRemaining }))
       : json(r, apiError('unauthorized', 'Sign in to see your daily usage.'), 401),
   )
   await page.route('**/api/costs', (r) =>
-    json(r, {
-      day: new Date().toISOString().slice(0, 10),
-      today: { sentences: 41, recordings: 18, examples: 6 },
-      limits: {
-        sentencesPerUser: 30,
-        sentencesAnonymous: 20,
-        sentencesTotal: 200,
-        recordingsTotal: 150,
-        examplesTotal: 60,
-      },
-      estimate: {
-        perSentenceUsd: 0.00233,
-        lines: [
-          { label: 'Transcribe streaming', usd: 0.0024 },
-          { label: 'Polly neural', usd: 0.00128 },
-          { label: 'Claude Haiku 5.5', usd: 0.00029 },
-        ],
-        modelId: 'us.anthropic.claude-haiku-5-5-v1:0',
-        modelPriced: true,
-        priceDate: '2026-12-17',
-      },
-    }),
+    json(r, costsFixture({ day: new Date().toISOString().slice(0, 10) })),
   )
   await page.route('**/api/transcribe-url', async (r) => {
     if (state.transcribeUrlError) {

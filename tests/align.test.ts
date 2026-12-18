@@ -10,17 +10,9 @@ import {
   spanAt,
   type SpeechMark,
 } from '../shared/align.ts'
-import type { GlossEntry } from '../shared/types.ts'
 import { mp3DurationMs } from '../server/services/mp3.ts'
 import { mpegFrames } from './fixtures/frames.ts'
-
-const entry = (word: string, chunk: number): GlossEntry => ({
-  word,
-  reading: '',
-  romaji: '',
-  meaning: word,
-  chunk,
-})
+import { gloss } from './fixtures/phrases.ts'
 
 const utf8 = (s: string) => new TextEncoder().encode(s).length
 
@@ -101,8 +93,8 @@ describe('byte offsets', () => {
 
 describe('locateWords', () => {
   it('finds words in order, ignoring punctuation, spaces and case', () => {
-    const gloss = [entry('dónde', 0), entry('está', 0), entry('la', 1), entry('estación', 1)]
-    const r = locateWords('¿Dónde está la estación?', gloss)
+    const entries = [gloss('dónde', 0), gloss('está', 0), gloss('la', 1), gloss('estación', 1)]
+    const r = locateWords('¿Dónde está la estación?', entries)
     expect(r).toEqual([
       { startChar: 1, endChar: 6 },
       { startChar: 7, endChar: 11 },
@@ -111,10 +103,10 @@ describe('locateWords', () => {
     ])
   })
   it('returns null when a word is not in the text', () => {
-    expect(locateWords('hola', [entry('adios', 0)])).toBeNull()
+    expect(locateWords('hola', [gloss('adios', 0)])).toBeNull()
   })
   it('does not reuse text: repeated words match in order', () => {
-    const r = locateWords('だめだ', [entry('だ', 0), entry('め', 0), entry('だ', 1)])
+    const r = locateWords('だめだ', [gloss('だ', 0), gloss('め', 0), gloss('だ', 1)])
     expect(r).toEqual([
       { startChar: 0, endChar: 1 },
       { startChar: 1, endChar: 2 },
@@ -126,9 +118,9 @@ describe('locateWords', () => {
 describe('alignTimings', () => {
   it('times a Japanese sentence from marks whose words match the gloss', () => {
     const text = '駅はどこですか？'
-    const gloss = [entry('駅', 0), entry('は', 0), entry('どこ', 1), entry('ですか', 1)]
+    const entries = [gloss('駅', 0), gloss('は', 0), gloss('どこ', 1), gloss('ですか', 1)]
     const marks = marksFor(text, ['駅', 'は', 'どこ', 'ですか'], [100, 400, 600, 900])
-    const t = alignTimings(text, gloss, marks, 1500)
+    const t = alignTimings(text, entries, marks, 1500)
     expect(t?.estimated).toBe(false)
     expect(t?.words).toEqual([
       { startMs: 100, endMs: 400 },
@@ -144,9 +136,9 @@ describe('alignTimings', () => {
 
   it('times Spanish with punctuation and accents, the last word ending at the audio end', () => {
     const text = '¿Dónde está la estación?'
-    const gloss = [entry('Dónde', 0), entry('está', 0), entry('la', 1), entry('estación', 1)]
+    const entries = [gloss('Dónde', 0), gloss('está', 0), gloss('la', 1), gloss('estación', 1)]
     const marks = marksFor(text, ['Dónde', 'está', 'la', 'estación'], [50, 400, 700, 800])
-    const t = alignTimings(text, gloss, marks, 1600)
+    const t = alignTimings(text, entries, marks, 1600)
     expect(t?.words.map((w) => w.startMs)).toEqual([50, 400, 700, 800])
     expect(t?.words[3]?.endMs).toBe(1600)
     expect(t?.chunks).toEqual([
@@ -157,9 +149,9 @@ describe('alignTimings', () => {
 
   it('splits time inside a mark that merges two gloss words', () => {
     const text = 'ありがとうございます'
-    const gloss = [entry('ありがとう', 0), entry('ございます', 0)]
+    const entries = [gloss('ありがとう', 0), gloss('ございます', 0)]
     const marks = marksFor(text, [text], [0])
-    const t = alignTimings(text, gloss, marks, 1000)
+    const t = alignTimings(text, entries, marks, 1000)
     expect(t?.estimated).toBe(false)
     expect(t?.words).toEqual([
       { startMs: 0, endMs: 500 },
@@ -169,17 +161,17 @@ describe('alignTimings', () => {
 
   it('joins several marks when one gloss word spans them', () => {
     const text = 'ありがとう'
-    const gloss = [entry('ありがとう', 0)]
+    const entries = [gloss('ありがとう', 0)]
     const marks = marksFor(text, ['あり', 'がとう'], [0, 400])
-    const t = alignTimings(text, gloss, marks, 1000)
+    const t = alignTimings(text, entries, marks, 1000)
     expect(t?.words).toEqual([{ startMs: 0, endMs: 1000 }])
   })
 
   it('handles a mark offset after 4-byte and 2-byte characters', () => {
     const text = 'é𠮷 ok'
-    const gloss = [entry('é𠮷', 0), entry('ok', 1)]
+    const entries = [gloss('é𠮷', 0), gloss('ok', 1)]
     const marks = marksFor(text, ['é𠮷', 'ok'], [0, 600])
-    const t = alignTimings(text, gloss, marks, 900)
+    const t = alignTimings(text, entries, marks, 900)
     expect(t?.words).toEqual([
       { startMs: 0, endMs: 600 },
       { startMs: 600, endMs: 900 },
@@ -187,8 +179,8 @@ describe('alignTimings', () => {
   })
 
   it('falls back to estimated spans when there are no marks', () => {
-    const gloss = [entry('ab', 0), entry('cdef', 1)]
-    const t = alignTimings('abcdef', gloss, null, 600)
+    const entries = [gloss('ab', 0), gloss('cdef', 1)]
+    const t = alignTimings('abcdef', entries, null, 600)
     expect(t).toEqual({
       words: [
         { startMs: 0, endMs: 200 },
@@ -204,7 +196,7 @@ describe('alignTimings', () => {
 
   it('falls back when a gloss word is not found in the text', () => {
     const marks = marksFor('hola', ['hola'], [0])
-    expect(alignTimings('hola', [entry('adios', 0)], marks, 500)?.estimated).toBe(true)
+    expect(alignTimings('hola', [gloss('adios', 0)], marks, 500)?.estimated).toBe(true)
   })
 
   it('returns null with no gloss to time', () => {
@@ -217,14 +209,14 @@ describe('alignTimings', () => {
       { time: 500, start: 0, end: 2, value: 'ab' },
       { time: 100, start: 2, end: 4, value: 'cd' },
     ]
-    const t = alignTimings(text, [entry('ab', 0), entry('cd', 1)], marks, 1000)
+    const t = alignTimings(text, [gloss('ab', 0), gloss('cd', 1)], marks, 1000)
     for (const w of t?.words ?? []) expect(w.endMs).toBeGreaterThanOrEqual(w.startMs)
   })
 })
 
 describe('estimateTimings and spanAt', () => {
   it('weights by character length and flags the estimate', () => {
-    const t = estimateTimings([entry('a', 0), entry('bbb', 0)], 400)
+    const t = estimateTimings([gloss('a', 0), gloss('bbb', 0)], 400)
     expect(t.estimated).toBe(true)
     expect(t.words[0]).toEqual({ startMs: 0, endMs: 100 })
     expect(t.chunks).toEqual([{ startMs: 0, endMs: 400 }])

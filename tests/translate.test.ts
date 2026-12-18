@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { gloss } from './fixtures/phrases.ts'
 import { ApiError } from '../server/errors.ts'
 import {
   TRANSLATION_SCHEMA,
@@ -16,8 +17,8 @@ const good = {
   natural: 'トイレはどこですか？',
   literal: 'Toilet topic where is?',
   gloss: [
-    { word: 'トイレ', reading: 'トイレ', romaji: 'toire', meaning: 'toilet', chunk: 0 },
-    { word: 'は', reading: 'は', romaji: 'wa', meaning: 'topic marker', chunk: 0 },
+    gloss('トイレ', 0, { reading: 'トイレ', romaji: 'toire', meaning: 'toilet' }),
+    gloss('は', 0, { reading: 'は', romaji: 'wa', meaning: 'topic marker' }),
   ],
 }
 

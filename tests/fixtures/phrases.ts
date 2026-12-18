@@ -8,6 +8,11 @@ import { silentMp3 } from './frames.ts'
 export const AUDIO_MS = 1500
 export const MP3 = silentMp3(AUDIO_MS).toString('base64')
 
+/** A gloss entry with plain defaults; override only the fields a test cares about. */
+export function gloss(word: string, chunk = 0, overrides: Partial<GlossEntry> = {}): GlossEntry {
+  return { word, reading: '', romaji: '', meaning: word, chunk, ...overrides }
+}
+
 type Row = [word: string, reading: string, romaji: string, meaning: string, chunk: number]
 interface Lexed {
   natural: string
@@ -19,13 +24,9 @@ interface Lexed {
 const L = (natural: string, literal: string, rows: Row[]) => ({
   natural,
   literal,
-  gloss: rows.map(([word, reading, romaji, meaning, chunk]): GlossEntry => ({
-    word,
-    reading,
-    romaji,
-    meaning,
-    chunk,
-  })),
+  gloss: rows.map(([word, reading, romaji, meaning, chunk]) =>
+    gloss(word, chunk, { reading, romaji, meaning }),
+  ),
 })
 export const LEX: Record<string, Record<LangCode, Lexed>> = {
   'Nice to meet you.': {
@@ -255,18 +256,18 @@ const FALLBACK = LEX["I'd like a table by the window."]!
 
 export function build(english: string, lang: LangCode, { estimated = false } = {}) {
   const base = (LEX[english] ?? { ja: FALLBACK.ja, es: FALLBACK.es })[lang]
-  const gloss = base.gloss
-  const total = gloss.reduce((n, g) => n + Math.max(1, g.word.length), 0)
+  const entries = base.gloss
+  const total = entries.reduce((n, g) => n + Math.max(1, g.word.length), 0)
   let t = 150
   const span = AUDIO_MS - 400
-  const words = gloss.map((g) => {
+  const words = entries.map((g) => {
     const d = (Math.max(1, g.word.length) / total) * span
     const s = { startMs: Math.round(t), endMs: Math.round(t + d) }
     t += d
     return s
   })
   const chunks: Span[] = []
-  gloss.forEach((g, i) => {
+  entries.forEach((g, i) => {
     const c = chunks[g.chunk]
     const w = words[i]!
     if (!c) chunks[g.chunk] = { startMs: w.startMs, endMs: w.endMs }
@@ -275,7 +276,7 @@ export function build(english: string, lang: LangCode, { estimated = false } = {
   return {
     natural: base.natural,
     literal: base.literal,
-    gloss,
+    gloss: entries,
     timings: { words, chunks, estimated },
   }
 }

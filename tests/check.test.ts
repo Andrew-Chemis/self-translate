@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { gloss } from './fixtures/phrases.ts'
 import { ApiError } from '../server/errors.ts'
 import {
   CHECK_MAX_TOKENS,
@@ -135,21 +136,14 @@ describe('combineGrade', () => {
 })
 
 describe('firstChunkHint', () => {
-  const entry = (word: string, chunk: number) => ({
-    word,
-    reading: '',
-    romaji: '',
-    meaning: '',
-    chunk,
-  })
-  const gloss = [entry('トイレ', 0), entry('は', 0), entry('どこ', 1)]
+  const entries = [gloss('トイレ', 0), gloss('は', 0), gloss('どこ', 1)]
 
   it('joins the first chunk without spaces for Japanese', () => {
-    expect(firstChunkHint('ja', 'トイレはどこ', gloss)).toBe('トイレは')
+    expect(firstChunkHint('ja', 'トイレはどこ', entries)).toBe('トイレは')
   })
 
   it('joins with spaces for Spanish and falls back to the first word', () => {
-    expect(firstChunkHint('es', 'El baño', [entry('El', 0), entry('baño', 0)])).toBe('El baño')
+    expect(firstChunkHint('es', 'El baño', [gloss('El', 0), gloss('baño', 0)])).toBe('El baño')
     expect(firstChunkHint('es', 'El baño', [])).toBe('El')
   })
 })
