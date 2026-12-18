@@ -6,9 +6,11 @@ Gen 3. Read `docs/build-notes.md` first; it is append-only and lists what is unv
 ## The loop
 
 - While working: `pnpm verify --quick` (format, lint, typecheck, unit tests, cfn-lint, amplify.jsonc,
-  secret scan, hackathon rules, prose check; a few seconds, no network).
-- Before every push: `pnpm verify` (about 23 s; adds build, package and the Playwright screenshot suite).
-  The pre-push hook scans the added lines of every pushed commit for secrets, then runs the quick form; `pnpm install` wires it through `prepare`.
+  secret scan, hackathon rules, prose check, knip; a few seconds, no network). The pre-commit hook runs
+  the same quick form on every commit.
+- Before every push: `pnpm verify` (about 33 s; adds `pnpm audit --prod`, which skips offline, build, the
+  bundle budget in `scripts/check-bundle.mjs`, package and the Playwright screenshot suite).
+  The pre-push hook scans the added lines of every pushed commit for secrets, then runs the quick form; `pnpm install` wires both hooks through `prepare`.
 - Editing a `.md` or `.html` file triggers `.claude/hooks/prose-check.mjs`, which reports history
   phrasing, filler and emojis from `.claude/hooks/prose-patterns.json`; `scripts/check-prose.mjs`
   fails verify on the same patterns. Mark a deliberate use with `<!-- prose-ok -->`.
@@ -19,9 +21,12 @@ Gen 3. Read `docs/build-notes.md` first; it is append-only and lists what is unv
 - Before each deploy: a blind review. A fresh reviewer with no context reads only the press
   release (`.kiro/specs/self-translate-blind-prfaq/press-release.md`) and the screenshots, then
   says what is confusing or missing. Fix, then deploy.
+  Also walk `docs/phone-checklist.md` on a real Android Chrome and iPhone Safari.
 - Screenshot refresh: `pnpm run build && pnpm run test:visual` writes PNGs to the ignored
   `tests/visual/out/`; look at them. A UI change that moves a control fails the geometric
   assertions in `tests/visual/`; fix the layout, never loosen the 0 px tolerance.
+  `buttons.spec.mjs` watches every visible control through its state changes and fails on any box change;
+  `toggles.spec.mjs` switches language, script, speed and mode on three flows and checks the shown text and the request counts.
 
 ## Hackathon rules (AWS "Amplify Your Ideas")
 
