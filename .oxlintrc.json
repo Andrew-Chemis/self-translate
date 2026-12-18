@@ -34,7 +34,7 @@
   "overrides": [
     {
       // Tests and scripts run steps one after another on purpose: rate limits, a shared browser page, ordered mocks.
-      "files": ["tests/**", "scripts/**"],
+      "files": ["tests/**", "scripts/**", "evals/**"],
       "rules": { "no-await-in-loop": "off" }
     },
     {

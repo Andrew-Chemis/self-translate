@@ -3,6 +3,16 @@
 // (local, or a dry run on a localhost URL), or against a real URL with no mocks (live).
 import { gzipSync } from 'node:zlib'
 import { rec, checkHtmlMeta } from './checks-repo.mjs'
+import { openEnv, timed } from './env.mjs'
+import {
+  afterExample,
+  emptyStates,
+  gracefulFailure,
+  hostileInput,
+  secondFetchTier,
+  spanishLang,
+  thumbReach,
+} from './checks-second-page.mjs'
 
 export const BROWSER_IDS = [
   'A2',
@@ -19,12 +29,19 @@ export const BROWSER_IDS = [
   'E2',
   'E4',
   'E5',
+  'H1',
+  'H6',
+  'H7',
+  'H8',
+  'H9',
+  'H14',
+  'H15',
 ]
 
 /** What a live run may spend: cached examples, typed translates and typed checks (about 1 cent). */
 export function makeBudget({ voice = false, withVoicePath = voice } = {}) {
-  const max = { example: withVoicePath ? 3 : 2, translate: 1, check: 1 }
-  const used = { example: 0, translate: 0, check: 0 }
+  const max = { example: withVoicePath ? 3 : 2, translate: 1, check: 1, repeat: 2 }
+  const used = { example: 0, translate: 0, check: 0, repeat: 0 }
   return {
     used,
     max,
@@ -85,7 +102,7 @@ export async function checkTargets(base, get, extra = []) {
 }
 
 /** The fetch tier: A1, A3, E3, A6, B4 (absolute links) and, for a real host, C5. */
-export async function fetchTier({ base, links, dryRun, deadline }) {
+export async function fetchTier({ base, links, dryRun, deadline, readme = '', budget }) {
   const out = []
   const host = new URL(base)
   let html = ''
@@ -157,6 +174,11 @@ export async function fetchTier({ base, links, dryRun, deadline }) {
       ]
     })),
   )
+  out.push(
+    ...(await step(['H13'], deadline, () =>
+      secondFetchTier({ base, live: !dryRun, readme, budget }),
+    )),
+  )
   if (!dryRun)
     out.push(
       ...(await step(['C5'], deadline, async () => [
@@ -166,71 +188,6 @@ export async function fetchTier({ base, links, dryRun, deadline }) {
   return out
 }
 
-/** One page in a fresh context: mocked (makeEnv) or plain. Counts getUserMedia calls and logs requests. */
-async function openEnv({ browser, mocks, base, scheme = 'light', w = 390, h = 844, mic = 'none' }) {
-  let e
-  if (mocks) {
-    e = await mocks.makeEnv({ browser, scheme, w, h })
-  } else {
-    const ctx = await browser.newContext({
-      viewport: { width: w, height: h },
-      colorScheme: scheme,
-      serviceWorkers: 'block',
-      reducedMotion: 'reduce',
-      permissions: mic === 'fake' ? ['microphone'] : [],
-    })
-    const page = await ctx.newPage()
-    const log = []
-    page.on('console', (m) => m.type() === 'error' && log.push(`console.error: ${m.text()}`))
-    page.on('pageerror', (err) => log.push(`pageerror: ${err.message}`))
-    e = {
-      ctx,
-      page,
-      log,
-      state: {},
-      async go(path = '/') {
-        await page.goto(base + path)
-        await page.waitForSelector('.shell .top, .shell [role=alert]', { timeout: 15000 })
-        await mocksSettle(page)
-      },
-      close: () => ctx.close(),
-    }
-  }
-  e.page.setDefaultTimeout(15000)
-  e.requests = []
-  e.page.on('request', (r) => {
-    if (/^(https?|wss?):/.test(r.url())) e.requests.push(r.url())
-  })
-  e.page.on('websocket', (ws) => e.requests.push(ws.url()))
-  await e.page.addInitScript((rejectMic) => {
-    window.gumCalls = 0
-    const md = navigator.mediaDevices
-    if (md?.getUserMedia) {
-      const real = md.getUserMedia.bind(md)
-      md.getUserMedia = (...a) => {
-        window.gumCalls++
-        return rejectMic
-          ? Promise.reject(new DOMException('no device', 'NotFoundError'))
-          : real(...a)
-      }
-    }
-  }, mic === 'reject')
-  return e
-}
-
-async function mocksSettle(page) {
-  await page.evaluate(async () => {
-    await document.fonts.ready
-    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
-  })
-}
-
-const timed = async (fn) => {
-  const t0 = Date.now()
-  await fn()
-  return Date.now() - t0
-}
-
 const TRANSCRIBE_HOST = /^transcribestreaming\.[a-z0-9-]+\.amazonaws\.com$/
 const RESULT = '.phrase .result .playbar'
 
@@ -238,6 +195,7 @@ const RESULT = '.phrase .result .playbar'
 async function coreLoop({ browser, mocks, base, budget, live }) {
   const e = await openEnv({ browser, mocks, base })
   try {
+    const tag = live ? '' : 'mocked API: '
     const t0 = Date.now()
     await e.go('/')
     const gumAtLoad = await e.page.evaluate(() => window.gumCalls)
@@ -250,6 +208,7 @@ async function coreLoop({ browser, mocks, base, budget, live }) {
       await e.page.locator('.example-btn').first().click()
       await e.page.waitForSelector(RESULT)
     })
+    const second = await afterExample(e, { tag })
     await e.page.getByRole('button', { name: '< Examples' }).click()
     await e.page.getByRole('button', { name: 'Say your own sentence' }).click()
     await e.page.locator('.slot-field').fill("Sorry I'm late, the bus didn't come.")
@@ -281,8 +240,8 @@ async function coreLoop({ browser, mocks, base, budget, live }) {
       ),
     ]
     const slowest = Math.max(exampleMs, translateMs, checkMs)
-    const tag = live ? '' : 'mocked API: '
     return [
+      ...second,
       rec(
         'A2',
         passwordFields === 0 ? 'PASS' : 'FAIL',
@@ -576,6 +535,15 @@ export async function browserTier({ base, mocked, live, voice, deadline, playwri
           'a live run needs --voice (fake media flags and one Transcribe presign)',
         ),
       )
+    // The Group H steps each open their own page, so they run together.
+    const second = await Promise.all([
+      step(['H6', 'H14'], deadline, () => gracefulFailure(ctx)),
+      step(['H8'], deadline, () => hostileInput(ctx)),
+      step(['H9'], deadline, () => thumbReach(ctx)),
+      step(['H7'], deadline, () => emptyStates(ctx)),
+      step(['H15'], deadline, () => spanishLang(ctx)),
+    ])
+    out.push(...second.flat())
     out.push(...(await step(['E1', 'E4', 'E5'], deadline, () => accessibility(ctx))))
     out.push(...(await step(['E2'], deadline, () => performance(ctx))))
     if (mocked) out.push(...(await step(['C5'], deadline, () => targetsInPage(ctx))))

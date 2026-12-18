@@ -180,7 +180,7 @@ export function serviceTable(md) {
   return { header, rows }
 }
 
-const keyOf = (name) => SERVICES.find(([, re]) => re.test(name))?.[0] ?? name.toLowerCase()
+export const keyOf = (name) => SERVICES.find(([, re]) => re.test(name))?.[0] ?? name.toLowerCase()
 
 export function claimedServices(md) {
   const t = serviceTable(md)
@@ -273,6 +273,9 @@ export function brokenRelativeLinks(md, dir) {
   }
   return bad
 }
+
+/** Files the owner generates after the redesign; the README may link them before they exist (H10 reports them). */
+export const PENDING_ARTIFACTS = ['docs/media/demo.gif']
 
 export function absoluteLinks(md) {
   return [
@@ -431,7 +434,7 @@ export function repoChecks(root) {
     ...checkServices({ readme, about, sources: sourceFiles(root).map((f) => read(root, f)), root }),
   )
   const broken = [
-    ...brokenRelativeLinks(readme, root),
+    ...brokenRelativeLinks(readme, root).filter((t) => !PENDING_ARTIFACTS.includes(t)),
     ...(article
       ? brokenRelativeLinks(article, join(root, 'docs'))
       : ['docs/article.md is missing']),
