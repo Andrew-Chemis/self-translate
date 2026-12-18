@@ -2,7 +2,14 @@
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "react", "oxc", "unicorn", "import", "promise", "jsx-a11y"],
   "categories": { "correctness": "error", "suspicious": "error", "perf": "warn" },
-  "ignorePatterns": ["dist", "build", ".amplify", "public/sw.js", "public/pcm-worklet.js"],
+  "ignorePatterns": [
+    "dist",
+    "build",
+    ".amplify",
+    "public/sw.js",
+    "public/pcm-worklet.js",
+    ".claude/hooks"
+  ],
   "rules": {
     // The automatic JSX runtime needs no React in scope.
     "react/react-in-jsx-scope": "off",

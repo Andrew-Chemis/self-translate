@@ -69,6 +69,7 @@ const stages = [
   ['amplify.jsonc trailing commas', node('scripts/check-jsonc.mjs')],
   ['secrets, account IDs, emails', node('scripts/check-secrets.mjs')],
   ['hackathon rules', node('scripts/check-hackathon.mjs')],
+  ['prose: history, filler, emojis', node('scripts/check-prose.mjs')],
   ['screenshot suite', visual, 'full'],
 ]
 

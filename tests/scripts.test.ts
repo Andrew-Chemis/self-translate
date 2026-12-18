@@ -15,6 +15,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 // @ts-expect-error plain .mjs scripts without type declarations
 import { scanPushed } from '../scripts/check-pushed.mjs'
+// @ts-expect-error plain .mjs scripts without type declarations
+import { inScope, scanProse } from '../scripts/check-prose.mjs'
 
 describe('trailingCommas', () => {
   it('finds a comma before a closing brace or bracket, across lines and comments', () => {
@@ -165,6 +167,36 @@ describe('scanPushed', () => {
       expect(scanPushed(row(zero, head), dir)).toEqual([])
     } finally {
       rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('scanProse', () => {
+  it('flags history phrasing, filler and emojis, with line numbers', () => {
+    const found = scanProse('It was changed to X.\nPlain line.\nThis is simply fine \u{1F600}')
+    expect(found).toEqual([
+      { line: 1, kind: 'history', text: 'was changed' },
+      { line: 3, kind: 'filler', text: 'simply' },
+      { line: 3, kind: 'emoji', text: '\u{1F600}' },
+    ])
+  })
+
+  it('skips code fences, inline code, prose-ok lines and html tags, scripts and pre blocks', () => {
+    expect(
+      scanProse('```\njust previously\n```\nUse `just` here.\nSimply ok <!-- prose-ok -->'),
+    ).toEqual([])
+    expect(scanProse('<p class="just">fine</p>\n<pre>\njust\n</pre>', { html: true })).toEqual([])
+  })
+
+  it('exempts the append-only build notes, specs and changelog, and passes the tracked docs', () => {
+    expect(inScope('docs/build-notes.md')).toBe(false)
+    expect(inScope('CHANGELOG.md')).toBe(false)
+    expect(inScope('.kiro/specs/x/tasks.md')).toBe(false)
+    expect(inScope('README.md')).toBe(true)
+    expect(inScope('src/main.tsx')).toBe(false)
+    for (const file of ['README.md', 'CLAUDE.md', 'index.html']) {
+      const text = readFileSync(new URL(`../${file}`, import.meta.url), 'utf8')
+      expect(scanProse(text, { html: file.endsWith('.html') })).toEqual([])
     }
   })
 })
