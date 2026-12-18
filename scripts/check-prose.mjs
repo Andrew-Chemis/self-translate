@@ -17,7 +17,13 @@ export const PATTERNS = {
   emoji: raw.emojiRanges,
 }
 
-const EXEMPT = new Set(['docs/build-notes.md'])
+// Generated result tables quote sample phrases and model output verbatim, so filler words in them are data.
+const EXEMPT = new Set([
+  'docs/build-notes.md',
+  'docs/sample-quality.md',
+  'docs/latency.md',
+  'evals/translation/results.md',
+])
 const EXEMPT_DIR = '.kiro/specs/'
 
 export function inScope(file) {
