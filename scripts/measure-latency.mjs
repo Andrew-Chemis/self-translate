@@ -36,6 +36,12 @@ export function renderMarkdown({ date, url, modelId, n, results }) {
       (r) =>
         `| ${r.name} | ${r.times.length + r.failed} | ${r.failed} | ${secs(percentile(r.times, 50))} | ${secs(percentile(r.times, 95))} | ${secs(Math.max(...r.times, 0) || null)} |`,
     ),
+    ...results
+      .filter((r) => r.capped)
+      .map(
+        (r) =>
+          `${r.name} stopped at a usage cap (${r.capped}); run it from a fresh network or the next UTC day.\n`,
+      ),
     '',
     'With 10 requests the p95 is the slowest or second slowest request, so read it as a rough bound.',
     '',
@@ -125,6 +131,11 @@ async function main() {
       } catch (err) {
         r.failed++
         console.error(err.message)
+        // A daily cap will refuse the rest too; record it instead of spending the pacing time.
+        if (/cap_/.test(err.message)) {
+          r.capped = err.message
+          break
+        }
       }
       await sleep(PACE_MS)
     }

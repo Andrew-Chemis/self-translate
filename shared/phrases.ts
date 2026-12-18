@@ -21,7 +21,7 @@ export const WORKED_PAIRS: Record<'ja' | 'es', WorkedPair> = {
   ja: {
     id: 'b-water-please',
     english: 'Water, please.',
-    target: [['お'], ['水', 'みず'], ['を'], ['ください。']],
+    target: [['水', 'みず'], ['を'], ['ください。']],
   },
   es: { id: 'b-water-please', english: 'Water, please.', target: [['Agua, por favor.']] },
 }

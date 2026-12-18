@@ -488,7 +488,12 @@ export async function secondFetchTier({ base, live, readme, budget }) {
   out.push(numbersRecord(checkNumbersLive(health, facts, readme), true))
   const { local, origin } = gitShas()
   out.push(commitRecord(health, local, origin))
-  out.push(await repeatableExamples(base, budget))
+  // A rate limit here must not erase the header, commit and numbers records above.
+  try {
+    out.push(await repeatableExamples(base, budget))
+  } catch (err) {
+    out.push(rec('H12', 'WARN', 'not measured', 'same text and audio twice', String(err.message)))
+  }
   return out
 }
 

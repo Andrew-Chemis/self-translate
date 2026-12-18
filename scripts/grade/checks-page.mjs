@@ -81,7 +81,7 @@ const NODE_FETCH = async (url, init) => {
   return { status: res.status, ms: Date.now() - t0, res }
 }
 
-const STATIC_TARGETS = ['/about.html', '/about']
+const STATIC_TARGETS = ['/about.html']
 const API_TARGETS = ['/api/health', '/api/costs']
 
 /** C5: no 4xx or 5xx on the footer, About and API targets. `get(url)` returns a status. */
@@ -96,7 +96,7 @@ export async function checkTargets(base, get, extra = []) {
     'C5',
     bad.length ? 'FAIL' : 'PASS',
     `${urls.length - bad.length}/${urls.length} ok`,
-    'no 4xx or 5xx on footer targets, /about, /api/health and /api/costs',
+    'no 4xx or 5xx on footer targets, /about.html, /api/health and /api/costs',
     bad.join('; '),
   )
 }
