@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { LANGUAGES, LANG_CODES, isLangCode, type LangCode } from '../shared/languages.ts'
 import { ProgressStrip } from './components/ProgressStrip.tsx'
 import { Segmented } from './components/Segmented.tsx'
@@ -9,13 +9,18 @@ import { PracticePanel } from './components/PracticePanel.tsx'
 import { backend, initBackend } from './lib/backend.ts'
 import { isResetPath } from './lib/account.ts'
 import { loadEnum, saveItem } from './lib/storage.ts'
-import { Costs } from './screens/Costs.tsx'
-import { Account } from './screens/Account.tsx'
-import { Auth, type AuthMode } from './screens/Auth.tsx'
-import { Privacy } from './screens/Privacy.tsx'
-import { ResetPassword } from './screens/ResetPassword.tsx'
-import { History } from './screens/History.tsx'
+import type { AuthMode } from './screens/Auth.tsx'
 import { TryIt } from './screens/TryIt.tsx'
+
+// Signed-in and secondary screens load on first visit; Try it is the first paint.
+const Account = lazy(() => import('./screens/Account.tsx').then((m) => ({ default: m.Account })))
+const Auth = lazy(() => import('./screens/Auth.tsx').then((m) => ({ default: m.Auth })))
+const Costs = lazy(() => import('./screens/Costs.tsx').then((m) => ({ default: m.Costs })))
+const History = lazy(() => import('./screens/History.tsx').then((m) => ({ default: m.History })))
+const Privacy = lazy(() => import('./screens/Privacy.tsx').then((m) => ({ default: m.Privacy })))
+const ResetPassword = lazy(() =>
+  import('./screens/ResetPassword.tsx').then((m) => ({ default: m.ResetPassword })),
+)
 
 type Tab = 'practice' | 'history' | 'try' | 'account' | 'privacy' | 'costs'
 type Session = { status: 'loading' } | { status: 'out' } | { status: 'in'; email: string }
@@ -162,55 +167,57 @@ export function App() {
         )}
 
         <main id="main" tabIndex={-1}>
-          {resetting && <ResetPassword onDone={finishReset} />}
-          {!resetting && tab === 'practice' && signedIn && (
-            <>
-              <section className="card">
-                <ProgressStrip
-                  key={lang}
-                  lang={lang}
-                  onReview={() => {
-                    setReviewRequest((n) => n + 1)
-                    setTab('history')
+          <Suspense fallback={<Skeleton />}>
+            {resetting && <ResetPassword onDone={finishReset} />}
+            {!resetting && tab === 'practice' && signedIn && (
+              <>
+                <section className="card">
+                  <ProgressStrip
+                    key={lang}
+                    lang={lang}
+                    onReview={() => {
+                      setReviewRequest((n) => n + 1)
+                      setTab('history')
+                    }}
+                  />
+                </section>
+                <PracticePanel
+                  targetLang={lang}
+                  anonymous={false}
+                  title="Say a new sentence"
+                  backLabel="New sentence"
+                />
+              </>
+            )}
+            {!resetting && tab === 'history' && signedIn && (
+              <History defaultLang={lang} startReview={reviewRequest} />
+            )}
+            {!resetting && tab === 'try' && <TryIt targetLang={lang} onSignUp={goSignUp} />}
+            {!resetting && tab === 'privacy' && <Privacy onBack={() => setTab(infoFrom)} />}
+            {!resetting && tab === 'costs' && <Costs onBack={() => setTab(infoFrom)} />}
+            {!resetting &&
+              tab === 'account' &&
+              (signedIn ? (
+                <Account
+                  email={session.email}
+                  onOpenPrivacy={openPrivacy}
+                  onSignOut={() => {
+                    void backend()
+                      .auth.signOut()
+                      .then(refreshSession)
+                      .then(() => setTab('try'))
                   }}
                 />
-              </section>
-              <PracticePanel
-                targetLang={lang}
-                anonymous={false}
-                title="Say a new sentence"
-                backLabel="New sentence"
-              />
-            </>
-          )}
-          {!resetting && tab === 'history' && signedIn && (
-            <History defaultLang={lang} startReview={reviewRequest} />
-          )}
-          {!resetting && tab === 'try' && <TryIt targetLang={lang} onSignUp={goSignUp} />}
-          {!resetting && tab === 'privacy' && <Privacy onBack={() => setTab(infoFrom)} />}
-          {!resetting && tab === 'costs' && <Costs onBack={() => setTab(infoFrom)} />}
-          {!resetting &&
-            tab === 'account' &&
-            (signedIn ? (
-              <Account
-                email={session.email}
-                onOpenPrivacy={openPrivacy}
-                onSignOut={() => {
-                  void backend()
-                    .auth.signOut()
-                    .then(refreshSession)
-                    .then(() => setTab('try'))
-                }}
-              />
-            ) : (
-              <Auth
-                key={authMode}
-                initialMode={authMode}
-                onSignedIn={() => {
-                  void refreshSession().then(() => setTab('practice'))
-                }}
-              />
-            ))}
+              ) : (
+                <Auth
+                  key={authMode}
+                  initialMode={authMode}
+                  onSignedIn={() => {
+                    void refreshSession().then(() => setTab('practice'))
+                  }}
+                />
+              ))}
+          </Suspense>
         </main>
 
         <footer className="foot">
