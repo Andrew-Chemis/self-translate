@@ -1,0 +1,38 @@
+{
+  "history": [
+    "\\bpreviously\\b",
+    "\\bused to\\b",
+    "\\bwas (?:changed|renamed|moved|replaced|migrated|removed|added)\\b",
+    "\\bno longer\\b",
+    "\\boriginally\\b",
+    "\\bas of (?:\\d|v\\d|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\\b)",
+    "\\bwe decided\\b",
+    "\\bnow uses\\b",
+    "\\bupdated to\\b",
+    "\\bhistorically\\b"
+  ],
+  "filler": [
+    "\\bsimply\\b",
+    "\\bjust\\b",
+    "\\bbasically\\b",
+    "\\bin order to\\b",
+    "\\bit'?s worth (?:noting|mentioning)\\b",
+    "\\bnote that\\b",
+    "\\bvery\\b",
+    "\\breally\\b",
+    "\\bleverag(?:e|es|ed|ing)\\b",
+    "\\brobust\\b",
+    "\\bseamless(?:ly)?\\b",
+    "\\bessentially\\b",
+    "\\bactually\\b",
+    "\\bcomprehensive\\b",
+    "\\bcutting-edge\\b",
+    "\\bpowerful\\b"
+  ],
+  "emojiRanges": [
+    [127744, 129791],
+    [9728, 9983],
+    [9984, 10175],
+    [11088, 11093]
+  ]
+}
