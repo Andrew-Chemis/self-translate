@@ -388,7 +388,18 @@ function ChunkList({
                 {forms.headline}
               </span>
               {forms.others.length > 0 && (
-                <span className="chunk-other muted small">{forms.others.join(' / ')}</span>
+                <span className="chunk-other muted small">
+                  {forms.others.map((form, k) => (
+                    <span key={form}>
+                      {k > 0 && ' / '}
+                      <span
+                        lang={/[\u3040-\u30ff\u4e00-\u9fff]/.test(form) ? lang.bcp47 : 'ja-Latn'}
+                      >
+                        {form}
+                      </span>
+                    </span>
+                  ))}
+                </span>
               )}
               <span className="chunk-literal" lang="en">
                 {c.entries.map((e) => e.entry.meaning).join(' ')}

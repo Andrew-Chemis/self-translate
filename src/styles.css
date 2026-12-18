@@ -541,6 +541,8 @@ table.costs td {
 
 .segmented {
   display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   border: 1px solid var(--control-border);
   border-radius: 10px;
   overflow: hidden;
@@ -922,5 +924,19 @@ table.costs tr.total td {
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+@media (max-width: 360px) {
+  /* Two lines reserved, constant in every state, so text spacing at 320 px loses nothing. */
+  .status-line {
+    min-height: 3em;
+    white-space: normal;
+    text-overflow: clip;
+  }
+  .seg,
+  .segmented.compact .seg,
+  .lang-toggle .seg {
+    padding: 0 8px;
   }
 }

@@ -1,4 +1,4 @@
-// axe-core (wcag2a, wcag2aa, wcag21a, wcag21aa, best-practice, plus wcag2aaa contrast) over six app states, shared by the screenshot suite and `pnpm grade`.
+// axe-core (wcag2a, wcag2aa, wcag21a, wcag21aa, best-practice, plus wcag2aaa contrast) over the app states, shared by the screenshot suite and `pnpm grade`.
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { openExample, settle } from './helpers.mjs'
@@ -12,7 +12,7 @@ try {
 }
 export const axeAvailable = source !== null
 
-/** The states a visitor can reach without an account; the third item marks a state that opens a model-backed example (a live run spends on it). */
+/** The states a visitor can reach without an account; the third item marks a state a live run skips: it spends on a model-backed example, or needs the signed-in mock backend. */
 export const STATES = [
   ['try-list', async (e) => e.go('/'), false],
   ['example-learn', async (e) => openExample(e), true],
@@ -52,6 +52,55 @@ export const STATES = [
       await e.page.getByRole('heading', { name: 'Privacy and help' }).waitFor()
     },
     false,
+  ],
+  [
+    'sign-in',
+    async (e) => {
+      await e.go('/')
+      await e.page.getByRole('button', { name: 'Sign in' }).click()
+      await e.page.getByLabel('Email').waitFor()
+    },
+    false,
+  ],
+  // Signed-in states run on the mock backend only, so a live run skips them (the third item).
+  [
+    'practice',
+    async (e) => {
+      e.state.signedIn = true
+      await e.go('/')
+      await e.page.getByRole('button', { name: /Review \d+ due/ }).waitFor()
+    },
+    true,
+  ],
+  [
+    'history',
+    async (e) => {
+      e.state.signedIn = true
+      await e.go('/')
+      await e.page.getByRole('button', { name: 'History', exact: true }).click()
+      await e.page.getByRole('heading', { name: 'History', exact: true }).waitFor()
+    },
+    true,
+  ],
+  [
+    'review',
+    async (e) => {
+      e.state.signedIn = true
+      await e.go('/')
+      await e.page.getByRole('button', { name: /Review \d+ due/ }).click()
+      await e.page.getByRole('button', { name: 'Got it' }).waitFor()
+    },
+    true,
+  ],
+  [
+    'account',
+    async (e) => {
+      e.state.signedIn = true
+      await e.go('/')
+      await e.page.getByRole('button', { name: 'Account', exact: true }).click()
+      await e.page.getByRole('heading', { name: 'Account', exact: true }).waitFor()
+    },
+    true,
   ],
 ]
 
