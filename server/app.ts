@@ -17,6 +17,8 @@ import {
 import type { SpeechResult } from './services/speak.ts'
 import type { UsageStore } from './services/usage.ts'
 import { utcDay } from './time.ts'
+import { API_CSP, SECURITY_HEADERS } from '../shared/securityHeaders.ts'
+import { SAMPLE_PHRASES } from '../shared/phrases.ts'
 import { isLangCode, LANGUAGES, MAX_ENGLISH_CHARS, type LangCode } from '../shared/languages.ts'
 import { parseGlossEntries } from './services/translate.ts'
 import type {
@@ -42,6 +44,10 @@ export interface AppDeps {
   now?: () => number
 }
 
+/** The short git SHA baked in by scripts/build-server.mjs; unbundled runs (tests, dev) report `dev`. */
+declare const BUILD_COMMIT: string | undefined
+const COMMIT = typeof BUILD_COMMIT === 'string' ? BUILD_COMMIT : 'dev'
+
 const MAX_TRANSCRIPT_CHARS = 600
 const MAX_NATURAL_CHARS = 600
 const MAX_GLOSS_ENTRIES = 100
@@ -63,8 +69,16 @@ const ipOf = (c: Context) =>
 
 /** What the app runs on, read from config only: no paid call, no secret. */
 function healthDetails(config: ServerConfig) {
+  const estimate = estimateCostPerSentence(config.modelId)
   return {
     version: pkg.version,
+    commit: COMMIT,
+    phrases: SAMPLE_PHRASES.length,
+    estimate: {
+      modelId: estimate.modelId,
+      perSentenceUsd: estimate.perSentenceUsd,
+      priceDate: estimate.priceDate,
+    },
     services: {
       bedrock: { modelId: config.modelId, region: bedrockRegion() },
       polly: { voices: Object.values(LANGUAGES).map((l) => l.pollyVoiceId) },
@@ -81,6 +95,12 @@ function healthDetails(config: ServerConfig) {
 
 export function createApp(deps: AppDeps): Hono {
   const app = new Hono()
+  app.use('*', async (c, next) => {
+    await next()
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) c.header(name, value)
+    c.header('Content-Security-Policy', API_CSP)
+  })
+
   const limiter = createIpLimiter(deps.config.ipRequestsPerMinute, deps.now)
   const anonymousCheckCap = createDailyIpCap(deps.config.anonymousCheckPerIpDaily, deps.now)
 

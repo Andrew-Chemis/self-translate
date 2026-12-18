@@ -8,7 +8,7 @@
     "dev": "vite",
     "dev:server": "node scripts/build-server.mjs && node --env-file-if-exists=.env build/server/index.mjs",
     "build": "vite build && node scripts/build-server.mjs",
-    "package": "adapter-nodejs build --entrypoint build/server/index.mjs --route /api --static-dir dist",
+    "package": "adapter-nodejs build --entrypoint build/server/index.mjs --route /api --static-dir dist && node scripts/add-headers-route.mjs",
     "test": "vitest run",
     "lint": "oxlint",
     "format": "oxfmt",

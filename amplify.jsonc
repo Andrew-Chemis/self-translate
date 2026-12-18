@@ -3,7 +3,7 @@
   "env": { "production": {}, "preview": {} },
   "deploy": {
     "install": "pnpm install --frozen-lockfile",
-    "build": "npx @aws-amplifygen3/adapter-nodejs build --entrypoint build/server/index.mjs --route /api --static-dir dist",
+    "build": "npx @aws-amplifygen3/adapter-nodejs build --entrypoint build/server/index.mjs --route /api --static-dir dist && node scripts/add-headers-route.mjs",
     "output_directory": ".amplify"
   },
   "backend": {

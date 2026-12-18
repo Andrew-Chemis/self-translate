@@ -110,7 +110,7 @@ export const AAA_TAGS = ['wcag2aaa']
 
 /** Violations of any impact on the current page: `{id, impact, count, nodes, aaa}`; `aaa` marks the report-only tier. */
 export async function violations(page) {
-  if (!(await page.evaluate(() => 'axe' in window))) await page.addScriptTag({ content: source })
+  if (!(await page.evaluate(() => 'axe' in window))) await page.evaluate(source)
   await settle(page)
   return page.evaluate(
     async ([tags, aaa]) => {
