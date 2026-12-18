@@ -255,6 +255,9 @@ export function App() {
           </button>{' '}
           <a className="link foot-link" href="/about.html">
             About
+          </a>{' '}
+          <a className="link foot-link" href="https://andrewchemis.dev">
+            By Andrew Chemis
           </a>
         </footer>
 

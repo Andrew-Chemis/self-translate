@@ -18,6 +18,7 @@ It is a phone-first web app on AWS Amplify Gen 3, built for the AWS "Amplify You
 - [Service status](https://self-translate.amplify.app/api/health): JSON with the model, voices, caps, commit and sample phrase count
 - [Today's usage and cost estimate](https://self-translate.amplify.app/api/costs): JSON
 - [Source code](https://github.com/Andrew-Chemis/self-translate): MIT license
+- [Author](https://andrewchemis.dev): Andrew Chemis, who built it
 
 ## Docs
 
