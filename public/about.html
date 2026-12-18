@@ -3,7 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#154c73" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)" />
     <title>About Self-translate: the AWS services it uses</title>
     <meta
       name="description"
@@ -14,21 +15,25 @@
     <style>
       :root {
         color-scheme: light dark;
-        --bg: #f6f8fa;
-        --fg: #14202b;
-        --muted: #3f4f5f;
-        --brand: #154c73;
-        --card: #ffffff;
-        --line: #d5dde5;
+        --bg: #ffffff;
+        --fg: #0d1017;
+        --muted: #434a57;
+        --brand: #3730b8;
+        --brand-text: #ffffff;
+        --surface-2: #edf0f5;
+        --line: #d8dde6;
+        --control-border: #697284;
       }
       @media (prefers-color-scheme: dark) {
         :root {
-          --bg: #11181f;
-          --fg: #e8eef3;
-          --muted: #c2cfda;
-          --brand: #92c8ec;
-          --card: #1a232c;
-          --line: #2c3a46;
+          --bg: #0b0d12;
+          --fg: #f2f4f8;
+          --muted: #b7becc;
+          --brand: #b0b8ff;
+          --brand-text: #0b0d12;
+          --surface-2: #171b25;
+          --line: #2a3040;
+          --control-border: #7c879b;
         }
       }
       body {
@@ -37,12 +42,30 @@
         color: var(--fg);
         font:
           16px/1.55 system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          'Hiragino Sans',
+          'Yu Gothic UI',
+          'Noto Sans JP',
           sans-serif;
       }
       main {
         max-width: 42rem;
         margin: 0 auto;
-        padding: 24px 16px 48px;
+        padding: 24px 20px 48px;
+      }
+      h1 {
+        font-size: 30px;
+        line-height: 1.12;
+        letter-spacing: -0.02em;
+        margin: 8px 0 16px;
+      }
+      h2 {
+        font-size: 22px;
+        line-height: 1.2;
+        letter-spacing: -0.015em;
+        margin: 40px 0 8px;
       }
       a {
         color: var(--brand);
@@ -56,9 +79,10 @@
         left: 8px;
         top: -64px;
         padding: 12px 16px;
-        background: var(--card);
+        border-radius: 8px;
+        background: var(--bg);
         color: var(--fg);
-        border: 2px solid var(--brand);
+        border: 1px solid var(--control-border);
         z-index: 10;
       }
       .skip-link:focus {
@@ -67,14 +91,18 @@
       table {
         border-collapse: collapse;
         width: 100%;
-        background: var(--card);
       }
       th,
       td {
-        border: 1px solid var(--line);
-        padding: 8px 10px;
+        border-top: 1px solid var(--line);
+        padding: 10px 12px 10px 0;
         text-align: left;
         vertical-align: top;
+      }
+      thead th {
+        border-top: 0;
+        color: var(--muted);
+        font-size: 14px;
       }
       .muted {
         color: var(--muted);

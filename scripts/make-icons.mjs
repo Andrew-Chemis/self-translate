@@ -22,7 +22,7 @@ const chunk = (type, data) => {
 }
 
 function png(size) {
-  const bg = [0x1f, 0x5f, 0x8b]
+  const bg = [0x37, 0x30, 0xb8]
   const fg = [0xff, 0xff, 0xff]
   const raw = Buffer.alloc((size * 3 + 1) * size)
   const c = size / 2
