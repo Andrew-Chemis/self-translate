@@ -11,6 +11,7 @@ import {
   gitShas,
 } from './checks-second.mjs'
 import { openEnv } from './env.mjs'
+import { postJson } from '../lib/http.mjs'
 import { rec } from './checks-repo.mjs'
 import { ROOT } from '../lib/repo.mjs'
 
@@ -491,21 +492,41 @@ export async function secondFetchTier({ base, live, readme, budget }) {
   }
   const health = await (await fetch(`${base}/api/health`)).json()
   const facts = await loadFacts(ROOT)
-  out.push(numbersRecord(checkNumbersLive(health, facts, readme), true))
+  const costs = await (await fetch(`${base}/api/costs`)).json().catch(() => null)
+  out.push(numbersRecord(checkNumbersLive(health, facts, readme, costs), true))
   const { local, origin } = gitShas()
   out.push(commitRecord(health, local, origin))
   // A rate limit here must not erase the header, commit and numbers records above.
   try {
     out.push(await repeatableExamples(base, budget))
   } catch (err) {
-    out.push(rec('H12', 'WARN', 'not measured', 'same text and audio twice', String(err.message)))
+    out.push(notMeasured('H12', 'same text and audio twice', err))
   }
   try {
     out.push(await staticCopyMatchesLive(base, budget))
   } catch (err) {
-    out.push(rec('H18', 'WARN', 'not measured', 'static copy matches live', String(err.message)))
+    out.push(notMeasured('H18', 'static copy matches live', err))
   }
   return out
+}
+
+/** A usage cap is a SKIP, not a finding; anything else that stopped the request is a WARN. */
+function notMeasured(id, threshold, err) {
+  if (err.capped) return rec(id, 'SKIP', 'capped', threshold, String(err.message))
+  return rec(id, 'WARN', 'not measured', threshold, String(err.message))
+}
+
+/** POST /api/examples; a per-minute 429 waits and retries (scripts/lib/http.mjs), a cap throws with `capped` set. */
+async function postExample(base, body) {
+  const res = await postJson(base, '/api/examples', body, {
+    waits: [10_000, 20_000, 30_000],
+    timeoutMs: 20_000,
+  })
+  if (!res.ok)
+    throw Object.assign(new Error(`/api/examples answered ${res.status} ${res.code}`), {
+      capped: res.capped,
+    })
+  return res.body
 }
 
 /** H18: the examples are cached server side, so these requests make no model call. */
@@ -514,29 +535,17 @@ async function staticCopyMatchesLive(base, budget) {
   const natural = {}
   for (const [lang, pair] of Object.entries(WORKED_PAIRS)) {
     budget.spend('worked')
-    const res = await fetch(`${base}/api/examples`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ phraseId: pair.id, targetLang: lang }),
-    })
-    if (!res.ok) throw new Error(`/api/examples answered ${res.status} for ${lang}`)
-    natural[lang] = (await res.json()).natural
+    natural[lang] = (await postExample(base, { phraseId: pair.id, targetLang: lang })).natural
   }
   return checkWorkedPairs(WORKED_PAIRS, natural)
 }
 
 async function repeatableExamples(base, budget) {
   const { SAMPLE_PHRASES } = await import('../../shared/phrases.ts')
-  const body = JSON.stringify({ phraseId: SAMPLE_PHRASES[0].id, targetLang: 'ja' })
+  const body = { phraseId: SAMPLE_PHRASES[0].id, targetLang: 'ja' }
   const get = async () => {
     budget.spend('repeat')
-    const res = await fetch(`${base}/api/examples`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body,
-    })
-    if (!res.ok) throw new Error(`/api/examples answered ${res.status}`)
-    const j = await res.json()
+    const j = await postExample(base, body)
     return {
       text: JSON.stringify([j.natural, j.literal, j.gloss]),
       audio: createHash('sha256')

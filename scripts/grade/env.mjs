@@ -1,5 +1,8 @@
 // The page environment the browser checks share: one context and page, mocked or plain.
 
+/** The error code of every 429 an /api call answered in a page, in order; checks-page reads it to retry or skip. */
+export const limited = []
+
 /** One page in a fresh context: mocked (makeEnv) or plain. Counts getUserMedia calls and logs requests. */
 export async function openEnv({
   browser,
@@ -39,6 +42,11 @@ export async function openEnv({
     }
   }
   e.page.setDefaultTimeout(15000)
+  e.page.on('response', async (r) => {
+    if (r.status() !== 429 || !r.url().includes('/api/')) return
+    const body = await r.json().catch(() => ({}))
+    limited.push(body?.error?.code ?? 'rate_limited')
+  })
   e.requests = []
   e.page.on('request', (r) => {
     if (/^(https?|wss?):/.test(r.url())) e.requests.push(r.url())

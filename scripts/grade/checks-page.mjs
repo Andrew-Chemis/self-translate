@@ -3,7 +3,8 @@
 // (local, or a dry run on a localhost URL), or against a real URL with no mocks (live).
 import { gzipSync } from 'node:zlib'
 import { rec, checkHtmlMeta } from './checks-repo.mjs'
-import { openEnv, timed } from './env.mjs'
+import { limited, openEnv, timed } from './env.mjs'
+import { isCapCode } from '../lib/http.mjs'
 import {
   afterExample,
   emptyStates,
@@ -60,13 +61,33 @@ const skipAll = (ids, why) => ids.map((id) => rec(id, 'SKIP', '', '', why))
 const failed = (ids, err) =>
   ids.map((id) => rec(id, 'FAIL', '', '', String(err?.message ?? err).split('\n')[0]))
 
-/** Runs one step; a throw becomes FAIL records for the ids it owns, so one bad step never hides the rest. */
-async function step(ids, deadline, fn) {
+const STEP_RETRY_WAITS_MS = [10_000, 20_000, 30_000]
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/**
+ * Runs one step; a throw becomes FAIL records for the ids it owns, so one bad step never hides the rest.
+ * A step that a 429 stopped is not a failure of the app: a usage cap makes it SKIP, and a per-minute
+ * limit waits and runs it again, up to three times, giving back the spend of the failed attempt.
+ */
+async function step(ids, deadline, fn, budget = null) {
   if (deadline.over()) return skipAll(ids, 'time budget used up before this check')
-  try {
-    return await fn()
-  } catch (err) {
-    return failed(ids, err)
+  for (let attempt = 0; ; attempt++) {
+    const mark = limited.length
+    const spent = budget ? { ...budget.used } : null
+    try {
+      return await fn()
+    } catch (err) {
+      const seen = limited.slice(mark)
+      if (seen.some(isCapCode))
+        return skipAll(
+          ids,
+          `capped: a usage cap answered 429 (${seen.find(isCapCode)}); rerun later`,
+        )
+      const retry = seen.length > 0 && attempt < STEP_RETRY_WAITS_MS.length && !deadline.over()
+      if (!retry) return failed(ids, err)
+      await sleep(STEP_RETRY_WAITS_MS[attempt])
+      if (budget) Object.assign(budget.used, spent)
+    }
   }
 }
 
@@ -528,12 +549,15 @@ export async function browserTier({ base, mocked, live, voice, deadline, playwri
   try {
     const out = []
     out.push(
-      ...(await step(['A2', 'A4', 'A5', 'C1', 'C4', 'C6', 'C7', 'D2'], deadline, () =>
-        coreLoop(ctx),
+      ...(await step(
+        ['A2', 'A4', 'A5', 'C1', 'C4', 'C6', 'C7', 'D2'],
+        deadline,
+        () => coreLoop(ctx),
+        budget,
       )),
     )
-    out.push(...(await step(['C2'], deadline, () => micMissing(ctx))))
-    if (mocked || voice) out.push(...(await step(['C3'], deadline, () => voicePath(ctx))))
+    out.push(...(await step(['C2'], deadline, () => micMissing(ctx), budget)))
+    if (mocked || voice) out.push(...(await step(['C3'], deadline, () => voicePath(ctx), budget)))
     else
       out.push(
         ...skipAll(

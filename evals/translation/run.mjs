@@ -9,42 +9,33 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { fileURLToPath } from 'node:url'
+import { postJson } from '../../scripts/lib/http.mjs'
 
 const DIR = fileURLToPath(new URL('.', import.meta.url))
 const PACE_MS = 3300
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
-/** One retry after a minute-bucket refill when the per-IP limit answers 429. */
+/** A per-minute 429 is retried by postJson; a failure or a cap throws with the API's error code. */
 async function post(base, path, body) {
-  try {
-    return await postOnce(base, path, body)
-  } catch (err) {
-    if (err.code !== 'rate_limited') throw err
-    await sleep(15_000)
-    return postOnce(base, path, body)
-  }
+  const res = await postJson(base, path, body)
+  if (!res.ok)
+    throw Object.assign(new Error(res.body?.error?.message ?? `HTTP ${res.status}`), {
+      code: res.code || `http_${res.status}`,
+      capped: res.capped,
+    })
+  return res.body
 }
 
-async function postOnce(base, path, body) {
-  const res = await fetch(base + path, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(70_000),
-  })
-  const json = await res.json().catch(() => ({}))
-  if (!res.ok)
-    throw Object.assign(new Error(json.error?.message ?? `HTTP ${res.status}`), {
-      code: json.error?.code ?? `http_${res.status}`,
-    })
-  return json
+const kindOf = (r) => {
+  if (r.capped) return 'capped'
+  return r.error ? 'error' : r.verdict
 }
 
 const tally = (list) => {
-  const t = { correct: 0, close: 0, off: 0, error: 0 }
-  for (const r of list) t[r.error ? 'error' : r.verdict]++
-  const scored = list.length - t.error
+  const t = { correct: 0, close: 0, off: 0, error: 0, capped: 0 }
+  for (const r of list) t[kindOf(r)]++
+  const scored = list.length - t.error - t.capped
   return { ...t, total: list.length, agreement: scored ? t.correct / scored : null }
 }
 
@@ -56,8 +47,13 @@ export function summarize(rows) {
   return {
     overall: tally(rows),
     levels,
-    failures: rows.filter((r) => r.error || r.verdict !== 'correct'),
+    failures: rows.filter((r) => r.capped || r.error || r.verdict !== 'correct'),
   }
+}
+
+const failureCell = (f) => {
+  if (f.capped) return `capped: ${cell(f.error)}`
+  return f.error ? `error: ${cell(f.error)}` : f.verdict
 }
 
 const pct = (x) => (x === null ? 'n/a' : `${(x * 100).toFixed(0)}%`)
@@ -67,7 +63,7 @@ const cell = (s) =>
     .replace(/\s+/g, ' ')
 
 const tableRow = (name, t) =>
-  `| ${name} | ${t.total} | ${t.correct} | ${t.close} | ${t.off} | ${t.error} | ${pct(t.agreement)} |`
+  `| ${name} | ${t.total} | ${t.correct} | ${t.close} | ${t.off} | ${t.error} | ${t.capped} | ${pct(t.agreement)} |`
 
 function renderMarkdown({ date, url, lang, modelId, summary, spentUsd }) {
   return [
@@ -79,8 +75,8 @@ function renderMarkdown({ date, url, lang, modelId, summary, spentUsd }) {
     '',
     'Each fixed English sentence is translated by the app, then the translation is submitted to the Say it meaning check as if a learner had said it. The verdict is the model back-translating its own output, so a high agreement rate shows round-trip consistency and does not prove the Japanese or Spanish is natural. A human reviewer has not read these results.',
     '',
-    '| Level | Sentences | Correct | Close | Off | Errors | Agreement |',
-    '| --- | --- | --- | --- | --- | --- | --- |',
+    '| Level | Sentences | Correct | Close | Off | Errors | Capped | Agreement |',
+    '| --- | --- | --- | --- | --- | --- | --- | --- |',
     ...Object.entries(summary.levels).map(([k, t]) => tableRow(k, t)),
     tableRow('**All**', summary.overall),
     '',
@@ -93,7 +89,7 @@ function renderMarkdown({ date, url, lang, modelId, summary, spentUsd }) {
           '| --- | --- | --- | --- | --- | --- |',
           ...summary.failures.map(
             (f) =>
-              `| ${f.id} | ${cell(f.english)} | ${cell(f.natural)} | ${cell(f.back_translation)} | ${f.error ? `error: ${cell(f.error)}` : f.verdict} | ${cell(f.note)} |`,
+              `| ${f.id} | ${cell(f.english)} | ${cell(f.natural)} | ${cell(f.back_translation)} | ${failureCell(f)} | ${cell(f.note)} |`,
           ),
         ].join('\n'),
     '',
@@ -163,9 +159,10 @@ async function main() {
       })
     } catch (err) {
       row.error = `${err.code ?? 'error'}: ${err.message}`
-      if (err.code === 'cap_ip' || err.code === 'cap_check' || /cap/.test(err.code ?? '')) {
+      if (err.capped) {
+        row.capped = true
         rows.push(row)
-        console.error(`stopped at ${s.id}: ${row.error}`)
+        console.error(`capped at ${s.id}: ${row.error}; the rest were not run`)
         break
       }
     }

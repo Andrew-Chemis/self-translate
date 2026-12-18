@@ -9,6 +9,7 @@ import { writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { ROOT } from './lib/repo.mjs'
+import { postJson } from './lib/http.mjs'
 
 export const PACE_MS = 3300
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
@@ -48,17 +49,12 @@ export function renderMarkdown({ date, url, modelId, n, results }) {
   ].join('\n')
 }
 
+/** One request; a per-minute 429 is retried by postJson and only the last attempt is timed. */
 async function timed(base, path, body) {
-  const t0 = performance.now()
-  const res = await fetch(base + path, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(70_000),
-  })
-  const json = await res.json().catch(() => ({}))
-  if (!res.ok) throw new Error(`${path} ${res.status} ${json.error?.code ?? ''}`)
-  return { ms: performance.now() - t0, json }
+  const res = await postJson(base, path, body)
+  if (!res.ok)
+    throw Object.assign(new Error(`${path} ${res.status} ${res.code}`), { capped: res.capped })
+  return { ms: res.ms, json: res.body }
 }
 
 const SENTENCES = [
@@ -129,13 +125,13 @@ async function main() {
       try {
         r.times.push((await timed(base, ...build(i))).ms)
       } catch (err) {
-        r.failed++
         console.error(err.message)
         // A daily cap will refuse the rest too; record it instead of spending the pacing time.
-        if (/cap_/.test(err.message)) {
+        if (err.capped) {
           r.capped = err.message
           break
         }
+        r.failed++
       }
       await sleep(PACE_MS)
     }

@@ -4,6 +4,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { git } from '../lib/repo.mjs'
+import { SAMPLE_QUALITY_FILE, parseSampleQuality } from '../lib/sample-quality.mjs'
 import { SERVICE_NAMES, aboutServices, claimedServices, keyOf, rec } from './checks-repo.mjs'
 
 const DAY_MS = 86_400_000
@@ -147,9 +148,22 @@ export function checkNumbers(docs, facts) {
   return problems
 }
 
-/** H4 live half: /api/health against the code and the README. */
-export function checkNumbersLive(health, facts, readme) {
+/** H4 live: the model /api/costs prices is the model /api/health reports. */
+export function costsModelProblems(health, costs) {
+  const reported = health.services?.bedrock?.modelId ?? health.estimate?.modelId
+  const priced = costs?.estimate?.modelId
+  if (!priced) return ['live /api/costs names no model']
   const problems = []
+  if (priced !== reported)
+    problems.push(`live /api/costs prices ${priced}, /api/health reports ${reported ?? 'no model'}`)
+  if ((costs.estimate.lines ?? []).some((l) => l.label.endsWith('(no price listed)')))
+    problems.push(`live /api/costs lists no price for ${priced}`)
+  return problems
+}
+
+/** H4 live half: /api/health against the code and the README, and /api/costs against /api/health. */
+export function checkNumbersLive(health, facts, readme, costs) {
+  const problems = costs === undefined ? [] : costsModelProblems(health, costs)
   if (health.phrases !== facts.phrases)
     problems.push(
       `live reports ${health.phrases ?? 'no'} sample phrases, code has ${facts.phrases}`,
@@ -279,6 +293,29 @@ export function checkFreshReport(id, text, now, { what, command }) {
     `run ${date}, ${age} days old`,
     `dated within ${STALE_DAYS} days`,
     age > STALE_DAYS ? `rerun: ${command}` : '',
+  )
+}
+
+/** H19: docs/sample-quality.md exists, is dated within 30 days and lists no `off` verdict. */
+export function checkSampleQuality(text, now) {
+  const command = 'node scripts/warm-examples.mjs <app URL> --check-samples --max-usd <n>'
+  const threshold = `${SAMPLE_QUALITY_FILE} exists, is dated within ${STALE_DAYS} days and has no off verdict`
+  if (text === null)
+    return rec('H19', 'WARN', 'not run yet', threshold, `awaits the owner: ${command}`)
+  const { runDate: date, rows } = parseSampleQuality(text)
+  if (!date) return rec('H19', 'FAIL', 'no "Run date:" line', threshold, '')
+  const age = Math.floor((now - Date.parse(date)) / DAY_MS)
+  const off = rows.filter((r) => r.verdict === 'off')
+  const close = rows.filter((r) => r.verdict === 'close')
+  const problems = []
+  if (age > STALE_DAYS) problems.push(`${age} days old; rerun: ${command}`)
+  if (off.length) problems.push(`off: ${off.map((r) => `${r.lang} ${r.id}`).join(', ')}`)
+  return rec(
+    'H19',
+    problems.length ? 'WARN' : 'PASS',
+    `run ${date}, ${rows.length} checked, ${off.length} off, ${close.length} close`,
+    threshold,
+    problems.join('; '),
   )
 }
 
@@ -426,6 +463,7 @@ export async function secondRepoChecks(root, now = Date.now()) {
       command: 'node evals/translation/run.mjs --url <app URL>',
     }),
   )
+  out.push(checkSampleQuality(read(root, SAMPLE_QUALITY_FILE), now))
   out.push(checkEvalSentences(read(root, 'evals/translation/sentences.json')))
   out.push(
     checkFreshReport('H16', read(root, 'docs/latency.md'), now, {
