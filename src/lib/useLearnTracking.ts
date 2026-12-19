@@ -53,7 +53,7 @@ export function useLearnTracking(target: TrackingTarget | undefined): LearnTrack
         drilled.current = new Set()
         const at = recorded.nextDue?.at
         return missed && at
-          ? `Progress saved. Missed parts come back ${describeDue(at, new Date())}.`
+          ? `Progress saved. The misses come back ${describeDue(at, new Date())}, then in Today's session.`
           : 'Progress saved.'
       } catch {
         return ''

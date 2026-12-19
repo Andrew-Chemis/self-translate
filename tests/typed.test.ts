@@ -3,7 +3,7 @@ import { notHeardWords, scoreMatch, trailingMissFrom } from '../shared/match.ts'
 import { foldRomaji, isRomajiInput, moraRomaji } from '../shared/romaji.ts'
 import { attemptParts } from '../shared/parts.ts'
 import { scoreTyped } from '../shared/typed.ts'
-import { chunkBank, joinTokens, soundBank } from '../shared/wordBank.ts'
+import { chunkBank, joinTokens, similarSounds, soundBank } from '../shared/wordBank.ts'
 import { build, gloss } from './fixtures/phrases.ts'
 
 const nice = build('Could we have a table for two, please?', 'ja')
@@ -95,5 +95,23 @@ describe('typed attempts rate words only', () => {
     expect(parts.every((p) => p.kind === 'word')).toBe(true)
     expect(missedIds).toContain('ja:w:お願い')
     expect(missedIds.every((id) => id.startsWith('ja:w:'))).toBe(true)
+  })
+})
+
+describe('sound bank decoys', () => {
+  it('offers sounds that are easy to confuse with the word, not unrelated ones', () => {
+    const to = gloss('と', 0, { reading: 'と' })
+    const tiles = soundBank('ja', to).map((t) => t.text)
+    expect(tiles).toHaveLength(3)
+    expect(tiles).toContain('と')
+    expect(
+      tiles
+        .filter((t) => t !== 'と')
+        .every((t) => ['ど', 'た', 'て', 'だ', 'で', 'ち', 'づ', 'ぢ', 'つ'].includes(t)),
+    ).toBe(true)
+    expect(similarSounds('ja', 'と')[0]).toBe('ど')
+    expect(similarSounds('ja', 'きょ')[0]).toBe('ぎょ')
+    expect(similarSounds('es', 'pa')).toContain('ba')
+    expect(similarSounds('es', 'ta')).toContain('da')
   })
 })

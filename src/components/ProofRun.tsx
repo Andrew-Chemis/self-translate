@@ -32,6 +32,7 @@ import {
   ProofLog,
   ProofResult,
   comparison,
+  isCapped,
 } from './ProofParts.tsx'
 
 /** The words of the learner's own phrases, once each, as the parts a proof listens for. */
@@ -347,6 +348,7 @@ export function ProofRun({
             showEnglish={showEnglish}
             onToggleEnglish={() => setShowEnglish((s) => !s)}
             onHear={() => current && play(current)}
+            hidden={!current && isCapped(error, anonymous)}
           />
           <PhrasesStrip
             phrases={phrases}

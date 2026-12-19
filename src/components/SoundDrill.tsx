@@ -192,9 +192,9 @@ export function SoundDrill({
   const primaryDisabled = !awaitingRating && (done || busy || (typing && !typed.trim()))
 
   return (
-    <section className="drill" aria-label={`Drill the ${kind} ${unitName}`}>
+    <section className="drill" aria-label={`Drill ${unitName}`}>
       <h3>
-        Drill the {kind} <span lang={l.bcp47}>{unitName}</span>
+        Drill <span lang={l.bcp47}>{unitName}</span>
       </h3>
       <p className="muted small">
         The word is <strong lang={l.bcp47}>{wordName}</strong>
@@ -203,7 +203,6 @@ export function SoundDrill({
       <DrillActions
         busy={busy}
         recording={recording}
-        done={done}
         typing={typing}
         failedAll={failedAll}
         rating={awaitingRating}
@@ -250,7 +249,6 @@ export function SoundDrill({
 function DrillActions({
   busy,
   recording,
-  done,
   typing,
   failedAll,
   rating,
@@ -261,7 +259,6 @@ function DrillActions({
 }: {
   busy: boolean
   recording: boolean
-  done: boolean
   typing: boolean
   failedAll: boolean
   /** Typed text was checked: the primary button and the last one become the self-rating. */
@@ -282,7 +279,7 @@ function DrillActions({
       <button
         className="btn"
         aria-pressed={typing}
-        disabled={done || busy || recording || rating}
+        disabled={busy || recording || rating}
         onClick={onToggleTyping}
       >
         {typing ? 'Say it aloud' : 'Type it instead'}

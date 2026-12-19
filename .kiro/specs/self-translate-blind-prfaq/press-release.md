@@ -134,31 +134,32 @@ owner's, bounded by daily caps and an optional budget alert.
 
 **What exists today?**
 
-| Area                                           | Today                                                         |
-| ---------------------------------------------- | ------------------------------------------------------------- |
-| Speak, live transcript, fix, translate         | Partial: built, never run against AWS or on an iPhone         |
-| Type a sentence instead                        | Built                                                         |
-| Natural, literal, word-by-word views           | Built                                                         |
-| Play and slow play                             | Built                                                         |
-| Tap a word to hear it; highlight while playing | Not built: one MP3 per sentence, no word timings              |
-| Build up from the last chunk                   | Not built                                                     |
-| Record yourself, target then yours             | Partial: built for a fresh result, unproven on iOS            |
-| No-account examples                            | Partial: cached per server instance, 30-a-day rebuild budget  |
-| Sign up, verify, sign in, reset                | Partial: email delivery and trusted origin unverified         |
-| Private history, filters, delete               | Built                                                         |
-| Practice again flag                            | Built                                                         |
-| Practice again session                         | Not built: History plays audio only, no repeat loop           |
-| Daily caps and refunds                         | Partial: service-role call unverified on a real backend       |
-| Account deletion                               | Partial: request shape is a guess                             |
-| Costs page and measured costs                  | Not built: README cost table is all TBD                       |
-| Public URL, deploy pipeline, keep-alive        | Partial: scripts and workflows exist, first deploy unfinished |
-| Demo video, Builder Center article             | Not built                                                     |
+| Area                                           | Today                                                           |
+| ---------------------------------------------- | --------------------------------------------------------------- |
+| Speak, live transcript, fix, translate         | Partial: built, never run against AWS or on an iPhone           |
+| Type a sentence instead                        | Built                                                           |
+| Natural, literal, word-by-word views           | Built                                                           |
+| Play and slow play                             | Built                                                           |
+| Tap a word to hear it; highlight while playing | Built: word timings from speech marks, unproven on iOS          |
+| Build up from the last chunk                   | Built: unproven on a real device                                |
+| Record yourself, target then yours             | Partial: built for a fresh result, unproven on iOS              |
+| No-account examples                            | Partial: cached per server instance, 30-a-day rebuild budget    |
+| Sign up, verify, sign in, reset                | Partial: email delivery and trusted origin unverified           |
+| Private history, filters, delete               | Built                                                           |
+| Practice again flag                            | Built                                                           |
+| Practice again session                         | Built: runs as the last step of Today's session                 |
+| Daily caps and refunds                         | Partial: service-role call unverified on a real backend         |
+| Account deletion                               | Partial: request shape is a guess                               |
+| Costs page and measured costs                  | Partial: Costs page built, figures are estimates, none measured |
+| Public URL, deploy pipeline, keep-alive        | Partial: scripts and workflows exist, first deploy unfinished   |
+| Miss, drill, Today session, weekly proof       | Built: never run against AWS or on an iPhone                    |
+| Demo video, Builder Center article             | Not built                                                       |
 
 **What stops us launching tomorrow?** In order: there is no live URL; nine
 `TODO(verify-gen3)` assumptions (service-role caps, auth email, trusted origins, the
 reset path, account deletion) have never met a real backend, and a wrong guess on the
 caps call turns every sentence into a 503; the loop has not run on an iPhone; the
-headline feature, build-up with word timings, is not written; the examples a scorer
+headline feature, build-up with word timings, is built but has not run on a real device; the examples a scorer
 will tap can run out of budget after cold starts; and the weekly keep-alive leaves no
 margin against the Basic plan's 7-day pause. The video and article need real cost
 numbers, which need a week of real use.

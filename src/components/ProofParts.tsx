@@ -15,7 +15,6 @@ import type { DeckPhrase, ProofRecord } from '../lib/learnTypes.ts'
 import { buildSentence, type Script } from '../lib/script.ts'
 import { CheckNote } from './CheckNote.tsx'
 import { Notice } from './Notice.tsx'
-import { SignUpPrompt } from './SignUpPrompt.tsx'
 import { StatusLine } from './StatusLine.tsx'
 import { WordBank } from './WordBank.tsx'
 
@@ -27,6 +26,7 @@ export function PartnerLine({
   showEnglish,
   onToggleEnglish,
   onHear,
+  hidden = false,
 }: {
   line: ProofTurnResult | null
   lang: LangCode
@@ -34,11 +34,13 @@ export function PartnerLine({
   showEnglish: boolean
   onToggleEnglish: () => void
   onHear: () => void
+  /** Keeps the box and hides it, for a proof that cannot start. */
+  hidden?: boolean
 }) {
   const l = LANGUAGES[lang]
   const shown = partnerText(line, l.hasReadings ? script : 'kanji')
   return (
-    <div className="partner-line">
+    <div className="partner-line" style={{ visibility: hidden ? 'hidden' : 'visible' }}>
       <p className="lbl">Partner</p>
       <p className="target" lang={script === 'romaji' && l.hasReadings ? 'ja-Latn' : l.bcp47}>
         {shown.main}
@@ -284,9 +286,17 @@ export interface ProofControlsProps {
   onSend: () => void
 }
 
+/** An anonymous visitor whose free proofs are used up. */
+export const isCapped = (error: { cap: boolean } | null, anonymous: boolean): boolean =>
+  error?.cap === true && anonymous
+
+const CAPPED_TEXT =
+  'Free proofs are used up for today. Sign up to take the proof with your saved phrases.'
+
 /** The action row, the error right under it, the status line and the typed reply with its word bank. */
 export function ProofControls(props: ProofControlsProps) {
   const { ready, busy, recording, waiting, typing, typed, error } = props
+  const capped = isCapped(error, props.anonymous)
   return (
     <>
       <div className="row proof-actions">
@@ -318,10 +328,14 @@ export function ProofControls(props: ProofControlsProps) {
       </div>
       {error && (
         <Notice kind="error" onRetry={props.onRetry}>
-          {error.message}
+          {capped ? CAPPED_TEXT : error.message}
         </Notice>
       )}
-      {error?.cap && props.anonymous && <SignUpPrompt onSignUp={props.onSignUp} />}
+      {capped && (
+        <button className="btn primary" onClick={props.onSignUp}>
+          Sign up
+        </button>
+      )}
       <StatusLine>{props.status}</StatusLine>
       <p className="muted small proof-heard" lang={props.lang}>
         {recording ? props.partial : ''}

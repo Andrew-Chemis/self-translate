@@ -37,6 +37,69 @@ const CHUNK_DECOYS: Record<LangCode, readonly BankToken[]> = {
   ],
 }
 
+/** Kana in rows, so a sound's neighbours are the other vowels of its row and its voiced or unvoiced twin. */
+const KANA_ROWS = [
+  'かきくけこ',
+  'さしすせそ',
+  'たちつてと',
+  'なにぬねの',
+  'はひふへほ',
+  'まみむめも',
+  'らりるれろ',
+]
+const VOICED_ROWS = ['がぎぐげご', 'ざじずぜぞ', 'だぢづでど', '', 'ばびぶべぼ', '', '']
+const P_ROW = 'ぱぴぷぺぽ'
+const VOWEL_ROW = 'あいうえお'
+
+/** Sounds the ear mixes up with a kana: its voicing twin first, then the vowels beside it in its row. */
+function kanaNeighbours(kana: string): string[] {
+  const row = KANA_ROWS.findIndex((r, i) => [r, VOICED_ROWS[i] ?? ''].some((x) => x.includes(kana)))
+  if (row < 0) return VOWEL_ROW.includes(kana) ? [...VOWEL_ROW].filter((k) => k !== kana) : []
+  const plain = KANA_ROWS[row] as string
+  const voiced = VOICED_ROWS[row] as string
+  const index =
+    [plain, voiced, row === 4 ? P_ROW : ''].map((r) => r.indexOf(kana)).find((i) => i >= 0) ?? 0
+  const twins = [plain, voiced, row === 4 ? P_ROW : ''].map((r) => r[index] ?? '')
+  const beside = [index - 1, index + 1].flatMap((i) => [plain[i] ?? '', voiced[i] ?? ''])
+  return [...twins, ...beside].filter((k) => k !== '' && k !== kana)
+}
+
+const SPANISH_CONSONANT_TWINS: ReadonlyArray<readonly [string, string]> = [
+  ['p', 'b'],
+  ['t', 'd'],
+  ['c', 'g'],
+  ['f', 'v'],
+  ['m', 'n'],
+  ['s', 'z'],
+]
+const SPANISH_VOWEL_TWINS: ReadonlyArray<readonly [string, string]> = [
+  ['a', 'o'],
+  ['e', 'i'],
+  ['o', 'u'],
+]
+
+/** Syllables that differ from `syllable` by one consonant or one vowel. */
+function syllableNeighbours(syllable: string): string[] {
+  const swap = (pairs: ReadonlyArray<readonly [string, string]>, from: number) =>
+    pairs.flatMap(([x, y]) => {
+      const chars = [...syllable]
+      const i = chars.findIndex((c, k) => k >= from && (c === x || c === y))
+      if (i < 0) return []
+      chars[i] = chars[i] === x ? y : x
+      return [chars.join('')]
+    })
+  return [...swap(SPANISH_CONSONANT_TWINS, 0), ...swap(SPANISH_VOWEL_TWINS, 0)].filter(
+    (t) => t !== syllable,
+  )
+}
+
+/** Sounds that are easy to confuse with `unit`: voicing and vowel neighbours, never the unit itself. */
+export function similarSounds(lang: LangCode, unit: string): string[] {
+  if (lang === 'es') return syllableNeighbours(unit.toLowerCase())
+  const [head = '', ...tail] = [...unit]
+  return kanaNeighbours(head).map((k) => k + tail.join(''))
+}
+
 const SOUND_DECOYS: Record<LangCode, readonly string[]> = {
   ja: ['か', 'し', 'つ', 'の', 'ま', 'れ', 'ふ', 'ぞ'],
   es: ['ca', 'to', 'mi', 'ra', 'sol', 'pe'],
@@ -98,7 +161,13 @@ export function chunkBank(lang: LangCode, gloss: readonly GlossEntry[], seed: st
 }
 
 export function soundBank(lang: LangCode, entry: GlossEntry): BankToken[] {
-  const decoys = SOUND_DECOYS[lang].map((u, i) => tile(`d${i}`, u, u))
+  const own = soundsOfWord(lang, entry)
+  const near = own.flatMap((unit) => similarSounds(lang, unit))
+  // The two decoys are the nearest-sounding ones; generic sounds fill in when there are fewer.
+  const decoys = [...new Set([...near, ...SOUND_DECOYS[lang]])]
+    .filter((u) => !own.includes(u))
+    .slice(0, 2)
+    .map((u, i) => tile(`d${i}`, u, u))
   return shuffled(soundTokens(lang, entry), decoys, entry.word)
 }
 

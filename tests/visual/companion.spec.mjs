@@ -77,7 +77,7 @@ describe('miss, drill, review and proof', () => {
     assert.notDeepEqual(await fs.readFile(`${OUT}companion-missed-sounds.png`), recordedShot)
     await e.page.getByRole('button', { name: 'Drill the first sound not heard' }).click()
     const drill = e.page.locator('.drill')
-    await drill.getByRole('heading', { name: /Drill the sound/ }).waitFor()
+    await drill.getByRole('heading', { name: /^Drill / }).waitFor()
     const button = await e.page
       .getByRole('button', { name: 'Drill the first sound not heard' })
       .boundingBox()
@@ -145,7 +145,7 @@ describe('miss, drill, review and proof', () => {
       await f.page.locator('.not-heard').getByText('と').waitFor()
       await f.page.getByText('Progress saved.').waitFor()
       await f.page.getByRole('button', { name: 'Drill the first word not heard' }).click()
-      await f.page.getByRole('heading', { name: /Drill the word/ }).waitFor()
+      await f.page.getByRole('heading', { name: /^Drill / }).waitFor()
       await f.page.getByRole('button', { name: 'Type it instead' }).last().click()
       await f.page.getByRole('button', { name: 'Add: と' }).click()
       await f.page.getByRole('button', { name: 'Check the word' }).click()
@@ -327,7 +327,12 @@ describe('miss, drill, review and proof', () => {
       await f.page.getByRole('button', { name: 'Today', exact: true }).click()
       await f.page.getByRole('button', { name: 'Take the proof' }).click()
       await f.page.getByRole('button', { name: 'Take the proof' }).click()
-      await f.page.getByText('free try-it limit').waitFor()
+      await f.page.getByText('Free proofs are used up for today.').waitFor()
+      await f.page.getByRole('button', { name: 'Sign up', exact: true }).waitFor()
+      assert.equal(
+        await f.page.locator('.partner-line').evaluate((n) => getComputedStyle(n).visibility),
+        'hidden',
+      )
       const button = await f.page.locator('.proof-actions').boundingBox()
       const notice = await f.page.getByRole('alert').first().boundingBox()
       assert.ok(

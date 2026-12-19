@@ -87,7 +87,8 @@ export function describeDue(iso: string, now: Date): string {
   const ms = Date.parse(iso) - now.getTime()
   if (ms <= 0) return 'now'
   const minutes = Math.ceil(ms / 60_000)
-  if (minutes < 60) return `in ${minutes} minute${minutes === 1 ? '' : 's'}`
+  if (minutes === 1) return 'in a minute'
+  if (minutes < 60) return `in ${minutes} minutes`
   const hours = Math.round(ms / 3_600_000)
   if (hours < 24) return `in ${hours} hour${hours === 1 ? '' : 's'}`
   const days = Math.round(ms / DAY_MS)

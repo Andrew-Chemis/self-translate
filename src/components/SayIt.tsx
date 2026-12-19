@@ -291,13 +291,25 @@ export function SayIt({
           onBuildFrom={onBuildFrom}
         />
       )}
-      <p className="muted small">
-        We also check the meaning, so another correct way to say it counts.{' '}
-        <a className="link foot-link" href="/about.html#how-checking-works">
-          How checking works
-        </a>
-      </p>
+      <MeaningNote checked={outcome !== null} />
     </div>
+  )
+}
+
+/** What a check adds to the words heard; the link to the long answer shows until a result carries its own. */
+function MeaningNote({ checked }: { checked: boolean }) {
+  return (
+    <p className="muted small">
+      We also check the meaning, so another correct way to say it counts.
+      {!checked && (
+        <>
+          {' '}
+          <a className="link foot-link" href="/about.html#how-checking-works">
+            How checking works
+          </a>
+        </>
+      )}
+    </p>
   )
 }
 
