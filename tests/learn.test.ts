@@ -1,0 +1,150 @@
+import { describe, expect, it } from 'vitest'
+import { isPartDue, reviewPart } from '../src/lib/fsrs.ts'
+import {
+  planSession,
+  recordDrill,
+  recordFullAttempt,
+  saveProgress,
+  startSession,
+} from '../src/lib/learn.ts'
+import { LEARN_KEY, createLocalStore } from '../src/lib/learnLocal.ts'
+import { gloss } from './fixtures/phrases.ts'
+
+function memory() {
+  const data = new Map<string, string>()
+  return {
+    getItem: (k: string) => data.get(k) ?? null,
+    setItem: (k: string, v: string) => void data.set(k, v),
+  }
+}
+
+const itsu = {
+  natural: 'いつ',
+  literal: 'when',
+  gloss: [gloss('いつ', 0, { reading: 'いつ', meaning: 'when' })],
+}
+const phrase = {
+  key: 'b-when',
+  lang: 'ja' as const,
+  english: 'When?',
+  translation: itsu,
+  timings: null,
+}
+const t0 = new Date('2026-12-19T10:00:00.000Z')
+
+describe('reviewPart', () => {
+  it('starts a new card and schedules it by the rating', () => {
+    const again = reviewPart('ja:s:つ', null, 'again', t0)
+    const good = reviewPart('ja:s:つ', null, 'good', t0)
+    expect(again.reps).toBe(1)
+    expect(Date.parse(good.due_at)).toBeGreaterThanOrEqual(Date.parse(again.due_at))
+    expect(isPartDue(again, new Date(t0.getTime() + 3_600_000))).toBe(true)
+  })
+
+  it('counts a lapse when a review card is missed', () => {
+    let s = reviewPart('p', null, 'good', t0)
+    for (let i = 0; i < 4; i++) s = reviewPart('p', s, 'good', new Date(s.due_at))
+    const lapsed = reviewPart('p', s, 'again', new Date(s.due_at))
+    expect(lapsed.lapses).toBeGreaterThan(s.lapses)
+    expect(lapsed.stability).toBeLessThan(s.stability)
+  })
+})
+
+describe('recording attempts', () => {
+  it('rates missed parts Again right away and keeps the attempt', async () => {
+    const store = createLocalStore(memory())
+    const r = await recordFullAttempt(store, {
+      lang: 'ja',
+      phraseKey: 'b-when',
+      translation: itsu,
+      transcript: 'い',
+      matchPercent: 40,
+      now: t0,
+    })
+    expect(r.nextDue?.partId === 'ja:s:つ' || r.nextDue?.partId === 'ja:w:いつ').toBe(true)
+    const states = await store.states(['ja:s:つ', 'ja:s:い'])
+    expect(states.get('ja:s:つ')?.reps).toBe(1)
+    expect(states.get('ja:s:い')?.reps).toBe(1)
+    const [attempt] = await store.attempts('2026-12-19T00:00:00.000Z', 'ja')
+    expect(attempt).toMatchObject({ mode: 'full', phrase_key: 'b-when', match_percent: 40 })
+    expect(attempt?.missed_part_ids.toSorted()).toEqual(['ja:s:つ', 'ja:w:いつ'])
+  })
+
+  it('rates a pass after a drill Hard, and does not rate the drilled part twice', async () => {
+    const store = createLocalStore(memory())
+    await recordFullAttempt(store, {
+      lang: 'ja',
+      phraseKey: 'b-when',
+      translation: itsu,
+      transcript: 'い',
+      matchPercent: 40,
+      now: t0,
+    })
+    const part = (await store.partNames(['ja:s:つ'])).get('ja:s:つ')!
+    await recordDrill(store, { lang: 'ja', phraseKey: 'b-when', part, heard: true, now: t0 })
+    expect((await store.states(['ja:s:つ'])).get('ja:s:つ')?.reps).toBe(2)
+    await recordFullAttempt(store, {
+      lang: 'ja',
+      phraseKey: 'b-when',
+      translation: itsu,
+      transcript: 'いつ',
+      matchPercent: 100,
+      drilled: new Set(['ja:s:つ']),
+      now: t0,
+    })
+    const states = await store.states(['ja:s:つ', 'ja:s:い'])
+    expect(states.get('ja:s:つ')?.reps).toBe(2)
+    expect(states.get('ja:s:い')?.reps).toBe(2)
+  })
+})
+
+describe('planSession', () => {
+  it('leads with due parts, then their phrases, and nothing for a new learner', async () => {
+    const store = createLocalStore(memory())
+    expect(await planSession(store, 'ja', t0)).toEqual([])
+    await store.remember({ ...phrase, getAudio: async () => '' })
+    await recordFullAttempt(store, {
+      lang: 'ja',
+      phraseKey: 'b-when',
+      translation: itsu,
+      transcript: 'い',
+      matchPercent: 40,
+      now: t0,
+    })
+    const later = new Date(t0.getTime() + 3_600_000)
+    const plan = await planSession(store, 'ja', later)
+    expect(plan.length).toBeGreaterThan(1)
+    expect(plan[0]?.kind).toBe('part')
+    expect(plan.at(-1)).toMatchObject({ kind: 'phrase', phrase: { key: 'b-when' } })
+  })
+})
+
+describe('sessions and storage', () => {
+  it('saves a started session, then a finished one, and lists finished days', async () => {
+    const store = createLocalStore(memory())
+    const s = await startSession(store, 4, t0)
+    expect(s).toMatchObject({ planned: 4, done: 0, finished: false })
+    expect(await store.finishedDays()).toEqual([])
+    await saveProgress(store, s, { done: 4, seconds: 600, finished: true })
+    expect(await store.finishedDays()).toEqual([s.day])
+  })
+
+  it('keeps scores and text only, and survives unreadable storage', async () => {
+    const mem = memory()
+    const store = createLocalStore(mem)
+    await store.addProof({
+      lang: 'ja',
+      week_start: '2026-12-14',
+      scenario: 'Cafe',
+      score: 80,
+      turns: [{ who: 'learner', text: 'みず', match: 80, missed: [] }],
+      retest_at: '2026-12-26T10:00:00.000Z',
+      created_at: t0.toISOString(),
+    })
+    expect(mem.getItem(LEARN_KEY)).not.toMatch(/audio|mp3|blob/i)
+    expect((await store.latestProof('ja'))?.score).toBe(80)
+    mem.setItem(LEARN_KEY, '{not json')
+    expect(await store.finishedDays()).toEqual([])
+    expect(await createLocalStore(null).states(['x'])).toEqual(new Map())
+  })
+})

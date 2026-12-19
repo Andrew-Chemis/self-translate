@@ -41,6 +41,7 @@ function setup(overrides: Partial<AppDeps> = {}) {
       caps: { perUser: 2, total: 10, anonymous: 1 },
       presignCaps: { perUser: 3, total: 20, anonymous: 2 },
       checkCaps: { perUser: 2, total: 10, anonymous: 1 },
+      proofCaps: { perUser: 4, total: 10, anonymous: 4 },
       exampleCaps: { perUser: 4, total: 4, anonymous: 4 },
       ipRequestsPerMinute: 0,
     },
@@ -51,6 +52,7 @@ function setup(overrides: Partial<AppDeps> = {}) {
       verdict: 'correct' as const,
       note: 'Well said.',
     })),
+    proofTurn: vi.fn(async () => ({ line: 'こんにちは', used: [], missed: [] })),
     presignTranscribe: vi.fn(
       async () => 'wss://transcribestreaming.us-west-2.amazonaws.com:8443/x',
     ),

@@ -39,6 +39,7 @@ function makeApp() {
       marks: null,
       durationMs: 1,
     })),
+    proofTurn: vi.fn(async () => ({ line: 'こんにちは', used: [], missed: [] })),
     presignTranscribe: vi.fn(async () => 'wss://x.invalid/'),
     check: vi.fn(async () => ({
       back_translation: 'Hello',

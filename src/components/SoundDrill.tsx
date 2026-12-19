@@ -34,8 +34,8 @@ export function SoundDrill({
   tries?: number
   /** Plays the word's slow clip. */
   onPlayWord: () => void
-  /** Called after each try with whether the sound was heard. */
-  onResult?: ((heard: boolean, attempt: number) => void) | undefined
+  /** Called after each try: whether the sound was heard, the try number and whether it was the last. */
+  onResult?: ((heard: boolean, attempt: number, last: boolean) => void) | undefined
   onBack: () => void
   backLabel?: string
 }) {
@@ -61,7 +61,7 @@ export function SoundDrill({
     setHeardText(text)
     setResult(heard ? 'heard' : 'missed')
     setPhase('idle')
-    onResult?.(heard, n)
+    onResult?.(heard, n, heard || n >= tries)
   }
 
   const record = () => {

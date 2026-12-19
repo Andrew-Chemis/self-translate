@@ -14,7 +14,17 @@ describe('migrations', () => {
 
   it('enable row level security on every table', () => {
     const tables = [...all.matchAll(/create table public\.(\w+)/g)].map((m) => m[1])
-    expect(tables.toSorted()).toEqual(['example_phrases', 'phrases', 'usage_daily'])
+    expect(tables.toSorted()).toEqual([
+      'attempts',
+      'daily_sessions',
+      'example_phrases',
+      'learner_parts',
+      'parts',
+      'phrase_parts',
+      'phrases',
+      'proofs',
+      'usage_daily',
+    ])
     for (const table of tables) {
       expect(all).toContain(`alter table public.${table} enable row level security`)
     }
@@ -89,5 +99,61 @@ describe('migrations', () => {
       /'check', coalesce\(pg_catalog\.sum\(count\) filter \(where kind = 'check'\)/,
     )
     expect(Number(file.split('_')[0])).toBeGreaterThan(20261217000007)
+  })
+
+  describe('learning companion', () => {
+    const file = files.find((f) => f.includes('learning_companion')) as string
+    const sql = readFileSync(new URL(file, dir), 'utf8')
+
+    it('comes after the latest earlier migration', () => {
+      expect(Number(file.split('_')[0])).toBeGreaterThan(20261218000001)
+    })
+
+    it('keeps the part catalog readable by all and writable only through the narrow function', () => {
+      expect(sql).toMatch(
+        /create policy "parts_select_all" on public\.parts\s+for select to anon, authenticated/,
+      )
+      expect(sql).toMatch(/grant select on public\.parts to anon, authenticated/)
+      expect(sql).not.toMatch(
+        /grant [^;]*(insert|update|delete)[^;]* on public\.parts to (anon|authenticated)/,
+      )
+      expect(sql).not.toMatch(/grant [^;]*(insert|update|delete)[^;]* on public\.phrase_parts to/)
+      expect(sql).toMatch(
+        /constraint parts_id_shape check \(id = lang \|\| ':' \|\| left\(kind, 1\) \|\| ':' \|\| surface\)/,
+      )
+      expect(sql).toMatch(/on conflict \(id\) do nothing/)
+      expect(sql).toMatch(/where id = p_phrase_id and owner_id = auth\.uid\(\)/)
+      expect(sql).toMatch(
+        /grant execute on function public\.register_phrase_parts\(uuid, jsonb\) to authenticated/,
+      )
+    })
+
+    it('scopes every per-learner table to its owner and stores no audio', () => {
+      for (const table of ['learner_parts', 'attempts', 'daily_sessions', 'proofs']) {
+        expect(sql).toMatch(
+          new RegExp(
+            `create policy "${table}_select_own" on public\\.${table}\\s+for select to authenticated using \\(\\(select auth\\.uid\\(\\)\\) = owner_id\\)`,
+          ),
+        )
+      }
+      const proofs = /create table public\.proofs \(([\s\S]*?)\n\);/.exec(sql)?.[1] ?? ''
+      expect(proofs).not.toMatch(/audio|mp3|blob|bytea/i)
+      expect(proofs).toMatch(/retest_at timestamptz not null/)
+    })
+
+    it('limits what the client can update on the review state', () => {
+      expect(sql).toMatch(
+        /grant update \(stability, difficulty, due_at, reps, lapses, state, learning_steps, scheduled_days, last_review_at\)\s+on public\.learner_parts to authenticated/,
+      )
+      expect(sql).toMatch(/state smallint not null default 0 check \(state between 0 and 3\)/)
+      expect(sql).toMatch(/mode in \('full', 'drill', 'review', 'proof'\)/)
+    })
+
+    it('adds the proof usage kind and totals it', () => {
+      expect(sql).toMatch(/kind in \('sentence', 'presign', 'example', 'check', 'proof'\)/)
+      expect(sql).toMatch(
+        /'proof', coalesce\(pg_catalog\.sum\(count\) filter \(where kind = 'proof'\)/,
+      )
+    })
   })
 })

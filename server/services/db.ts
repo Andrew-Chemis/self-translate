@@ -162,6 +162,7 @@ export function createSqlUsageStore(config: ServerConfig): UsageStore {
         presign: d.presign ?? 0,
         example: d.example ?? 0,
         check: d.check ?? 0,
+        proof: d.proof ?? 0,
       }
     },
 

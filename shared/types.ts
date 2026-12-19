@@ -78,6 +78,7 @@ export type ApiErrorCode =
   | 'refused'
   | 'translate_failed'
   | 'check_failed'
+  | 'proof_failed'
   | 'speech_failed'
   | 'transcribe_unavailable'
   | 'internal'

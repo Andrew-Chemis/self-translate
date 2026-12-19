@@ -10,6 +10,7 @@ import {
 } from './services/db.ts'
 import { createPolly, speak } from './services/speak.ts'
 import { checkMeaning } from './services/check.ts'
+import { proofTurn } from './services/proof.ts'
 import { createBedrockClient, translate } from './services/translate.ts'
 import { presignTranscribeUrl } from './services/transcribeUrl.ts'
 
@@ -23,6 +24,7 @@ const app = createApp({
   translate: (english, lang) => translate(bedrock, config.modelId, english, lang),
   check: (english, transcript, lang) =>
     checkMeaning(bedrock, config.modelId, english, transcript, lang),
+  proofTurn: (input) => proofTurn(bedrock, config.modelId, input),
   speak: (text, lang) => speak(polly, text, lang),
   presignTranscribe: (languageCode) =>
     presignTranscribeUrl({

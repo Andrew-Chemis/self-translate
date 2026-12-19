@@ -1,0 +1,70 @@
+import { describe, expect, it } from 'vitest'
+import { localDay, sessionFeedback, streakOf } from '../src/lib/companion.ts'
+import type { AttemptRecord } from '../src/lib/learnTypes.ts'
+
+const at = (y: number, m: number, d: number) => new Date(y, m - 1, d, 12)
+
+describe('streakOf', () => {
+  const days = ['2026-12-16', '2026-12-17', '2026-12-18']
+  it('counts consecutive finished days up to today', () => {
+    expect(streakOf([...days, '2026-12-19'], at(2026, 12, 19))).toBe(4)
+  })
+  it('keeps the streak alive until today is over', () => {
+    expect(streakOf(days, at(2026, 12, 19))).toBe(3)
+  })
+  it('resets after a missed day and counts days, not volume', () => {
+    expect(streakOf(days, at(2026, 12, 21))).toBe(0)
+    expect(streakOf(['2026-12-10', '2026-12-10', '2026-12-18'], at(2026, 12, 18))).toBe(1)
+  })
+  it('formats a local day', () => {
+    expect(localDay(at(2026, 1, 5))).toBe('2026-01-05')
+  })
+})
+
+const attempt = (mode: AttemptRecord['mode'], missed: string[], key = 'p1'): AttemptRecord => ({
+  phrase_key: key,
+  lang: 'ja',
+  mode,
+  match_percent: null,
+  missed_part_ids: missed,
+  created_at: '2026-12-19T10:00:00.000Z',
+})
+const names: Record<string, string> = {
+  'ja:s:つ': 'the sound つ',
+  'ja:s:ず': 'the sound ず',
+}
+const name = (id: string) => names[id] ?? id
+const now = new Date('2026-12-19T10:05:00.000Z')
+
+describe('sessionFeedback', () => {
+  it('says what was fixed after a miss and a passing drill', () => {
+    const f = sessionFeedback({
+      attempts: [attempt('full', ['ja:s:つ']), attempt('drill', [])],
+      name,
+      nextDue: { partId: 'ja:s:つ', at: '2026-12-19T10:15:00.000Z' },
+      proofToDo: false,
+      now,
+    })
+    expect(f.improved).toBe('You fixed the sound つ.')
+    expect(f.fails).toBe('Nothing failed in the latest try of each phrase.')
+    expect(f.next).toBe('Next: the sound つ comes back in 10 minutes.')
+  })
+
+  it('names the sound that still fails and sends the learner to the proof when it is due', () => {
+    const f = sessionFeedback({
+      attempts: [attempt('full', ['ja:s:ず']), attempt('full', ['ja:s:ず', 'ja:s:つ'])],
+      name,
+      nextDue: null,
+      proofToDo: true,
+      now,
+    })
+    expect(f.improved).toContain('baseline')
+    expect(f.fails).toBe('The sound ず still fails: missed 2 times in this session.')
+    expect(f.next).toBe("Next: take this week's proof.")
+  })
+
+  it('falls back to a new phrase when nothing is scheduled', () => {
+    const f = sessionFeedback({ attempts: [], name, nextDue: null, proofToDo: false, now })
+    expect(f.next).toBe('Next: practise a new phrase on Try it.')
+  })
+})

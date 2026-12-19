@@ -8,7 +8,7 @@ type CapReason = 'user' | 'total' | 'anonymous' | 'example'
 export type CapScope = CapReason | 'ip'
 
 /** Each kind has its own counters and its own caps. */
-export type UsageKind = 'sentence' | 'presign' | 'example' | 'check'
+export type UsageKind = 'sentence' | 'presign' | 'example' | 'check' | 'proof'
 
 export interface UsageDecision {
   allowed: boolean
@@ -129,6 +129,7 @@ export class InMemoryUsageStore implements UsageStore {
       presign: sum('presign'),
       example: sum('example'),
       check: sum('check'),
+      proof: sum('proof'),
     }
   }
 }
@@ -141,5 +142,5 @@ export const CAP_MESSAGES: Record<CapScope, string> = {
     'The free try-it limit for today has been used up. Create a free account to keep practising, or come back tomorrow.',
   example:
     "Today's shared examples are used up, so no new one can be made. Create a free account to translate your own sentences, or come back tomorrow.",
-  ip: 'You have used the free checks for today from this connection. Sign in or try again tomorrow.',
+  ip: 'You have used the free tries for today from this connection. Sign in or try again tomorrow.',
 }

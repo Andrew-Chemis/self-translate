@@ -50,6 +50,8 @@ export function createIpLimiter(perMinute: number, now: () => number = Date.now)
 interface DailyIpCap {
   /** True when the request may go ahead. */
   take(ip: string): boolean
+  /** Gives back one counted use after the work it paid for failed. */
+  refund(ip: string): void
 }
 
 /**
@@ -72,6 +74,10 @@ export function createDailyIpCap(limit: number, now: () => number = Date.now): D
       if (n === 0 && counts.size >= MAX_TRACKED) return true // stop tracking, never block
       counts.set(ip, n + 1)
       return true
+    },
+    refund(ip) {
+      const n = counts.get(ip) ?? 0
+      if (n > 0) counts.set(ip, n - 1)
     },
   }
 }

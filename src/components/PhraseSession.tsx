@@ -22,6 +22,8 @@ interface PhraseSessionProps {
   timings: Timings | null
   getAudio: () => Promise<string>
   audioFailed?: AudioFailure | undefined
+  /** A sample phrase's id: a visitor's progress on it is kept on this device. */
+  learnKey?: string | undefined
   /** A saved phrase: finishing Build up or playing Compare counts as a practice. */
   practiceId?: string | undefined
   onPracticed?: () => void
@@ -43,6 +45,7 @@ export function PhraseSession(props: PhraseSessionProps) {
     getAudio,
     timings,
     practiceId,
+    learnKey,
     onPracticed,
     anonymous = false,
     initialMode = 'learn',
@@ -66,6 +69,26 @@ export function PhraseSession(props: PhraseSessionProps) {
   const [manualBuild, setManualBuild] = useState(false)
   const manualRef = useLatest(manualBuild)
   const [audioError, setAudioError] = useState('')
+  const { targetLang } = props
+  const latestPhrase = useLatest({ translation: props.translation, getAudio })
+
+  // A visitor's sample phrase joins the device's deck, so a later session can return to it.
+  useEffect(() => {
+    if (!anonymous || !learnKey) return
+    const { translation, getAudio: audioOf } = latestPhrase.current
+    void import('../lib/learn.ts')
+      .then((learn) =>
+        learn.rememberPhrase({
+          key: learnKey,
+          lang: targetLang,
+          english,
+          translation,
+          timings: timingsRef.current,
+          getAudio: audioOf,
+        }),
+      )
+      .catch(() => {})
+  }, [anonymous, learnKey, targetLang, english, latestPhrase, timingsRef])
 
   // Created on first use, inside a tap, so the one element is unlocked by the gesture.
   const audio = (): PhraseAudio => {
@@ -231,6 +254,7 @@ export function PhraseSession(props: PhraseSessionProps) {
                 timings,
                 anonymous,
                 savedId: practiceId,
+                learnKey: practiceId ?? learnKey,
               }}
             />
           }

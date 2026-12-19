@@ -42,7 +42,7 @@ export interface MessageLike {
 
 interface ModelCall<T> {
   /** Log prefix and the stem of the error code. */
-  scope: 'translate' | 'check'
+  scope: 'translate' | 'check' | 'proof'
   request: Record<string, unknown>
   parse(text: string): T
   /** Parse failures are retried until this many attempts have been made. */

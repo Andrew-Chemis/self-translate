@@ -13,6 +13,8 @@ export interface ServerConfig {
   presignCaps: Caps
   /** Say it's meaning check; its own counter, so it never drains the sentence pool. */
   checkCaps: Caps
+  /** Proof role-play turns; each model call counts one, so a proof of four calls counts four. */
+  proofCaps: Caps
   /** Server-cached example phrases; separate from the anonymous sentence cap. */
   exampleCaps: Caps
   backendUrl: string
@@ -22,6 +24,8 @@ export interface ServerConfig {
   ipRequestsPerMinute: number
   /** Anonymous /api/check calls per client IP per day, per server instance; 0 turns it off. */
   anonymousCheckPerIpDaily: number
+  /** Anonymous proof turns per client IP per day, per server instance: one proof is four turns. */
+  anonymousProofPerIpDaily: number
   /** Saved phrases one user may keep; saving past it shows the result without storing it. */
   maxSavedPhrases: number
 }
@@ -56,6 +60,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
       total: intFromEnv(env.CAP_CHECK_TOTAL_DAILY, 600),
       anonymous: intFromEnv(env.CAP_CHECK_ANONYMOUS_DAILY, 150),
     },
+    proofCaps: {
+      perUser: intFromEnv(env.CAP_PROOF_PER_USER_DAILY, 24),
+      total: intFromEnv(env.CAP_PROOF_TOTAL_DAILY, 400),
+      anonymous: intFromEnv(env.CAP_PROOF_ANONYMOUS_DAILY, 100),
+    },
     exampleCaps: {
       perUser: intFromEnv(env.CAP_EXAMPLE_DAILY, 80),
       total: intFromEnv(env.CAP_EXAMPLE_DAILY, 80),
@@ -65,6 +74,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     publishableKey: env.AMPLIFY_BACKEND_PUBLISHABLE_KEY ?? '',
     ipRequestsPerMinute: intFromEnv(env.RATE_LIMIT_PER_IP_PER_MINUTE, 20),
     anonymousCheckPerIpDaily: intFromEnv(env.CAP_CHECK_ANONYMOUS_PER_IP_DAILY, 30),
+    anonymousProofPerIpDaily: intFromEnv(env.CAP_PROOF_ANONYMOUS_PER_IP_DAILY, 4),
     maxSavedPhrases: intFromEnv(env.MAX_SAVED_PHRASES, DEFAULT_MAX_SAVED_PHRASES),
     presignExpirySeconds: Math.min(60, Math.max(15, intFromEnv(env.PRESIGN_EXPIRY_SECONDS, 60))),
   }

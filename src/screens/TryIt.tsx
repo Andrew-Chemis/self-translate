@@ -97,6 +97,7 @@ export function TryIt({ targetLang, onSignUp }: { targetLang: LangCode; onSignUp
             getAudio={() => Promise.resolve(active.audio_mp3)}
             focusOnMount
             anonymous
+            learnKey={activeId ?? undefined}
           />
         )}
       </div>

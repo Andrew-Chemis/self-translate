@@ -1,0 +1,199 @@
+import type { LangCode } from '../../shared/languages.ts'
+import { attemptParts, partsOfPhrase, type Part } from '../../shared/parts.ts'
+import type { MatchTarget } from '../../shared/match.ts'
+import { localDay } from './companion.ts'
+import { byUrgency, reviewPart, type Outcome, type PartState } from './fsrs.ts'
+import { createLocalStore } from './learnLocal.ts'
+import { createRemoteStore } from './learnRemote.ts'
+import type { AttemptMode, DeckPhrase, LearnStore, SessionRecord } from './learnTypes.ts'
+
+let local: LearnStore | undefined
+let remote: LearnStore | undefined
+
+/** The device's store for a visitor, the account's for a signed-in learner. */
+export function learnStore(anonymous: boolean): LearnStore {
+  if (anonymous) return (local ??= createLocalStore())
+  return (remote ??= createRemoteStore())
+}
+
+interface Reviewed {
+  part: Part
+  outcome: Outcome
+}
+
+interface RecordInput {
+  lang: LangCode
+  mode: AttemptMode
+  /** A sample phrase's id, a saved phrase's uuid, or null. */
+  phraseKey: string | null
+  translation?: MatchTarget
+  matchPercent: number | null
+  reviewed: Reviewed[]
+  now?: Date
+}
+
+export interface Recorded {
+  /** The reviewed part that comes back soonest (a missed one if any), or null when none was rated. */
+  nextDue: { partId: string; at: string } | null
+}
+
+/** Saves one attempt and the new review state of each part it touched, right away. */
+async function recordAttempt(store: LearnStore, input: RecordInput): Promise<Recorded> {
+  const now = input.now ?? new Date()
+  const { reviewed } = input
+  const before = await store.states(reviewed.map((r) => r.part.id))
+  const states: PartState[] = reviewed.map((r) =>
+    reviewPart(r.part.id, before.get(r.part.id) ?? null, r.outcome, now),
+  )
+  const phrase =
+    input.phraseKey && input.translation
+      ? { key: input.phraseKey, parts: partsOfPhrase(input.lang, input.translation) }
+      : null
+  await store.saveReviews(
+    reviewed.map((r) => r.part),
+    states,
+    phrase,
+  )
+  await store.addAttempt({
+    phrase_key: input.phraseKey,
+    lang: input.lang,
+    mode: input.mode,
+    match_percent: input.matchPercent,
+    missed_part_ids: reviewed.filter((r) => r.outcome === 'again').map((r) => r.part.id),
+    created_at: now.toISOString(),
+  })
+  const missed = states.filter((_, i) => reviewed[i]?.outcome === 'again')
+  return { nextDue: soonest(missed.length > 0 ? missed : states) }
+}
+
+/**
+ * A whole-phrase try: a part heard is Good, a part missed is Again. Parts drilled since the last
+ * try were rated Hard when the drill passed, so they are not rated twice.
+ */
+export function recordFullAttempt(
+  store: LearnStore,
+  input: {
+    lang: LangCode
+    phraseKey: string
+    translation: MatchTarget
+    transcript: string
+    matchPercent: number
+    drilled?: ReadonlySet<string>
+    now?: Date
+  },
+): Promise<Recorded> {
+  const { parts, missedIds } = attemptParts(input.lang, input.translation, input.transcript)
+  const missed = new Set(missedIds)
+  const drilled = input.drilled ?? new Set<string>()
+  const reviewed = parts.flatMap((part): Reviewed[] => {
+    if (missed.has(part.id)) return [{ part, outcome: 'again' }]
+    return drilled.has(part.id) ? [] : [{ part, outcome: 'good' }]
+  })
+  return recordAttempt(store, {
+    lang: input.lang,
+    mode: 'full',
+    phraseKey: input.phraseKey,
+    translation: input.translation,
+    matchPercent: input.matchPercent,
+    reviewed,
+    ...(input.now ? { now: input.now } : {}),
+  })
+}
+
+/** The end of a drill on one part: a pass is Hard (it needed the drill); a failed last try is a miss. */
+export function recordDrill(
+  store: LearnStore,
+  input: {
+    lang: LangCode
+    phraseKey: string | null
+    translation?: MatchTarget
+    part: Part
+    heard: boolean
+    mode?: 'drill' | 'review'
+    now?: Date
+  },
+): Promise<Recorded> {
+  const review = input.mode === 'review'
+  let outcome: Outcome = 'again'
+  if (input.heard) outcome = review ? 'good' : 'hard'
+  return recordAttempt(store, {
+    lang: input.lang,
+    mode: input.mode ?? 'drill',
+    phraseKey: input.phraseKey,
+    ...(input.translation ? { translation: input.translation } : {}),
+    matchPercent: input.heard ? 100 : 0,
+    reviewed: [{ part: input.part, outcome }],
+    ...(input.now ? { now: input.now } : {}),
+  })
+}
+
+/** A phrase the visitor opened, so a later session can come back to it. */
+export function rememberPhrase(phrase: DeckPhrase): Promise<void> {
+  return learnStore(true).remember(phrase)
+}
+
+export type PlanItem =
+  | { kind: 'part'; part: Part; phrase: DeckPhrase; wordIndex: number }
+  | { kind: 'phrase'; phrase: DeckPhrase }
+
+/** Parts to review in a session, then phrases to say whole: about 12 minutes at a relaxed pace. */
+const PLAN_PARTS = 6
+const PLAN_PHRASES = 2
+
+/** Due parts that keep failing first, each with a phrase to hear it in, then those phrases whole. */
+export async function planSession(
+  store: LearnStore,
+  lang: LangCode,
+  now: Date,
+): Promise<PlanItem[]> {
+  const due = await store.due(lang, now, 40)
+  const order = new Map(byUrgency(due.map((d) => d.state)).map((s, i) => [s.part_id, i]))
+  const ranked = due.toSorted((a, b) => (order.get(a.part.id) ?? 0) - (order.get(b.part.id) ?? 0))
+  const items: PlanItem[] = []
+  for (const { part } of ranked) {
+    if (items.length >= PLAN_PARTS) break
+    // oxlint-disable-next-line eslint/no-await-in-loop -- stops as soon as the plan is full
+    const phrase = await store.phraseForPart(lang, part.id)
+    if (!phrase) continue
+    const wordIndex = partsOfPhrase(lang, phrase.translation).find(
+      (p) => p.id === part.id,
+    )?.wordIndex
+    if (wordIndex !== undefined) items.push({ kind: 'part', part, phrase, wordIndex })
+  }
+  const seen = new Set<string>()
+  for (const item of items.slice()) {
+    if (item.kind !== 'part' || seen.has(item.phrase.key) || seen.size >= PLAN_PHRASES) continue
+    seen.add(item.phrase.key)
+    items.push({ kind: 'phrase', phrase: item.phrase })
+  }
+  return items
+}
+
+/** The plan, saved so the streak and the next visit know a session was started. */
+export async function startSession(
+  store: LearnStore,
+  planned: number,
+  now: Date,
+): Promise<SessionRecord> {
+  const day = localDay(now)
+  const existing = await store.session(day)
+  const session = existing ?? { day, planned, done: 0, seconds: 0, finished: false }
+  if (!existing) await store.saveSession(session)
+  return session
+}
+
+export async function saveProgress(
+  store: LearnStore,
+  session: SessionRecord,
+  update: { done: number; seconds: number; finished: boolean },
+): Promise<SessionRecord> {
+  const next = { ...session, ...update }
+  await store.saveSession(next)
+  return next
+}
+
+/** The part with the earliest due time, with that time. */
+function soonest(states: readonly PartState[]): { partId: string; at: string } | null {
+  const first = states.toSorted((a, b) => a.due_at.localeCompare(b.due_at))[0]
+  return first ? { partId: first.part_id, at: first.due_at } : null
+}

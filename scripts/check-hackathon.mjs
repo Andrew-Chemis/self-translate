@@ -86,6 +86,7 @@ export { InMemoryUsageStore } from './server/services/usage.ts'`,
     speak: async () => ({ audioBase64: 'QUJD', voiceId: 'Lupe', marks: null, durationMs: 500 }),
     presignTranscribe: async () => 'wss://transcribe.invalid/x',
     check: async () => ({ back_translation: 'hello', verdict: 'correct', note: 'ok' }),
+    proofTurn: async () => ({ line: 'hola', used: [], missed: [] }),
     usage: new InMemoryUsageStore(),
     examples: new InMemoryExampleStore(),
     users: {
@@ -99,6 +100,7 @@ export { InMemoryUsageStore } from './server/services/usage.ts'`,
     '/api/examples': { phraseId: 'b-nice-to-meet-you', targetLang: 'es' },
     '/api/phrases': { english: 'Hello', targetLang: 'es' },
     '/api/check': { english: 'Hello', transcript: 'hola', lang: 'es' },
+    '/api/proof/turn': { scenario: 'A cafe', lang: 'es', turns: [], reply: '', parts: [] },
     '/api/transcribe-url': { language: 'es-US' },
     '/api/speech': { english: 'Hello', natural: 'hola', literal: 'hello', gloss, targetLang: 'es' },
   }
@@ -126,7 +128,7 @@ export async function checkGuards() {
   const problems = []
   const { loadConfig } = await import('../server/config.ts')
   const config = loadConfig({})
-  for (const name of ['caps', 'presignCaps', 'exampleCaps', 'checkCaps']) {
+  for (const name of ['caps', 'presignCaps', 'exampleCaps', 'checkCaps', 'proofCaps']) {
     const caps = config[name]
     if (!caps) problems.push(`config has no ${name}`)
     else if (
@@ -136,6 +138,8 @@ export async function checkGuards() {
     }
   }
   if (!(config.maxSavedPhrases > 0)) problems.push('MAX_SAVED_PHRASES default must be set above 0')
+  if (!(config.anonymousProofPerIpDaily > 0))
+    problems.push('the anonymous proof per-IP daily cap default must be on')
   if (!(config.anonymousCheckPerIpDaily > 0))
     problems.push('the anonymous /api/check per-IP daily cap default must be on')
   if (!(config.ipRequestsPerMinute > 0)) problems.push('the per-IP rate limit default must be on')

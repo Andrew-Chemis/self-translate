@@ -16,11 +16,14 @@ import {
 } from './services/transcribeUrl.ts'
 import type { SpeechResult } from './services/speak.ts'
 import type { UsageStore } from './services/usage.ts'
+import { isFinalCall, type ProofModelOutput } from './services/proof.ts'
+import { readProofInput } from './routes/proof.ts'
 import { utcDay } from './time.ts'
 import { API_CSP, SECURITY_HEADERS } from '../shared/securityHeaders.ts'
 import { SAMPLE_PHRASES } from '../shared/phrases.ts'
 import { isLangCode, LANGUAGES, MAX_ENGLISH_CHARS, type LangCode } from '../shared/languages.ts'
 import { parseGlossEntries } from './services/translate.ts'
+import type { ProofTurnInput, ProofTurnResult } from '../shared/proof.ts'
 import type {
   ApiErrorBody,
   CheckResult,
@@ -36,6 +39,8 @@ export interface AppDeps {
   speak(text: string, lang: LangCode): Promise<SpeechResult>
   presignTranscribe(languageCode: string): Promise<string>
   check(english: string, transcript: string, lang: LangCode): Promise<CheckResult>
+  /** One role-play line and which target words the learner's reply used. */
+  proofTurn(input: ProofTurnInput): Promise<ProofModelOutput>
   usage: UsageStore
   examples: ExampleStore
   users: UserDbFactory
@@ -103,6 +108,7 @@ export function createApp(deps: AppDeps): Hono {
 
   const limiter = createIpLimiter(deps.config.ipRequestsPerMinute, deps.now)
   const anonymousCheckCap = createDailyIpCap(deps.config.anonymousCheckPerIpDaily, deps.now)
+  const anonymousProofCap = createDailyIpCap(deps.config.anonymousProofPerIpDaily, deps.now)
 
   const limitByIp = async (c: Context, next: Next) => {
     if (!limiter.take(ipOf(c))) {
@@ -120,6 +126,7 @@ export function createApp(deps: AppDeps): Hono {
     '/api/transcribe-url',
     '/api/speech',
     '/api/check',
+    '/api/proof/turn',
   ]) {
     app.use(path, limitByIp)
   }
@@ -277,6 +284,56 @@ export function createApp(deps: AppDeps): Hono {
     c.header('Cache-Control', 'no-store')
     return c.json(result)
   })
+
+  // One turn of the weekly proof: the partner's next line and its speech, one model call and one
+  // Polly call. Each call counts one `proof` slot; a proof is four calls.
+  app.post('/api/proof/turn', async (c) => {
+    const input = readProofInput(await readBody(c))
+    const { session, owner } = await identify(c)
+    const ip = ipOf(c)
+    if (!session && !anonymousProofCap.take(ip)) throwCap('proof', 'ip')
+    try {
+      const result = await withQuota(
+        deps.usage,
+        { owner, caps: deps.config.proofCaps, kind: 'proof' },
+        () => runProofTurn(input),
+      )
+      c.header('Cache-Control', 'no-store')
+      return c.json(result)
+    } catch (err) {
+      if (!session && !(err instanceof ApiError && err.code === 'refused')) {
+        anonymousProofCap.refund(ip)
+      }
+      throw err
+    }
+  })
+
+  async function runProofTurn(input: ProofTurnInput): Promise<ProofTurnResult> {
+    const model = await deps.proofTurn(input)
+    const base = {
+      line: model.line,
+      used: model.used,
+      missed: model.missed,
+      final: isFinalCall(input),
+      timings: null,
+    }
+    try {
+      const speech = await deps.speak(model.line, input.lang)
+      return {
+        ...base,
+        audio_mp3: speech.audioBase64,
+        voice_id: speech.voiceId || LANGUAGES[input.lang].pollyVoiceId,
+      }
+    } catch (err) {
+      if (!(err instanceof ApiError) || err.code !== 'speech_failed') throw err
+      return {
+        ...base,
+        audio_mp3: '',
+        voice_id: LANGUAGES[input.lang].pollyVoiceId,
+        audio_failed: true,
+      }
+    }
+  }
 
   app.get('/api/costs', async (c) => {
     const totals = await deps.usage.totalsToday()

@@ -8,6 +8,7 @@ import { audioErrorMessage, type PhraseAudio } from '../lib/audio.ts'
 import { transcribeAttempt } from '../lib/checkAttempt.ts'
 import { recordMatch } from '../lib/phrases.ts'
 import { micError } from '../lib/recorder.ts'
+import { describeDue } from '../lib/review.ts'
 import { playInMode } from '../lib/speed.ts'
 import { CheckIcon, PlayGlyph, PlayingBars } from './Icons.tsx'
 import { Dock } from './Dock.tsx'
@@ -88,6 +89,8 @@ export function AttemptRecorder({
     anonymous: boolean
     /** A saved phrase's id; its best match is stored. Anonymous users store nothing. */
     savedId?: string | undefined
+    /** The key progress is kept under: a saved phrase's id, or a sample phrase's id for a visitor. */
+    learnKey?: string | undefined
   }
 }) {
   const [state, setState] = useState<State>('idle')
@@ -103,6 +106,9 @@ export function AttemptRecorder({
   const [comparing, setComparing] = useState<'off' | 'attempt' | 'target'>('off')
   const [drill, setDrill] = useState<MissedSound | null>(null)
   const [backFromDrill, setBackFromDrill] = useState(false)
+  const [saved, setSaved] = useState('')
+  // Parts drilled to a pass since the last whole-phrase try; the drill already rated them.
+  const drilledRef = useRef(new Set<string>())
 
   useEffect(
     () => () => {
@@ -131,6 +137,7 @@ export function AttemptRecorder({
     setHeard({ status: 'none' })
     setDrill(null)
     setBackFromDrill(false)
+    setSaved('')
     if (typeof MediaRecorder === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
       setError('This browser cannot record your attempt.')
       return
@@ -173,12 +180,68 @@ export function AttemptRecorder({
       const match = scoreMatch(check.lang, check.target, text)
       const misses = missedSounds(check.lang, check.target, text)
       setHeard({ status: 'done', heard: text.trim(), match, misses })
+      void trackFull(text, match.percent, misses.length > 0)
       // Stored for signed-in users only; a failed save does not change what is shown.
       if (!check.anonymous && check.savedId) {
         void recordMatch(check.savedId, match.percent).catch(() => {})
       }
     } catch {
       setHeard({ status: 'failed' })
+    }
+  }
+
+  // Progress is saved the moment the check ends; the learning code loads only when it is needed.
+  const trackFull = async (transcript: string, percent: number, missed: boolean) => {
+    if (!check?.learnKey) return
+    const { learnKey, lang, target, anonymous } = check
+    try {
+      const learn = await import('../lib/learn.ts')
+      const recorded = await learn.recordFullAttempt(learn.learnStore(anonymous), {
+        lang,
+        phraseKey: learnKey,
+        translation: target,
+        transcript,
+        matchPercent: percent,
+        drilled: drilledRef.current,
+      })
+      drilledRef.current = new Set()
+      const at = recorded.nextDue?.at
+      setSaved(
+        missed && at
+          ? `Progress saved. What you missed comes back ${describeDue(at, new Date())}.`
+          : 'Progress saved.',
+      )
+    } catch {
+      // progress is a bonus; a failed save never blocks the check
+    }
+  }
+
+  const trackDrill = async (drilled: MissedSound, passed: boolean) => {
+    if (!check?.learnKey) return
+    const { learnKey, lang, target, anonymous } = check
+    try {
+      const [learn, parts] = await Promise.all([
+        import('../lib/learn.ts'),
+        import('../../shared/parts.ts'),
+      ])
+      const part = {
+        id: parts.partId(lang, 'sound', drilled.unit),
+        lang,
+        kind: 'sound' as const,
+        surface: drilled.unit,
+        reading: drilled.unit,
+        meaning: '',
+      }
+      await learn.recordDrill(learn.learnStore(anonymous), {
+        lang,
+        phraseKey: learnKey,
+        translation: target,
+        part,
+        heard: passed,
+      })
+      if (passed) drilledRef.current.add(part.id)
+    } catch {
+      // see trackFull
     }
   }
 
@@ -289,6 +352,7 @@ export function AttemptRecorder({
             misses={heard.misses}
             drilling={drill !== null}
             afterDrill={backFromDrill}
+            saved={saved}
             onDrill={() => setDrill(weakestMiss(heard.misses))}
           />
         )}
@@ -300,6 +364,9 @@ export function AttemptRecorder({
             unit={drill.unit}
             anonymous={check.anonymous}
             onPlayWord={() => playWord(drill.wordIndex)}
+            onResult={(heardIt, _attempt, last) => {
+              if (last) void trackDrill(drill, heardIt)
+            }}
             onBack={() => {
               setDrill(null)
               setBackFromDrill(true)
@@ -318,6 +385,7 @@ function HeardAs({
   misses,
   drilling,
   afterDrill,
+  saved,
   onDrill,
 }: {
   heard: string
@@ -326,6 +394,7 @@ function HeardAs({
   misses: readonly MissedSound[]
   drilling: boolean
   afterDrill: boolean
+  saved: string
   onDrill: () => void
 }) {
   const weakest = weakestMiss(misses)
@@ -349,6 +418,7 @@ function HeardAs({
           </button>
         </div>
       )}
+      <p className="muted small saved-note">{saved}</p>
       {afterDrill && <p>Now record the whole phrase again.</p>}
       <p className="muted small">
         This is what the speech engine understood, not a pronunciation grade. A match can be lower
