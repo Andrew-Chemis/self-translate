@@ -184,7 +184,7 @@ describe('miss, drill, review and proof', () => {
       )
       await f.page.getByRole('button', { name: 'Check', exact: true }).click()
       await f.page.locator('.grade:not(:empty)').waitFor()
-      assert.equal(await f.page.locator('.grade').innerText(), 'Correct')
+      assert.equal(await f.page.locator('.grade').innerText(), 'Built from pieces')
       assert.equal(await f.page.locator('.not-heard').innerText(), 'Every word was heard.')
       await controlsFit(f)
     } finally {
@@ -265,7 +265,7 @@ describe('miss, drill, review and proof', () => {
     assert.match(await e.page.locator('.proof-turn').innerText(), /Turn 2 of 6/)
     assert.equal(await e.page.getByRole('heading', { name: 'Your phrases' }).count(), 1)
     await e.page.getByRole('button', { name: 'Show English' }).click()
-    await e.page.getByText('Welcome.').waitFor()
+    await e.page.locator('.partner-line').getByText('Nice to meet you.').waitFor()
     await shot(e, 'companion-proof')
     await e.page.getByRole('button', { name: 'Type it instead' }).click()
     const partner = () => e.page.locator('.partner-line .target').innerText()
@@ -305,7 +305,7 @@ describe('miss, drill, review and proof', () => {
       await f.page.getByRole('button', { name: 'Take the proof' }).click()
       await f.page.getByRole('button', { name: 'Take the proof' }).click()
       await f.page.getByRole('button', { name: 'Say your reply' }).waitFor()
-      assert.equal(await f.page.locator('.partner-line .target').innerText(), 'irasshaimase.')
+      assert.equal(await f.page.locator('.partner-line .target').innerText(), 'hajimemashite.')
       await f.page.getByRole('button', { name: 'Type it instead' }).click()
       for (let i = 0; i < 3; i++) {
         await f.page.getByLabel(/Type your reply/).fill('はじめまして')

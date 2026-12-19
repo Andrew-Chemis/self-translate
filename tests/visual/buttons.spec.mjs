@@ -129,7 +129,7 @@ describe('every control keeps its box through its own state changes', { concurre
       await e.page.getByRole('button', { name: 'Stop' }).click()
       await e.page.getByRole('button', { name: 'Compare' }).waitFor()
       e.state.transcribeUrlDelay = 1200
-      // The result block is new content below the bar, so the watch covers the bar's own controls.
+      // The result block is new content below the bar; its controls are skipped, every other one is watched.
       await still(
         e,
         'Your turn',
@@ -143,7 +143,7 @@ describe('every control keeps its box through its own state changes', { concurre
           await e.page.getByText('Checking what you said').waitFor()
           await e.page.getByText('Heard as').waitFor()
         },
-        { scope: '.dock' },
+        { skip: 'footer *, .check-result *' },
       )
     } finally {
       await e.close()

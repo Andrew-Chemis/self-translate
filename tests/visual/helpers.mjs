@@ -100,7 +100,8 @@ export async function watchButtons(page, { scope = 'body', skip = 'footer *' } =
         .map((el) => {
           const r = el.getBoundingClientRect()
           const fixed = el.closest('.dock, .actionbar, .tabbar, .top')
-          const dy = getComputedStyle(fixed ?? el).position === 'fixed' || fixed ? 0 : scrollY
+          const pos = getComputedStyle(fixed ?? el).position
+          const dy = pos === 'fixed' || pos === 'sticky' ? 0 : scrollY
           const q = (n) => Math.round(n * 10) / 10
           const name = (el.getAttribute('aria-label') || el.textContent || '').trim().slice(0, 24)
           return { name, box: [q(r.x), q(r.y + dy), q(r.width), q(r.height)].join(',') }
@@ -176,7 +177,9 @@ export async function seedDue(page, { proofs = [] } = {}) {
       last_review_at: past,
     }
   })
+  // The app reads the due count when the page comes back into view, as after progress made in another tab.
   await page.evaluate(
-    `localStorage.setItem(${JSON.stringify(LEARN_KEY)}, ${JSON.stringify(JSON.stringify(data))})`,
+    `localStorage.setItem(${JSON.stringify(LEARN_KEY)}, ${JSON.stringify(JSON.stringify(data))});
+     document.dispatchEvent(new Event('visibilitychange'))`,
   )
 }
