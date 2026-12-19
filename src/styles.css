@@ -593,8 +593,9 @@ rt {
   list-style: none;
   margin: 8px 0;
   padding: 0;
-  display: flex;
-  flex-wrap: wrap;
+  /* Columns do not depend on the text, so a script switch never changes the number of rows. */
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   gap: 8px;
 }
 .chunk {
@@ -1416,10 +1417,21 @@ table.costs tr.total td {
   margin-top: 12px;
 }
 .drill-actions {
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 8px 0;
 }
-.drill-heard {
-  min-height: 1.5em;
+.drill-actions .btn {
+  padding: 0 8px;
+  min-width: 0;
+}
+.drill-slot {
+  height: 4rem;
+}
+.drill-note {
+  min-height: 3em;
+  margin: 4px 0;
 }
 .saved-note {
   min-height: 1.5em;
@@ -1453,5 +1465,42 @@ table.costs tr.total td {
 }
 .missed-sounds p {
   margin-top: 8px;
+  min-height: 1.5em;
+}
+
+.bank {
+  margin-top: 8px;
+}
+.bank-tray,
+.bank-pieces {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.bank-tray {
+  min-height: 56px;
+  padding: 6px 8px;
+  margin-bottom: 8px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-m);
+  background: var(--surface-2);
+}
+.btn.tile {
+  padding: 0 12px;
+  min-width: 44px;
+}
+
+.check-result {
+  scroll-margin-top: 12px;
+}
+.check-result h3 {
+  margin: 4px 0;
+}
+.check-result h3:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+.not-heard {
   min-height: 1.5em;
 }

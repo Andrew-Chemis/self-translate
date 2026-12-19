@@ -5,7 +5,7 @@ import {
   soundHeard,
   soundsOfWord,
   spanishSyllables,
-  weakestMiss,
+  firstMiss,
 } from '../shared/sounds.ts'
 import { gloss } from './fixtures/phrases.ts'
 
@@ -93,7 +93,7 @@ describe('missedSounds', () => {
   })
 })
 
-describe('soundHeard and weakestMiss', () => {
+describe('soundHeard and firstMiss', () => {
   const tsu = gloss('いつ', 0, { reading: 'いつ' })
 
   it('checks one sound in a word said alone', () => {
@@ -102,13 +102,13 @@ describe('soundHeard and weakestMiss', () => {
     expect(soundHeard('es', gloss('gustaría'), 'rí', 'gustaria')).toBe(true)
   })
 
-  it('picks the sound missed most often, then the earliest', () => {
+  it('picks the first sound not heard, in reading order', () => {
     const misses = [
       { unit: 'つ', wordIndex: 0, position: 1 },
       { unit: 'ず', wordIndex: 1, position: 1 },
       { unit: 'ず', wordIndex: 2, position: 1 },
     ]
-    expect(weakestMiss(misses)?.unit).toBe('ず')
-    expect(weakestMiss([])).toBeNull()
+    expect(firstMiss(misses)?.unit).toBe('つ')
+    expect(firstMiss([])).toBeNull()
   })
 })

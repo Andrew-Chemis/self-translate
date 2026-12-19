@@ -20,8 +20,8 @@ after(async () => {
 
 const sayItRadio = (page) => page.getByRole('radio', { name: 'Say it in Japanese' })
 
-// The mock answers every unknown sentence with this target: 窓際の / 席を / お願いします.
-const TARGET = '窓際の席をお願いします。'
+// The first example the mock shows is "I like cats and dogs.": 私は / 猫と犬 / が好きです.
+const TARGET = '私は猫と犬が好きです。'
 
 async function openSayIt(e) {
   await openExample(e)
@@ -61,7 +61,7 @@ describe('Say it', () => {
     assert.equal(await e.page.locator('.card.sayit').count(), 0)
     assert.equal(await e.page.locator('.phrase .sayit').count(), 1)
     assert.equal(await e.page.getByText('from English').count(), 0)
-    assert.equal(await e.page.getByText('窓際').count(), 0, 'the answer is hidden')
+    assert.equal(await e.page.getByText('猫').count(), 0, 'the answer is hidden')
     await shot(e, 'sayit-idle')
     assert.ok((await recordCount(e.page)) <= 1)
   })
@@ -84,7 +84,7 @@ describe('Say it', () => {
       idle,
       'recording',
     )
-    assert.match(await e.page.locator('.slot').innerText(), /窓際/, 'the partial goes in the slot')
+    assert.match(await e.page.locator('.slot').innerText(), /私は/, 'the partial goes in the slot')
     assert.equal(
       await e.page.getByText('Listening ·').textContent(),
       'Listening · 15s left'.replace(
@@ -122,7 +122,7 @@ describe('Say it', () => {
       note: '',
     }
     await e.page.locator('.sayit .record').click()
-    e.state.ws.final = '窓際の席をください'
+    e.state.ws.final = '私は猫と犬が好きだ'
     await heardPartial(e)
     await stopAndGrade(e)
     assert.equal(await e.page.locator('.grade').innerText(), 'Correct')
@@ -136,7 +136,7 @@ describe('Say it', () => {
       note: 'Missing the polite ending.',
     }
     await e.page.locator('.sayit .record').click()
-    e.state.ws.final = '窓際の席'
+    e.state.ws.final = '私は猫と'
     await heardPartial(e)
     await stopAndGrade(e)
     await shot(e, 'sayit-close')
@@ -190,7 +190,7 @@ describe('Say it', () => {
   it('returns to Learn with See the answer', async () => {
     await e.page.getByRole('button', { name: 'See the answer' }).click()
     await e.page.locator('.sentence').waitFor()
-    assert.match(await e.page.locator('.sentence').innerText(), /窓際/)
+    assert.match(await e.page.locator('.sentence').innerText(), /猫/)
   })
 
   it('has no wrapped button text', async () => {

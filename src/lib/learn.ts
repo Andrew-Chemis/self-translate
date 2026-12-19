@@ -92,10 +92,14 @@ export function recordFullAttempt(
     transcript: string
     matchPercent: number
     drilled?: ReadonlySet<string>
+    /** Typed or assembled text: only its words are rated, never its sounds. */
+    typed?: boolean
     now?: Date
   },
 ): Promise<Recorded> {
-  const { parts, missedIds } = attemptParts(input.lang, input.translation, input.transcript)
+  const { parts, missedIds } = attemptParts(input.lang, input.translation, input.transcript, {
+    typed: input.typed ?? false,
+  })
   const { drilled = new Set<string>(), now = new Date() } = input
   const missed = new Set(missedIds)
   const reviewed = parts.flatMap((part): Reviewed[] => {

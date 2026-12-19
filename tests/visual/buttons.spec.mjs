@@ -85,7 +85,7 @@ describe('every control keeps its box through its own state changes', { concurre
       await e.page.getByRole('radio', { name: 'Say it in Japanese' }).click()
       await e.page.waitForSelector('.sayit .record')
       await still(e, 'Say it', async () => {
-        e.state.ws.final = '窓際の席をお願いします。'
+        e.state.ws.final = '私は猫と犬が好きです。'
         await e.page.locator('.sayit .record').click()
         await e.page.getByText('Listening ·').waitFor()
         await e.page.getByRole('button', { name: 'Stop recording' }).click()
@@ -129,16 +129,22 @@ describe('every control keeps its box through its own state changes', { concurre
       await e.page.getByRole('button', { name: 'Stop' }).click()
       await e.page.getByRole('button', { name: 'Compare' }).waitFor()
       e.state.transcribeUrlDelay = 1200
-      await still(e, 'Your turn', async () => {
-        await e.page.getByRole('button', { name: 'Compare' }).click()
-        await e.page.getByText('Playing the target').waitFor()
-        await e.page.waitForFunction(
-          () => !document.querySelector('.dock .status-line').textContent,
-        )
-        await e.page.getByRole('button', { name: 'Check', exact: true }).click()
-        await e.page.getByText('Checking what you said').waitFor()
-        await e.page.getByText('Heard as').waitFor()
-      })
+      // The result block is new content below the bar, so the watch covers the bar's own controls.
+      await still(
+        e,
+        'Your turn',
+        async () => {
+          await e.page.getByRole('button', { name: 'Compare' }).click()
+          await e.page.getByText('Playing the target').waitFor()
+          await e.page.waitForFunction(
+            () => !document.querySelector('.dock .status-line').textContent,
+          )
+          await e.page.getByRole('button', { name: 'Check', exact: true }).click()
+          await e.page.getByText('Checking what you said').waitFor()
+          await e.page.getByText('Heard as').waitFor()
+        },
+        { scope: '.dock' },
+      )
     } finally {
       await e.close()
     }

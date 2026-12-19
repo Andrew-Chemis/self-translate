@@ -2,24 +2,57 @@ import { useState } from 'react'
 import { LANGUAGES, MAX_ENGLISH_CHARS, type LangCode } from '../../shared/languages.ts'
 import { soundHeard } from '../../shared/sounds.ts'
 import type { GlossEntry } from '../../shared/types.ts'
+import { soundBank } from '../../shared/wordBank.ts'
 import { errorMessage } from '../lib/errors.ts'
 import { NO_SPEECH_MESSAGE, transcriptOutcome } from '../lib/phrases.ts'
+import { usePrefs } from '../lib/prefs.tsx'
+import { soundLabel, wordLabel } from '../lib/script.ts'
 import { useTranscribe } from '../lib/useTranscribe.ts'
 import { Notice } from './Notice.tsx'
 import { StatusLine } from './StatusLine.tsx'
+import { WordBank } from './WordBank.tsx'
 
 const DRILL_TRIES = 3
 
 type Result = 'idle' | 'heard' | 'missed'
 
+function drillStatus(s: {
+  phase: string
+  secondsLeft: number
+  awaitingRating: boolean
+  typing: boolean
+  result: Result
+  done: boolean
+  attempt: number
+  tries: number
+  unitName: string
+  checkedText: string
+}): string {
+  if (s.phase === 'recording') return `Listening · ${s.secondsLeft}s left`
+  if (s.phase !== 'idle') return 'Checking'
+  if (s.awaitingRating) return `You typed ${s.checkedText}. Say it aloud, then rate it.`
+  if (s.typing && s.result === 'heard') return 'Marked as said.'
+  if (s.typing && s.result === 'missed') return 'Marked not yet. It stays in your review.'
+  if (s.result === 'heard') return `Heard ${s.unitName}. Well done.`
+  if (s.result === 'missed') {
+    return s.done
+      ? `Still not heard after ${s.tries} tries.`
+      : `Not heard yet. Try ${s.attempt + 1} of ${s.tries}.`
+  }
+  return ''
+}
+
 /**
- * One sound, drilled on the word that holds it: hear the word slowly, say it alone, up to a few
- * tries, then go back to the full phrase. A learner without a microphone types the word instead.
+ * One sound or word, drilled on the word that holds it: hear the word slowly, say it alone, up to a
+ * few tries, then go back. Without a microphone the learner assembles or types the word, says it
+ * aloud and rates themself, because typed text cannot show a sound was said. Every control stays
+ * mounted and in place when the mode changes.
  */
 export function SoundDrill({
   lang,
   entry,
   unit,
+  kind = 'sound',
   isHeard,
   anonymous,
   tries = DRILL_TRIES,
@@ -30,33 +63,40 @@ export function SoundDrill({
 }: {
   lang: LangCode
   entry: GlossEntry
-  /** What is being drilled, shown in the heading. */
+  /** What is being drilled: a sound, or the word itself. */
   unit: string
+  kind?: 'sound' | 'word'
   /** Whether a transcript of the word said alone contains it; defaults to the unit as a sound. */
   isHeard?: ((text: string) => boolean) | undefined
   anonymous: boolean
   tries?: number
-  /** Plays the word's slow clip. */
-  onPlayWord: () => void
-  /** Called after each try: whether the sound was heard, the try number and whether it was the last. */
+  /** Plays the word's clip, slowly or at normal speed. */
+  onPlayWord: (speed: 'slow' | 'normal') => void
+  /** Called after each try: whether it was heard, the try number and whether it was the last. */
   onResult?: ((heard: boolean, attempt: number, last: boolean) => void) | undefined
   onBack: () => void
   backLabel?: string
 }) {
   const l = LANGUAGES[lang]
+  const { script } = usePrefs()
   const [attempt, setAttempt] = useState(0)
   const [result, setResult] = useState<Result>('idle')
   const [heardText, setHeardText] = useState('')
   const [error, setError] = useState('')
   const [typing, setTyping] = useState(false)
   const [typed, setTyped] = useState('')
+  const [checkedText, setCheckedText] = useState('')
   const { phase, setPhase, partial, secondsLeft, start, stop } = useTranscribe({
     anonymous,
     bcp47: l.bcp47,
   })
 
+  const unitName = kind === 'sound' ? soundLabel(unit, script, l.hasReadings) : unit
+  const wordName = wordLabel(entry, script, l.hasReadings)
   const done = result === 'heard' || attempt >= tries
   const busy = phase !== 'idle' && phase !== 'recording'
+  const failedAll = done && result === 'missed'
+  const awaitingRating = typing && checkedText !== '' && !done
 
   const finish = (text: string) => {
     const heard = isHeard ? isHeard(text) : soundHeard(lang, entry, unit, text)
@@ -87,87 +127,196 @@ export function SoundDrill({
     })
   }
 
-  const submitTyped = () => {
+  const checkTyped = () => {
     const text = typed.trim()
     if (!text || done) return
     setError('')
-    finish(text)
+    setCheckedText(text)
   }
 
-  let status = ''
-  if (phase === 'recording') status = `Listening · ${secondsLeft}s left`
-  else if (phase !== 'idle') status = 'Checking'
-  else if (result === 'heard') status = `Heard ${unit}. Well done.`
-  else if (result === 'missed')
-    status = done
-      ? `Still not heard after ${tries} tries.`
-      : `Not heard yet. Try ${attempt + 1} of ${tries}.`
+  // Typed text proves nothing about a sound, so the learner says whether they said it.
+  const rate = (said: boolean) => {
+    setAttempt(tries)
+    setResult(said ? 'heard' : 'missed')
+    setHeardText('')
+    onResult?.(said, tries, true)
+  }
+
+  const status = drillStatus({
+    phase,
+    secondsLeft,
+    awaitingRating,
+    typing,
+    result,
+    done,
+    attempt,
+    tries,
+    unitName,
+    checkedText,
+  })
 
   let heardLine = ''
   if (phase === 'recording') heardLine = partial
   else if (heardText) heardLine = `Heard as: ${heardText}`
 
+  const recording = phase === 'recording'
+  let primaryLabel = 'Say the word'
+  let primaryAction = record
+  if (awaitingRating) {
+    primaryLabel = 'I said it'
+    primaryAction = () => rate(true)
+  } else if (typing) {
+    primaryLabel = 'Check the word'
+    primaryAction = checkTyped
+  } else if (recording) {
+    primaryLabel = 'Stop'
+    primaryAction = stop
+  }
+  const primaryDisabled = !awaitingRating && (done || busy || (typing && !typed.trim()))
+
   return (
-    <section className="drill" aria-label={`Drill the sound ${unit}`}>
+    <section className="drill" aria-label={`Drill the ${kind} ${unitName}`}>
       <h3>
-        Drill the sound <span lang={l.bcp47}>{unit}</span>
+        Drill the {kind} <span lang={l.bcp47}>{unitName}</span>
       </h3>
       <p className="muted small">
-        The word is <strong lang={l.bcp47}>{entry.word}</strong>
+        The word is <strong lang={l.bcp47}>{wordName}</strong>
         {entry.meaning ? ` (${entry.meaning})` : ''}. Hear it slowly, then say it alone.
       </p>
-      <div className="row drill-actions">
-        <button className="btn" onClick={onPlayWord} disabled={busy || phase === 'recording'}>
-          Hear it slowly
-        </button>
-        {!typing && (
-          <button
-            className="btn primary"
-            disabled={done || busy}
-            onClick={phase === 'recording' ? stop : record}
-          >
-            {phase === 'recording' ? 'Stop' : 'Say the word'}
-          </button>
-        )}
-        <button
-          className="btn small"
-          aria-pressed={typing}
-          disabled={done || busy || phase === 'recording'}
-          onClick={() => setTyping((t) => !t)}
-        >
-          {typing ? 'Say it aloud' : 'Type it instead'}
-        </button>
-      </div>
-      {typing && (
-        <div className="slot-row">
-          <div className="slot">
-            <textarea
-              aria-label={`Type the word in ${l.label}`}
-              lang={l.bcp47}
-              value={typed}
-              maxLength={MAX_ENGLISH_CHARS}
-              placeholder={`Type it in ${l.label}`}
-              disabled={done}
-              onChange={(e) => setTyped(e.target.value)}
-            />
-          </div>
-          <button
-            className="btn primary"
-            disabled={done || busy || !typed.trim()}
-            onClick={submitTyped}
-          >
-            Check
-          </button>
-        </div>
-      )}
+      <DrillActions
+        busy={busy}
+        recording={recording}
+        done={done}
+        typing={typing}
+        failedAll={failedAll}
+        rating={awaitingRating}
+        onNotYet={() => rate(false)}
+        primary={{ label: primaryLabel, disabled: primaryDisabled, run: primaryAction }}
+        onPlayWord={onPlayWord}
+        onToggleTyping={() => setTyping((t) => !t)}
+      />
       <StatusLine>{status}</StatusLine>
-      <p className="muted small drill-heard" lang={l.bcp47}>
-        {heardLine}
+      <DrillSlot
+        typing={typing}
+        typed={typed}
+        done={done}
+        heardLine={heardLine}
+        lang={l.bcp47}
+        label={l.label}
+        onType={setTyped}
+      />
+      <p className="muted small drill-note">
+        {failedAll && !typing
+          ? 'A short word said alone is often misheard. Compare yourself with the word instead.'
+          : ''}
       </p>
+      {typing && (
+        <WordBank
+          tokens={soundBank(lang, entry)}
+          script={script}
+          hasReadings={l.hasReadings}
+          lang={l.bcp47}
+          glue=""
+          label="Build the word from its sounds"
+          disabled={done}
+          onChange={setTyped}
+        />
+      )}
       {error && <Notice kind="error">{error}</Notice>}
       <button className="btn" onClick={onBack}>
         {backLabel}
       </button>
     </section>
+  )
+}
+
+function DrillActions({
+  busy,
+  recording,
+  done,
+  typing,
+  failedAll,
+  rating,
+  onNotYet,
+  primary,
+  onPlayWord,
+  onToggleTyping,
+}: {
+  busy: boolean
+  recording: boolean
+  done: boolean
+  typing: boolean
+  failedAll: boolean
+  /** Typed text was checked: the primary button and the last one become the self-rating. */
+  rating: boolean
+  onNotYet: () => void
+  primary: { label: string; disabled: boolean; run: () => void }
+  onPlayWord: (speed: 'slow' | 'normal') => void
+  onToggleTyping: () => void
+}) {
+  return (
+    <div className="drill-actions">
+      <button className="btn" onClick={() => onPlayWord('slow')} disabled={busy || recording}>
+        Hear it slowly
+      </button>
+      <button className="btn primary" disabled={primary.disabled} onClick={primary.run}>
+        {primary.label}
+      </button>
+      <button
+        className="btn"
+        aria-pressed={typing}
+        disabled={done || busy || recording || rating}
+        onClick={onToggleTyping}
+      >
+        {typing ? 'Say it aloud' : 'Type it instead'}
+      </button>
+      <button
+        className="btn"
+        style={{ visibility: failedAll || rating ? 'visible' : 'hidden' }}
+        disabled={!failedAll && !rating}
+        onClick={rating ? onNotYet : () => onPlayWord('normal')}
+      >
+        {rating ? 'Not yet' : 'Compare'}
+      </button>
+    </div>
+  )
+}
+
+/** One fixed box: what was heard, or the text field the learner types in. */
+function DrillSlot({
+  typing,
+  typed,
+  done,
+  heardLine,
+  lang,
+  label,
+  onType,
+}: {
+  typing: boolean
+  typed: string
+  done: boolean
+  heardLine: string
+  lang: string
+  label: string
+  onType: (text: string) => void
+}) {
+  return (
+    <div className="slot drill-slot">
+      {typing ? (
+        <textarea
+          aria-label={`Type the word in ${label}`}
+          lang={lang}
+          value={typed}
+          maxLength={MAX_ENGLISH_CHARS}
+          placeholder={`Type it in ${label}`}
+          disabled={done}
+          onChange={(e) => onType(e.target.value)}
+        />
+      ) : (
+        <p className={heardLine ? '' : 'muted'} lang={heardLine ? lang : undefined}>
+          {heardLine || 'What you say appears here.'}
+        </p>
+      )}
+    </div>
   )
 }

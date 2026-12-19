@@ -1,5 +1,6 @@
 import type { LangCode } from './languages.ts'
 import { lcsMarks, normalizeKana, scoreMatch, type MatchTarget } from './match.ts'
+import { isRomajiInput } from './romaji.ts'
 import type { GlossEntry } from './types.ts'
 
 /** A sound the speech check did not hear, and the gloss entry (word) that holds it. */
@@ -140,6 +141,8 @@ export function missedSounds(
   target: MatchTarget,
   transcript: string,
 ): MissedSound[] {
+  // Romaji says nothing about morae, so a typed answer in it is judged by word only.
+  if (lang === 'ja' && isRomajiInput(transcript)) return []
   const units = target.gloss.map((entry) => soundsOfWord(lang, entry))
   const marks =
     lang === 'ja'
@@ -193,10 +196,7 @@ export function soundHeard(
   return !misses.some((m) => m.unit === unit)
 }
 
-/** The sound to drill first: the one missed most often in this attempt, then the earliest. */
-export function weakestMiss(misses: readonly MissedSound[]): MissedSound | null {
-  const counts = new Map<string, number>()
-  for (const m of misses) counts.set(m.unit, (counts.get(m.unit) ?? 0) + 1)
-  const count = (unit: string) => counts.get(unit) ?? 0
-  return misses.toSorted((a, b) => count(b.unit) - count(a.unit))[0] ?? null
+/** The sound to drill first: the first one not heard, in reading order. */
+export function firstMiss(misses: readonly MissedSound[]): MissedSound | null {
+  return misses[0] ?? null
 }

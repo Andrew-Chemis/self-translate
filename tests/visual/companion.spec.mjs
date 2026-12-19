@@ -1,13 +1,17 @@
 import assert from 'node:assert/strict'
+import fs from 'node:fs/promises'
 import { after, before, describe, it } from 'node:test'
 import {
   LEARN_KEY,
   MOBILE,
+  OUT,
   launch,
   makeEnv,
   openExample,
   seedDue,
+  settle,
   shot,
+  watchButtons,
   wrappedButtons,
 } from './helpers.mjs'
 
@@ -49,34 +53,79 @@ describe('miss, drill, review and proof', () => {
   })
   after(async () => e.close())
 
-  it('names the sounds the speech check missed and drills the weakest one', async () => {
+  it('shows the miss in view, names the words not heard and drills the first sound', async () => {
     await openExample(e)
     await record(e)
-    e.state.ws.final = '窓際の'
+    await shot(e, 'attempt-recorded')
+    const recordedShot = await fs.readFile(`${OUT}attempt-recorded.png`)
+    e.state.ws.final = '私は猫犬が好きです'
     await e.page.getByRole('button', { name: 'Check', exact: true }).click()
-    await e.page.getByText('Heard as').waitFor()
-    await e.page.getByText("Sounds the speech check didn't hear").waitFor()
+    await e.page.getByRole('heading', { name: 'What the check heard' }).waitFor()
+    await settle(e.page)
+    const dockStatus = await e.page.locator('.dock .status-line').innerText()
+    assert.match(dockStatus, /Heard 7 of 8 words\. Not heard: と/)
+    assert.match(await e.page.locator('.not-heard').innerText(), /Not heard: と/)
+    assert.equal(
+      await e.page.evaluate(() => document.activeElement?.textContent),
+      'What the check heard',
+    )
+    const top = await e.page.getByRole('heading', { name: 'What the check heard' }).boundingBox()
+    assert.ok(top && top.y >= 0 && top.y < 300, `the result starts at ${top?.y}`)
     await e.page.getByText('Progress saved.').waitFor()
-    assert.equal(await e.page.getByText(/pronunciation score/i).count(), 0)
+    assert.equal(await e.page.getByText(/pronunciation score|weakest sound/i).count(), 0)
     await shot(e, 'companion-missed-sounds')
-    await e.page.getByRole('button', { name: 'Drill the weakest sound' }).click()
-    await e.page.getByRole('heading', { name: /Drill the sound/ }).waitFor()
+    assert.notDeepEqual(await fs.readFile(`${OUT}companion-missed-sounds.png`), recordedShot)
+    await e.page.getByRole('button', { name: 'Drill the first sound not heard' }).click()
+    const drill = e.page.locator('.drill')
+    await drill.getByRole('heading', { name: /Drill the sound/ }).waitFor()
+    const button = await e.page
+      .getByRole('button', { name: 'Drill the first sound not heard' })
+      .boundingBox()
+    const opened = await drill.boundingBox()
+    assert.ok(
+      opened.y > button.y && opened.y - (button.y + button.height) < 40,
+      'the drill opens under its button',
+    )
     await e.page.getByRole('button', { name: 'Hear it slowly' }).click()
-    await e.page.getByRole('button', { name: 'Type it instead' }).last().click()
-    await e.page.locator('.drill textarea').fill('窓際の席をお願いします')
-    await e.page.locator('.drill').getByRole('button', { name: 'Check', exact: true }).click()
-    await e.page.getByText(/Heard .*Well done|Not heard yet/).waitFor()
+    const still = await watchButtons(e.page, { scope: '.drill-actions' })
+    await e.page.getByRole('button', { name: 'Type it instead' }).click()
+    await e.page.locator('.drill textarea').fill('と')
+    await e.page.getByRole('button', { name: 'Check the word' }).click()
+    await e.page.getByRole('button', { name: 'I said it' }).click()
+    await e.page.getByText('Marked as said.').waitFor()
+    const watched = await still()
+    assert.deepEqual(watched.bad, [], 'typing and rating move no drill control')
     await shot(e, 'companion-drill')
     await controlsFit(e)
     await e.page.getByRole('button', { name: 'Back to the full phrase' }).click()
     await e.page.getByText('Now record the whole phrase again.').waitFor()
+    e.state.ws.final = '私は猫と犬が好きです'
+    await e.page.getByRole('button', { name: 'Record again' }).click()
+    await e.page.getByText('Recording ·').waitFor()
+    await e.page.waitForTimeout(500)
+    await e.page.getByRole('button', { name: 'Stop' }).click()
+    await e.page.getByRole('button', { name: 'Check', exact: true }).click()
+    await e.page.getByText('Before: 7 of 8 words. Now: 8 of 8.').waitFor()
     const data = await learned(e.page)
     assert.deepEqual(
       data.attempts.map((a) => a.mode),
-      ['full', 'drill'],
+      ['full', 'drill', 'full'],
     )
     assert.ok(Object.keys(data.states).length > 3)
     assert.equal(data.attempts[0].phrase_key, data.deck[0].key)
+  })
+
+  it('offers a build up when the attempt stopped early', async () => {
+    await openExample(e)
+    await record(e)
+    e.state.ws.final = '私は猫と'
+    await e.page.getByRole('button', { name: 'Check', exact: true }).click()
+    await e.page.getByRole('heading', { name: 'What the check heard' }).waitFor()
+    await e.page.getByRole('button', { name: /^Build up from / }).waitFor()
+    assert.equal(
+      await e.page.getByRole('button', { name: 'Drill the first sound not heard' }).count(),
+      0,
+    )
   })
 
   it('leads the daily session with due parts, counts the streak and sums up in three lines', async () => {
@@ -92,8 +141,9 @@ describe('miss, drill, review and proof', () => {
       if (await e.page.locator('.today-item').count()) {
         await e.page.getByRole('button', { name: 'Type it instead' }).click()
         await e.page.locator('.drill textarea').fill('はじめまして')
-        await e.page.locator('.drill').getByRole('button', { name: 'Check', exact: true }).click()
-        await e.page.getByText(/Heard .*Well done|Still not heard/).waitFor()
+        await e.page.getByRole('button', { name: 'Check the word' }).click()
+        await e.page.getByRole('button', { name: 'I said it' }).click()
+        await e.page.getByText('Marked as said.').waitFor()
         await e.page.getByRole('button', { name: 'Next item' }).click()
       } else {
         await e.page.getByRole('button', { name: 'Next item' }).click()

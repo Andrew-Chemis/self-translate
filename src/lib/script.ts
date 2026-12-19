@@ -1,4 +1,5 @@
 import { locateWords } from '../../shared/align.ts'
+import { moraRomaji } from '../../shared/romaji.ts'
 import type { GlossEntry } from '../../shared/types.ts'
 
 /** Japanese writing: kanji as written, kana readings, or romaji. */
@@ -146,4 +147,23 @@ export function chunkForms(
     if (form !== headline && !others.includes(form)) others.push(form)
   }
   return { headline, others }
+}
+
+/** One Japanese sound in the chosen script: じ (ji) for kanji, じ for kana, ji for romaji. */
+export function soundLabel(unit: string, script: Script, hasReadings: boolean): string {
+  if (!hasReadings) return unit
+  const romaji = moraRomaji(unit)
+  if (script === 'kana') return unit
+  return script === 'romaji' ? romaji : `${unit} (${romaji})`
+}
+
+/** One word with the forms the chosen script keeps: 席 (せき, seki), せき (seki) or seki. */
+export function wordLabel(entry: Readable, script: Script, hasReadings: boolean): string {
+  if (!hasReadings) return entry.word
+  const head = displayWord(entry, script)
+  if (script === 'romaji') return head
+  const rest = otherForms(entry, script).filter((f) =>
+    script === 'kanji' ? true : /^[a-z\s-]+$/i.test(f),
+  )
+  return rest.length > 0 ? `${head} (${rest.join(', ')})` : head
 }

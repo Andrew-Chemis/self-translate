@@ -215,3 +215,19 @@ export function scoreMatch(lang: LangCode, target: MatchTarget, transcript: stri
     ? matchJapanese(target.gloss, transcript)
     : matchSpanish(target.natural, transcript)
 }
+
+/** The target words the transcript did not cover, in order. */
+export function notHeardWords(words: readonly MatchedWord[]): string[] {
+  return words.filter((w) => w.matched === false).map((w) => w.text)
+}
+
+/**
+ * The index of the first missed word when every missed word comes after every heard one, which is
+ * what an attempt that stopped early looks like; -1 when nothing was heard, nothing was missed or
+ * a miss sits before a heard word.
+ */
+export function trailingMissFrom(words: readonly MatchedWord[]): number {
+  const firstMiss = words.findIndex((w) => w.matched === false)
+  const lastHit = words.findLastIndex((w) => w.matched === true)
+  return firstMiss >= 0 && lastHit >= 0 && lastHit < firstMiss ? firstMiss : -1
+}

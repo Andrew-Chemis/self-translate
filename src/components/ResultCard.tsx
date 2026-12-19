@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
 import type { GlossEntry, Timings, Translation } from '../../shared/types.ts'
-import type { BuildState } from '../lib/buildup.ts'
+import { buildStatus, type BuildState } from '../lib/buildup.ts'
 import { arrowTarget } from '../lib/keys.ts'
 import { usePlayback, type Playback } from '../lib/playback.ts'
 import {
@@ -303,13 +303,6 @@ function OtherForms({ forms, bcp47 }: { forms: string[]; bcp47: string }) {
   ))
 }
 
-function buildStatus(build: BuildState | null, buildDone: boolean): string {
-  if (build) {
-    return `Step ${build.step + 1} of ${build.total} · ${build.phase === 'listen' ? 'Listen' : 'Your turn'}`
-  }
-  return buildDone ? 'Finished. Now say the whole sentence.' : ''
-}
-
 function SentenceView({
   playback,
   translation,
@@ -452,11 +445,11 @@ function ChunkList({
               <span className="chunk-target" lang={tag}>
                 {forms.headline}
               </span>
-              {forms.others.length > 0 && (
-                <span className="chunk-other muted small">
-                  <OtherForms forms={forms.others} bcp47={lang.bcp47} />
+              {forms.others.map((form) => (
+                <span key={form} className="chunk-other muted small">
+                  <OtherForms forms={[form]} bcp47={lang.bcp47} />
                 </span>
-              )}
+              ))}
               <span className="chunk-literal" lang="en">
                 {c.entries.map((e) => e.entry.meaning).join(' ')}
               </span>

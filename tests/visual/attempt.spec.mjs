@@ -120,7 +120,7 @@ for (const size of [MOBILE, { ...MOBILE, w: 320, h: 640 }]) {
       )
       if (size.w === MOBILE.w) await shot(e, 'attempt-checking')
       await e.page.getByText('Heard as').waitFor()
-      assert.equal(await status(), '')
+      assert.match(await status(), /^Heard \d+ of \d+ words\./)
       assert.deepEqual(await boxes(e), rest, 'unchanged after')
       assert.deepEqual(await wrappedButtons(e.page), [])
     })

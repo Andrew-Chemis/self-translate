@@ -1,6 +1,7 @@
 import type { LangCode } from './languages.ts'
 import type { MatchTarget } from './match.ts'
 import { missedSounds, soundsOfWord } from './sounds.ts'
+import { scoreTyped } from './typed.ts'
 import type { GlossEntry } from './types.ts'
 
 export type PartKind = 'sound' | 'word' | 'pattern'
@@ -97,14 +98,33 @@ export interface AttemptParts {
 /**
  * Which parts one transcript covered. A sound is missed when any copy of it was missed; a word is
  * missed when any of its sounds was. The speech engine returns words, so this is "not in what it
- * wrote down", never a pronunciation grade.
+ * wrote down", never a pronunciation grade. Typed text says nothing about sounds, so `typed`
+ * judges the words only.
  */
 export function attemptParts(
   lang: LangCode,
   target: MatchTarget,
   transcript: string,
+  { typed = false }: { typed?: boolean } = {},
 ): AttemptParts {
   const all = partsOfPhrase(lang, target)
+  const wordParts = all.filter((p) => p.kind === 'word')
+  if (typed) {
+    const marks = scoreTyped(lang, target, transcript).words
+    const missedWords =
+      lang === 'ja'
+        ? new Set(marks.flatMap((w, i) => (w.matched === false ? [i] : [])))
+        : new Set(missedSounds(lang, target, transcript).map((m) => m.wordIndex))
+    const missedIds = new Set(
+      wordParts.filter((p) => missedWords.has(p.wordIndex)).map((p) => p.id),
+    )
+    const parts = uniqueParts(wordParts)
+    return {
+      parts,
+      missedIds: [...missedIds],
+      heardIds: parts.map((p) => p.id).filter((id) => !missedIds.has(id)),
+    }
+  }
   const misses = missedSounds(lang, target, transcript)
   const missedWords = new Set(misses.map((m) => m.wordIndex))
   const missedSoundIds = new Set(misses.map((m) => partId(lang, 'sound', m.unit)))

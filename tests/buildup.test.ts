@@ -24,6 +24,13 @@ describe('buildUpSteps', () => {
     ])
   })
 
+  it('stops at the first chunk the learner missed', () => {
+    expect(buildUpSteps(chunks, 1, 1).map((s) => [s.from, s.to])).toEqual([
+      [2, 2],
+      [1, 2],
+    ])
+  })
+
   it('pauses 1.5 times the span plus 600 ms', () => {
     expect(buildUpSteps(chunks).map((s) => s.pauseMs)).toEqual([1500, 2250, 3000])
   })

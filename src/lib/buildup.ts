@@ -13,12 +13,12 @@ interface BuildStep {
   pauseMs: number
 }
 
-/** Back-chaining: the last chunk, then the last two, and so on to the whole sentence. */
-export function buildUpSteps(chunks: ReadonlyArray<Span>, rate = 1): BuildStep[] {
+/** Back-chaining: the last chunk, then the last two, and so on to the whole sentence, or down to chunk `minFrom`. */
+export function buildUpSteps(chunks: ReadonlyArray<Span>, rate = 1, minFrom = 0): BuildStep[] {
   const last = chunks[chunks.length - 1]
   if (!last) return []
   const steps: BuildStep[] = []
-  for (let from = chunks.length - 1; from >= 0; from--) {
+  for (let from = chunks.length - 1; from >= minFrom; from--) {
     const first = chunks[from] as Span
     const span = { startMs: first.startMs, endMs: last.endMs }
     steps.push({
@@ -126,4 +126,12 @@ export async function runBuildUp(opts: {
   }
   onStep(null)
   return 'stopped'
+}
+
+/** The step cue shown while Build up runs, and the line that follows a finished run. */
+export function buildStatus(build: BuildState | null, buildDone: boolean): string {
+  if (build) {
+    return `Step ${build.step + 1} of ${build.total} · ${build.phase === 'listen' ? 'Listen' : 'Your turn'}`
+  }
+  return buildDone ? 'Finished. Now say the whole sentence.' : ''
 }

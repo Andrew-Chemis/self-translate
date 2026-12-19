@@ -3,7 +3,13 @@ import { spanAt } from '../../shared/align.ts'
 import type { LangCode } from '../../shared/languages.ts'
 import type { Timings, Translation } from '../../shared/types.ts'
 import { PhraseAudio, audioErrorMessage } from '../lib/audio.ts'
-import { Canceller, buildUpSteps, runBuildUp, type BuildState } from '../lib/buildup.ts'
+import {
+  Canceller,
+  buildStatus,
+  buildUpSteps,
+  runBuildUp,
+  type BuildState,
+} from '../lib/buildup.ts'
 import { createPlayback } from '../lib/playback.ts'
 import { usePrefs } from '../lib/prefs.tsx'
 import { useLatest } from '../lib/useLatest.ts'
@@ -167,9 +173,9 @@ export function PhraseSession(props: PhraseSessionProps) {
     }
   }
 
-  const startBuild = () => {
+  const startBuild = (minFrom = 0) => {
     const player = audio()
-    const steps = timings ? buildUpSteps(timings.chunks, speedRate(speedRef.current)) : []
+    const steps = timings ? buildUpSteps(timings.chunks, speedRate(speedRef.current), minFrom) : []
     if (steps.length === 0) return
     endBuild()
     playback.set({ playing: false })
@@ -232,7 +238,7 @@ export function PhraseSession(props: PhraseSessionProps) {
             state: hasSteps ? build : null,
             done: buildDone,
             manual: manualBuild,
-            onStart: startBuild,
+            onStart: () => startBuild(),
             onStop: stopBuild,
             onManual: setManualBuild,
             onRepeatStep: () => cancelRef.current?.again(),
@@ -248,6 +254,8 @@ export function PhraseSession(props: PhraseSessionProps) {
               getRate={() => speedRate(speedRef.current)}
               onCompare={practiced}
               dock={!reviewMode}
+              buildCue={build ? buildStatus(build, false) : ''}
+              {...(hasSteps ? { onBuildFrom: startBuild } : {})}
               check={{
                 lang: props.targetLang,
                 target: props.translation,
