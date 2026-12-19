@@ -156,4 +156,27 @@ describe('migrations', () => {
       )
     })
   })
+
+  it('saves part states and daily sessions through invoker functions, not a key-column upsert', () => {
+    for (const fn of [
+      'save_part_states\\(jsonb\\)',
+      'save_daily_session\\(date, integer, integer, integer, boolean\\)',
+    ]) {
+      expect(all).toMatch(new RegExp(`grant execute on function public\\.${fn} to authenticated`))
+    }
+    const defs = all.split(/create (?:or replace )?function /)
+    for (const name of ['save_part_states', 'save_daily_session']) {
+      const def = defs.find((d) => d.startsWith(`public.${name}(`)) ?? ''
+      expect(def, name).not.toMatch(/security definer/)
+      expect(def, name).not.toMatch(/set (part_id|owner_id|day) =/)
+    }
+  })
+
+  it('keeps client text out of the shared parts catalog', () => {
+    const def =
+      all
+        .split(/create (?:or replace )?function /)
+        .find((d) => d.startsWith('public.register_phrase_parts(')) ?? ''
+    expect(def).toMatch(/insert into public\.parts \(id, lang, kind, surface\)/)
+  })
 })
