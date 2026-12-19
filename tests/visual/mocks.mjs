@@ -168,6 +168,8 @@ export async function makeEnv({
     phrasesCalls: [],
     exampleCalls: [],
     checkCalls: 0,
+    proofCalls: [],
+    proofError: null,
     exampleError: null,
     checkError: null,
     checkResult: null,
@@ -300,6 +302,25 @@ export async function makeEnv({
         note: 'Natural and polite. A native speaker might also say 窓側の席で.',
       },
     )
+  })
+
+  await page.route('**/api/proof/turn', async (r) => {
+    const b = r.request().postDataJSON()
+    state.proofCalls.push(b)
+    if (state.proofError) {
+      const [s, m, c] = state.proofError
+      return json(r, apiError(c, m), s)
+    }
+    const learner = b.turns.filter((t) => t.who === 'learner').length + (b.reply ? 1 : 0)
+    json(r, {
+      line: learner >= 3 ? 'ありがとうございました。' : 'いらっしゃいませ。',
+      audio_mp3: MP3,
+      voice_id: 'Kazuha',
+      timings: null,
+      used: b.reply && b.parts[0] ? [b.parts[0].id] : [],
+      missed: b.reply && b.parts[1] ? [b.parts[1].id] : [],
+      final: learner >= 3,
+    })
   })
 
   // ---- backend: auth + data (same origin, so no CORS)

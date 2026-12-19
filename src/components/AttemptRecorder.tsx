@@ -289,6 +289,10 @@ export function AttemptRecorder({
     )
   }
 
+  const misses = heard.status === 'done' ? heard.misses : []
+  const weakest = weakestMiss(misses)
+  const missedUnits = [...new Set(misses.map((m) => m.unit))].join(' ')
+
   const status = statusText(state, comparing, heard.status === 'checking')
 
   return (
@@ -337,6 +341,25 @@ export function AttemptRecorder({
         </div>
         <StatusLine>{status}</StatusLine>
       </Dock>
+      {check && (
+        <div className="missed-sounds">
+          <button
+            className="btn"
+            disabled={!weakest || drill !== null}
+            onClick={() => setDrill(weakest)}
+          >
+            Drill the weakest sound
+          </button>
+          <p>
+            {weakest && (
+              <>
+                Sounds the speech check didn&apos;t hear:{' '}
+                <strong lang={LANGUAGES[check.lang].bcp47}>{missedUnits}</strong>
+              </>
+            )}
+          </p>
+        </div>
+      )}
       {error && <Notice kind="error">{error}</Notice>}
       <div aria-live="polite">
         {heard.status === 'failed' && (
@@ -349,11 +372,8 @@ export function AttemptRecorder({
             heard={heard.heard}
             match={heard.match}
             lang={LANGUAGES[check?.lang ?? 'ja'].bcp47}
-            misses={heard.misses}
-            drilling={drill !== null}
             afterDrill={backFromDrill}
             saved={saved}
-            onDrill={() => setDrill(weakestMiss(heard.misses))}
           />
         )}
         {heard.status === 'done' && drill && check && (
@@ -382,22 +402,15 @@ function HeardAs({
   heard,
   match,
   lang,
-  misses,
-  drilling,
   afterDrill,
   saved,
-  onDrill,
 }: {
   heard: string
   match: MatchResult
   lang: string
-  misses: readonly MissedSound[]
-  drilling: boolean
   afterDrill: boolean
   saved: string
-  onDrill: () => void
 }) {
-  const weakest = weakestMiss(misses)
   return (
     <div className="heard">
       <p>
@@ -407,17 +420,6 @@ function HeardAs({
         Words recognised: <strong>{wordPercent(match.words)}%</strong>
       </p>
       <WordMarks words={match.words} lang={lang} showMisses />
-      {weakest && (
-        <div className="missed-sounds">
-          <p>
-            Sounds the speech check didn&apos;t hear:{' '}
-            <strong lang={lang}>{[...new Set(misses.map((m) => m.unit))].join(' ')}</strong>
-          </p>
-          <button className="btn" disabled={drilling} onClick={onDrill}>
-            Drill {weakest.unit}
-          </button>
-        </div>
-      )}
       <p className="muted small saved-note">{saved}</p>
       {afterDrill && <p>Now record the whole phrase again.</p>}
       <p className="muted small">

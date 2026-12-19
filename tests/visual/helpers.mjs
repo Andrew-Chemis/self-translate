@@ -1,5 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { partsOfPhrase } from '../../shared/parts.ts'
+import { build } from '../fixtures/phrases.ts'
 import { launch, makeEnv, settle } from './mocks.mjs'
 
 /** Screenshots go to an ignored folder; the geometric assertions are the gate. */
@@ -125,4 +127,47 @@ export async function watchButtons(page, { scope = 'body', skip = 'footer *' } =
       w.on = false
       return { controls: w.base.length, frames: w.frames, bad: w.bad }
     })()`)
+}
+
+export const LEARN_KEY = 'self-translate.learn.v1'
+
+/** A visitor's saved progress: one sample phrase in the deck and every one of its parts due, two of them failing often. */
+export async function seedDue(page) {
+  const b = build('Nice to meet you.', 'ja')
+  const past = new Date(Date.now() - 3_600_000).toISOString()
+  const data = {
+    parts: {},
+    states: {},
+    attempts: [],
+    sessions: {},
+    proofs: [],
+    deck: [
+      {
+        key: 'b-nice-to-meet-you',
+        lang: 'ja',
+        english: 'Nice to meet you.',
+        translation: { natural: b.natural, literal: b.literal, gloss: b.gloss },
+        timings: b.timings,
+      },
+    ],
+  }
+  partsOfPhrase('ja', b).forEach((p, i) => {
+    const { position: _position, wordIndex: _wordIndex, ...part } = p
+    data.parts[p.id] = part
+    data.states[p.id] = {
+      part_id: p.id,
+      stability: 1,
+      difficulty: 5,
+      due_at: past,
+      reps: 3,
+      lapses: i % 3,
+      state: 2,
+      learning_steps: 0,
+      scheduled_days: 1,
+      last_review_at: past,
+    }
+  })
+  await page.evaluate(
+    `localStorage.setItem(${JSON.stringify(LEARN_KEY)}, ${JSON.stringify(JSON.stringify(data))})`,
+  )
 }

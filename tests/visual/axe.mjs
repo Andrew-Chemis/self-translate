@@ -1,7 +1,7 @@
 // axe-core (wcag2a, wcag2aa, wcag21a, wcag21aa, best-practice, plus wcag2aaa contrast) over the app states, shared by the screenshot suite and `pnpm grade`.
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { openExample, settle } from './helpers.mjs'
+import { openExample, seedDue, settle } from './helpers.mjs'
 
 const require = createRequire(import.meta.url)
 let source = null
@@ -52,6 +52,38 @@ export const STATES = [
       await e.page.getByRole('heading', { name: 'Privacy and help' }).waitFor()
     },
     false,
+  ],
+  [
+    'today-empty',
+    async (e) => {
+      await e.go('/')
+      await e.page.getByRole('button', { name: 'Today', exact: true }).click()
+      await e.page.getByText('No sounds are due').waitFor()
+    },
+    false,
+  ],
+  [
+    'today-session',
+    async (e) => {
+      await e.go('/')
+      await seedDue(e.page)
+      await e.page.getByRole('button', { name: 'Today', exact: true }).click()
+      await e.page.getByRole('button', { name: "Start today's session" }).click()
+      await e.page.getByRole('button', { name: 'Hear it slowly' }).waitFor()
+    },
+    true,
+  ],
+  [
+    'proof',
+    async (e) => {
+      await e.go('/')
+      await seedDue(e.page)
+      await e.page.getByRole('button', { name: 'Today', exact: true }).click()
+      await e.page.getByRole('button', { name: 'Try a proof now' }).click()
+      await e.page.getByRole('button', { name: 'Start the conversation' }).click()
+      await e.page.getByRole('button', { name: 'Say your reply' }).waitFor()
+    },
+    true,
   ],
   [
     'sign-in',

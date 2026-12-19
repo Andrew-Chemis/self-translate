@@ -1451,3 +1451,7 @@ table.costs tr.total td {
 .today-item {
   margin-top: 12px;
 }
+.missed-sounds p {
+  margin-top: 8px;
+  min-height: 1.5em;
+}
