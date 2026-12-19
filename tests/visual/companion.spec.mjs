@@ -211,7 +211,7 @@ describe('miss, drill, review and proof', () => {
     await e.page.getByText('Kept on this device.').waitFor()
     assert.match(
       await e.page.locator('.today-streak').innerText(),
-      /^0-day streak\. A day counts when you finish the session, however short\./,
+      /^Start your streak today\. A day counts when you finish the session, however short\./,
     )
     await e.page.getByRole('button', { name: "Start today's session" }).click()
     await e.page.getByRole('button', { name: 'Hear it slowly' }).waitFor()

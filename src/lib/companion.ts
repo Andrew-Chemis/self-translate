@@ -34,6 +34,10 @@ export interface FeedbackInput {
   nextDue: { partId: string; at: string } | null
   /** This week's proof has not been taken. */
   proofToDo: boolean
+  /** The sounds tracked so far, for the first session's baseline. */
+  soundCount?: number
+  /** No earlier day has a finished session. */
+  firstSession?: boolean
   now: Date
 }
 
@@ -95,16 +99,25 @@ export function sessionFeedback(input: FeedbackInput): Feedback {
   const improved =
     fixed.length > 0
       ? `The check now hears ${fixed.slice(0, 3).map(name).join(', ')}.`
-      : 'Nothing has changed yet; this session sets the baseline.'
+      : baseline(input)
   const worst = failing[0]
   const fails = worst
     ? `${capital(name(worst[0]))} was not heard ${worst[1]} ${worst[1] === 1 ? 'time' : 'times'} in this session.`
-    : 'Everything in the latest try of each phrase was heard.'
+    : 'nothing.'
   let next = 'practice a new phrase on Try it.'
   if (proofToDo) next = "this week's proof is waiting."
   else if (nextDue)
     next = `${capital(name(nextDue.partId))} comes back ${describeDue(nextDue.at, now)}.`
   return { improved, fails, next, proofNext: proofToDo }
+}
+
+/** With nothing fixed, a first session says what it set; a later one says the review goes on. */
+function baseline({ firstSession = false, soundCount = 0 }: FeedbackInput): string {
+  if (!firstSession) return 'no sound moved up today, so the same ones stay in review.'
+  const n = soundCount
+  return n > 0
+    ? `Baseline set: ${n} ${n === 1 ? 'sound' : 'sounds'} to track from here.`
+    : 'Baseline set; the sounds you practice are tracked from here.'
 }
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
@@ -119,7 +132,13 @@ export interface PartsTally {
 const REVIEW_STATE = 2
 const RELEARNING_STATE = 3
 
-/** The sounds in the deck by FSRS state: steady once in review, not heard yet after a lapse, else learning. */
+/** Stability, in days, from which a part that has lapsed counts as steady again. */
+const STEADY_DAYS = 7
+
+/**
+ * The sounds in the deck by FSRS state: steady once in review with no lapse (or a lapse long
+ * recovered), not heard yet after a lapse that has not recovered, else learning.
+ */
 export function soundsTally(
   records: ReadonlyArray<{ part: { kind: string }; state: PartState }>,
 ): PartsTally {
@@ -127,9 +146,10 @@ export function soundsTally(
   for (const { part, state } of records) {
     if (part.kind !== 'sound') continue
     tally.total += 1
-    if (state.state === RELEARNING_STATE || (state.lapses > 0 && state.state !== REVIEW_STATE)) {
-      tally.notHeard += 1
-    } else if (state.state === REVIEW_STATE) tally.steady += 1
+    const steady =
+      state.state === REVIEW_STATE && (state.lapses === 0 || state.stability >= STEADY_DAYS)
+    if (steady) tally.steady += 1
+    else if (state.state === RELEARNING_STATE || state.lapses > 0) tally.notHeard += 1
     else tally.learning += 1
   }
   return tally

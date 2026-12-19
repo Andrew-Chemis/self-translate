@@ -40,6 +40,27 @@ describe('lcsMarks', () => {
 })
 
 describe('Japanese match', () => {
+  it('does not tick a particle that only matches a character inside another word', () => {
+    const target = {
+      natural: '私は猫と犬が好きです',
+      gloss: [
+        gloss('私', 0, { reading: 'わたし' }),
+        gloss('は', 0, { reading: 'は' }),
+        gloss('猫', 1, { reading: 'ねこ' }),
+        gloss('と', 1, { reading: 'と' }),
+        gloss('犬', 1, { reading: 'いぬ' }),
+        gloss('が', 2, { reading: 'が' }),
+        gloss('好き', 2, { reading: 'すき' }),
+        gloss('です', 2, { reading: 'です' }),
+      ],
+    }
+    const wrong = scoreMatch('ja', target, 'こんにちは')
+    expect(wrong.words.filter((w) => w.matched).length).toBe(0)
+    const right = scoreMatch('ja', target, '私は猫と犬が好きです')
+    expect(right.words.every((w) => w.matched)).toBe(true)
+    expect(right.percent).toBe(100)
+  })
+
   it('accepts a different form for each word in one transcript, from the same alignment', () => {
     const target = {
       natural: '今日駅',

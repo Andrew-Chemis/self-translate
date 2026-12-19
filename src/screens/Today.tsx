@@ -310,10 +310,17 @@ export function Today({
     async (latest: ProofRecord | null) => {
       const now = new Date()
       const since = startOfDay(now).toISOString()
-      const attempts = await store.attempts(since, lang)
+      const [attempts, days, every] = await Promise.all([
+        store.attempts(since, lang),
+        store.finishedDays(),
+        store.due(lang, new Date(now.getTime() + TEN_YEARS_MS), 500),
+      ])
+      const today = localDay(now)
       setFeedback(
         sessionFeedback({
           attempts,
+          soundCount: soundsTally(every).total,
+          firstSession: days.every((day) => day === today),
           name: describePartId,
           nextDue: nextDue.current,
           proofToDo: !latest || latest.week_start !== weekStart(now),
@@ -440,7 +447,7 @@ export function Today({
       <section className="card today">
         <h2>Today in {label}</h2>
         <p className="today-streak">
-          <strong>{streak}-day streak.</strong>{' '}
+          <strong>{streak > 0 ? `${streak}-day streak.` : 'Start your streak today.'}</strong>{' '}
           <span className="muted small">
             A day counts when you finish the session, however short.
           </span>

@@ -47,7 +47,7 @@ describe('sessionFeedback', () => {
       now,
     })
     expect(f.improved).toBe('The check now hears the sound つ.')
-    expect(f.fails).toBe('Everything in the latest try of each phrase was heard.')
+    expect(f.fails).toBe('nothing.')
     expect(f.next).toBe('The sound つ comes back in 10 minutes.')
   })
 
@@ -59,10 +59,23 @@ describe('sessionFeedback', () => {
       proofToDo: true,
       now,
     })
-    expect(f.improved).toContain('baseline')
+    expect(f.improved).toBe('no sound moved up today, so the same ones stay in review.')
     expect(f.fails).toBe('The sound ず was not heard 2 times in this session.')
     expect(f.next).toBe("this week's proof is waiting.")
     expect(f.proofNext).toBe(true)
+  })
+
+  it('sets a baseline in a first session', () => {
+    const f = sessionFeedback({
+      attempts: [attempt('full', ['ja:s:ず'])],
+      name,
+      nextDue: null,
+      proofToDo: false,
+      firstSession: true,
+      soundCount: 6,
+      now,
+    })
+    expect(f.improved).toBe('Baseline set: 6 sounds to track from here.')
   })
 
   it('falls back to a new phrase when nothing is scheduled', () => {
@@ -74,7 +87,7 @@ describe('sessionFeedback', () => {
 describe('soundsTally', () => {
   const rec = (kind: string, state: number, lapses: number) => ({
     part: { kind },
-    state: { state, lapses } as never,
+    state: { state, lapses, stability: 1 } as never,
   })
   it('counts sounds only, by FSRS state and lapses', () => {
     const t = soundsTally([
@@ -85,6 +98,6 @@ describe('soundsTally', () => {
       rec('sound', 1, 2),
       rec('word', 2, 0),
     ])
-    expect(t).toEqual({ total: 5, steady: 2, learning: 1, notHeard: 2 })
+    expect(t).toEqual({ total: 5, steady: 1, learning: 1, notHeard: 3 })
   })
 })

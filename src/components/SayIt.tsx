@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { wordPercent } from '../../shared/match.ts'
 import { firstChunkHint, reviewGradeFor, type SayItGrade } from '../../shared/grade.ts'
 import { LANGUAGES, MAX_ENGLISH_CHARS, type LangCode } from '../../shared/languages.ts'
 import { missedSounds } from '../../shared/sounds.ts'
@@ -330,7 +329,8 @@ function Graded({
     () => (source === 'voice' ? missedSounds(lang, translation, outcome.heard) : []),
     [source, lang, translation, outcome.heard],
   )
-  const percent = wordPercent(match.words)
+  const totalCount = match.words.filter((w) => w.matched !== null).length
+  const heardCount = match.words.filter((w) => w.matched).length
   // The heading already states the meaning when the check agrees with it.
   const meaningRepeatsGrade = check !== null && VERDICT_GRADE[check.verdict] === grade
   return (
@@ -348,12 +348,11 @@ function Graded({
             <dd lang="en">{check.back_translation}</dd>
           </>
         )}
-        <dt>Words recognised</dt>
-        <dd className="num">{percent}%</dd>
+        <dt>Words heard</dt>
+        <dd className="num">
+          {heardCount} of {totalCount}
+        </dd>
       </dl>
-      <div className="meter" aria-hidden="true">
-        <i style={{ width: `${percent}%` }} />
-      </div>
       {check?.note && <p className="muted small">{check.note}</p>}
       <WordMarks
         words={match.words}

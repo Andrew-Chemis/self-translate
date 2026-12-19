@@ -344,12 +344,13 @@ export async function makeEnv({
       const [s, m, c] = state.checkError
       return json(r, apiError(c, m), s)
     }
+    // What the learner "said" is the prompt itself unless a test sets another reading.
     json(
       r,
       state.checkResult ?? {
-        back_translation: 'I would like a seat by the window, please.',
+        back_translation: r.request().postDataJSON().english,
         verdict: 'correct',
-        note: 'Natural and polite. A native speaker might also say 窓側の席で.',
+        note: 'Natural and polite.',
       },
     )
   })

@@ -150,6 +150,7 @@ function matchJapanese(gloss: readonly GlossEntry[], transcript: string): MatchR
   }
 
   const out: MatchedWord[] = []
+  const hits: number[] = []
   let common = 0
   let length = 0
   let t = 0
@@ -181,9 +182,38 @@ function matchJapanese(gloss: readonly GlossEntry[], transcript: string): MatchR
     }
     common += hit
     length += chars.length
+    hits[i] = hit
     out.push({ text: entry.word, matched: hit === chars.length })
   })
+  common -= unanchored(out, hits, words)
   return { percent: percentOf(common, length, m), words: out }
+}
+
+/**
+ * A one-character word (a particle such as は) is found by the alignment in any word of the
+ * transcript that holds the same character, as the は of こんにちは. It counts as heard only when
+ * a neighbouring word was heard too. Returns the characters taken back from the common count.
+ */
+function unanchored(
+  out: MatchedWord[],
+  hits: readonly number[],
+  spelled: readonly string[][][],
+): number {
+  const comparable = out.flatMap((w, i) => (w.matched === null ? [] : [i]))
+  if (comparable.length < 2) return 0
+  const heardBefore = out.map((w) => w.matched === true)
+  let taken = 0
+  comparable.forEach((i, k) => {
+    const single = (spelled[i] ?? []).every((form) => form.length === 1)
+    if (!single || !heardBefore[i]) return
+    const near = [comparable[k - 1], comparable[k + 1]].some(
+      (n) => n !== undefined && heardBefore[n],
+    )
+    if (near) return
+    ;(out[i] as MatchedWord).matched = false
+    taken += hits[i] ?? 0
+  })
+  return taken
 }
 
 /** Spanish: whole words, compared with accents and case removed. */
