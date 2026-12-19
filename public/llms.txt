@@ -1,6 +1,6 @@
 # Self-translate
 
-> Self-translate teaches Japanese and Spanish from your own sentences. Say or type an English sentence, hear it back three ways (natural, literal word order, word by word), slow it down, build it up and say it back. Try it needs no account and no microphone.
+> Self-translate teaches Japanese and Spanish from your own sentences. Say or type an English sentence, hear it back three ways (natural, literal word order, word by word), slow it down, build it up and say it back. When a check misses, it names the words not heard and offers a drill, then brings them back on Today and in a weekly proof. It shows what a speech engine heard, never a grade. Try it needs no account and no microphone.
 
 It is a phone-first web app on AWS Amplify Gen 3, built for the AWS "Amplify Your Ideas" competition (#AWSAmplifyCompetition, category #daily-life-enhancement). The source is MIT licensed. Every cost figure is an estimate from server/costs.ts, not a measurement.
 

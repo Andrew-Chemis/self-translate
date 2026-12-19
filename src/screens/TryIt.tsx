@@ -124,6 +124,9 @@ export function TryIt({ targetLang, onSignUp }: { targetLang: LangCode; onSignUp
       <section className="card tryit">
         <div className="tryit-intro">
           <h2 className="hero">Your own sentences, in {lang.label}.</h2>
+          <p className="loop-line">
+            Say it, fix the sound it missed, review daily, prove it weekly.
+          </p>
           <p className="muted">
             No account needed. Pick an example to hear it in {lang.label}, or say your own.
           </p>

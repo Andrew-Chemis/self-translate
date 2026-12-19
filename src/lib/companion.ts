@@ -82,7 +82,7 @@ function stillFailing(attempts: readonly AttemptRecord[]): Array<[string, number
   )
 }
 
-/** What improved, what still fails and what is next: one sentence each. */
+/** What improved, what is not heard yet and what is next: one sentence each. */
 export function sessionFeedback(input: FeedbackInput): Feedback {
   const { name, nextDue, proofToDo, now } = input
   const practice = input.attempts.filter((a) => a.mode !== 'proof')
@@ -91,12 +91,12 @@ export function sessionFeedback(input: FeedbackInput): Feedback {
 
   const improved =
     fixed.length > 0
-      ? `You fixed ${fixed.slice(0, 3).map(name).join(', ')}.`
-      : 'Nothing is fixed yet; this session sets the baseline.'
+      ? `The check now hears ${fixed.slice(0, 3).map(name).join(', ')}.`
+      : 'Nothing has changed yet; this session sets the baseline.'
   const worst = failing[0]
   const fails = worst
-    ? `${capital(name(worst[0]))} still fails: missed ${worst[1]} ${worst[1] === 1 ? 'time' : 'times'} in this session.`
-    : 'Nothing failed in the latest try of each phrase.'
+    ? `${capital(name(worst[0]))} was not heard ${worst[1]} ${worst[1] === 1 ? 'time' : 'times'} in this session.`
+    : 'Everything in the latest try of each phrase was heard.'
   let next = 'Next: practice a new phrase on Try it.'
   if (proofToDo) next = "Next: take this week's proof."
   else if (nextDue)

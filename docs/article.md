@@ -12,7 +12,7 @@ Courses choose the sentences. A year of textbook dialogue about someone else's t
 - Three views of every translation: natural, literal (the target word order, in English) and word by word. Japanese has a kanji, kana and romaji toggle.
 - Normal and slow speed modes. Slow is `playbackRate` 0.7 in the browser rather than a second synthesis, and tapping any word plays only that word, because Amazon Polly's word speech marks tie each word to its moment in the audio.
 - **Build up** plays the last chunk, then the last two, then three, with a pause after each for me to repeat.
-- **Learn | Say it.** Say it hides the target and shows only the English. I say it or type it, and get two signals: a meaning check from Claude, and the words the speech engine recognised, marked green or red under "Heard as". It's a transcript check, not a pronunciation score.
+- **Learn | Say it.** Say it hides the target and shows only the English. I say it or type it, and get two signals: a meaning check from Claude, and the words the speech engine recognised, marked green or red under "Heard as". It shows what a speech engine heard, never a grade.
 - With a free account, phrases save privately (300 per person) and come back for spaced review: Again brings a phrase back in 10 minutes, and Got it doubles the interval up to 60 days.
 - A public Costs page with today's usage against the caps, and a Privacy page.
 

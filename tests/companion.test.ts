@@ -46,12 +46,12 @@ describe('sessionFeedback', () => {
       proofToDo: false,
       now,
     })
-    expect(f.improved).toBe('You fixed the sound つ.')
-    expect(f.fails).toBe('Nothing failed in the latest try of each phrase.')
+    expect(f.improved).toBe('The check now hears the sound つ.')
+    expect(f.fails).toBe('Everything in the latest try of each phrase was heard.')
     expect(f.next).toBe('Next: the sound つ comes back in 10 minutes.')
   })
 
-  it('names the sound that still fails and sends the learner to the proof when it is due', () => {
+  it('names the sound that was not heard and sends the learner to the proof when it is due', () => {
     const f = sessionFeedback({
       attempts: [attempt('full', ['ja:s:ず']), attempt('full', ['ja:s:ず', 'ja:s:つ'])],
       name,
@@ -60,7 +60,7 @@ describe('sessionFeedback', () => {
       now,
     })
     expect(f.improved).toContain('baseline')
-    expect(f.fails).toBe('The sound ず still fails: missed 2 times in this session.')
+    expect(f.fails).toBe('The sound ず was not heard 2 times in this session.')
     expect(f.next).toBe("Next: take this week's proof.")
   })
 

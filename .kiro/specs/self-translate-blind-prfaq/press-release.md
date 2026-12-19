@@ -36,9 +36,17 @@ sentence. The literal view moves in step, so you hear and see the word order at 
 
 **Hear yourself next to the target.** Record your attempt and tap "Compare".
 The two play back to back, and your ear does the judging, the way it would with a teacher
-across the table. An optional check shows what the speech engine heard and marks the words
-it recognised. It is a transcript check, not a pronunciation score. The recording stays in your
+across the table. An optional check shows what the speech engine heard and names the words it
+did not hear. It shows what a speech engine heard, never a grade. The recording stays in your
 browser and is gone when you close the page.
+
+**Miss, drill, Today, proof.** When a check misses, the app says which words were not heard
+and offers one next step: drill the first sound not heard, or build up from where you
+stopped. What you missed comes back on the Today tab, where a short daily session reviews
+the parts you keep missing, with a streak that counts days, not volume. Once a week, a proof
+is a short conversation with an AI partner who uses your own phrases; it counts how many of
+your words you used and saves that number so you can compare it with the last one. Without a
+microphone the same loop works by typing, typing romaji or tapping pieces into a word bank.
 
 **Come back to your own phrasebook.** With a free account, every sentence is saved
 privately. Tick "Practice again" on the hard ones, and the Practice again session walks
@@ -51,10 +59,10 @@ so anyone deploying their own copy knows the bill before they start.
 
 ## Stance
 
-Self-translate does not score your pronunciation; a number from a machine would claim
+We show what a speech engine heard, never a grade; a number from a machine would claim
 more than it knows. It does not clone your voice. It never stores a recording: speech is
-streamed for transcription and dropped, and your practice attempts never leave the
-browser. Saved sentences are private to the account that made them. It translates from
+streamed for transcription and dropped. What is kept is words, review dates and proof
+counts: on this device for a visitor, in the account for a learner. Saved sentences are private to the account that made them. It translates from
 English only. Every result says it is machine translation and not checked by a person.
 There are no ads, no trackers and no native app to install.
 

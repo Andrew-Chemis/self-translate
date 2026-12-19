@@ -15,7 +15,8 @@ Try it needs no account and no microphone: every sample phrase, your own typed s
 - **Try it**: 32 sample phrases in three levels, generated once after each deploy and stored, so they load without a model call (0.47 s cached against 4.0 s uncached in one smoke test).
 - **Learn**: natural, literal and word-by-word views, with a kanji, kana and romaji toggle for Japanese.
 - **Slow, word taps, Build up**: slow is 0.7x playback in the browser; Polly word marks place each word in the audio.
-- **Say it**: the target is hidden. Claude checks the meaning and Transcribe shows the words it heard, green for matched and red for missed. It is a transcript check, not a pronunciation score.
+- **Say it**: the target is hidden. Claude checks the meaning and Transcribe shows the words it heard, marked heard or not heard. It shows what a speech engine heard, never a grade. A word bank replaces the microphone.
+- **Miss, drill, Today, proof**: a miss names the words not heard and offers a drill or a Build up. Missed parts return on Today, and a weekly proof is an AI role-play that counts your own words used.
 - **History and review** with a free account: private phrases (300 at most) and spaced review.
 
 ## Architecture
@@ -67,7 +68,7 @@ Projected monthly costs at 100 and 1,000 users a day are in [docs/costs.md](docs
 
 - Anonymous per-IP limits are best-effort: each server instance counts in its own memory, so the real ceiling is the limit times the instances running.
 - Haiku 5.5 is the default model, but its quota was 0 in the accounts checked, so the live app runs Haiku 4.5.
-- Say it checks a transcript, not pronunciation. Translations are machine output and can be wrong.
+- Checks show what a speech engine heard, not a grade. Translations are machine output and can be wrong.
 - Not exercised against AWS in the build sessions: the migrations, row-level security and Gen 3 specifics are listed in `docs/build-notes.md`.
 - Audio and iOS Safari were not tried on a real device by the build sessions; the screenshot suite runs against mocks.
 
