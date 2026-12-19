@@ -69,6 +69,11 @@ export function PhraseCard({
           />
         )}
       </div>
+      <p className="muted small mode-hint">
+        {mode === 'learn'
+          ? 'Say it tests you from the English.'
+          : 'Learn plays it and shows the words.'}
+      </p>
       {children}
     </section>
   )

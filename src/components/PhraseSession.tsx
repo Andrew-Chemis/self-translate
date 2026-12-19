@@ -265,7 +265,7 @@ export function PhraseSession(props: PhraseSessionProps) {
               getRate={() => speedRate(speedRef.current)}
               onCompare={practiced}
               dock={!reviewMode}
-              buildCue={build ? buildStatus(build, false) : ''}
+              buildCue={buildStatus(build, buildDone)}
               {...(hasSteps ? { onBuildFrom: startBuild } : {})}
               check={{
                 lang: props.targetLang,

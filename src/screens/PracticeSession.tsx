@@ -13,11 +13,14 @@ export function PracticeSession({
   onUpdated,
   onClose,
   closeLabel = 'Back to History',
+  counterLabel = 'Phrase',
 }: {
   phrases: PhraseRow[]
   onUpdated: (next: PhraseRow) => void
   onClose: () => void
   closeLabel?: string
+  /** What the one counter calls a phrase of this session. */
+  counterLabel?: string
 }) {
   const [index, setIndex] = useState(0)
   const [results, setResults] = useState<Review[]>([])
@@ -74,7 +77,7 @@ export function PracticeSession({
       <section className="card">
         <h2>Review</h2>
         <output className="muted">
-          Phrase {index + 1} of {phrases.length}
+          {counterLabel} {index + 1} of {phrases.length}
         </output>
         <div className="row">
           <button className="btn" onClick={() => setIndex(index + 1)}>
@@ -98,11 +101,14 @@ export function PracticeSession({
         onSayItGraded={(g: SayItGrade) => setSuggestion({ id: row.id, grade: reviewGradeFor(g) })}
       />
       {error && <Notice kind="error">{error}</Notice>}
-      <ActionBar status={lastNote}>
+      <ActionBar
+        status={suggested ? lastNote : 'Say the phrase first; then mark it Again or Got it.'}
+      >
         <button
           className={suggested === 'again' ? 'btn primary' : 'btn'}
           aria-pressed={suggested === 'again'}
-          disabled={busy}
+          style={{ visibility: suggested ? 'visible' : 'hidden' }}
+          disabled={busy || !suggested}
           onClick={() => grade('again')}
         >
           Again
@@ -110,7 +116,8 @@ export function PracticeSession({
         <button
           className={suggested === 'again' ? 'btn' : 'btn primary'}
           aria-pressed={suggested === 'got-it'}
-          disabled={busy}
+          style={{ visibility: suggested ? 'visible' : 'hidden' }}
+          disabled={busy || !suggested}
           onClick={() => grade('got-it')}
         >
           Got it

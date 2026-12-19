@@ -133,5 +133,5 @@ export function buildStatus(build: BuildState | null, buildDone: boolean): strin
   if (build) {
     return `Step ${build.step + 1} of ${build.total} · ${build.phase === 'listen' ? 'Listen' : 'Your turn'}`
   }
-  return buildDone ? 'Finished. Now say the whole sentence.' : ''
+  return buildDone ? 'Built up: now say the whole sentence.' : ''
 }

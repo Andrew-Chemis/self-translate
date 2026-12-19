@@ -136,7 +136,8 @@ export function TryIt({
         <div className="tryit-intro">
           <h2 className="hero">Your own sentences, in {lang.label}.</h2>
           <p className="loop-line">
-            Say it, fix the sound it missed, review daily, prove it weekly.
+            Hear it, say it, fix the miss. Today brings back what you missed, and a weekly proof
+            shows your progress.
           </p>
           <p className="due-line small" style={{ visibility: dueTotal > 0 ? 'visible' : 'hidden' }}>
             <strong>{dueTotal} due</strong> in Today.{' '}

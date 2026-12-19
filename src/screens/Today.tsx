@@ -165,9 +165,7 @@ function RunningStep({
 }) {
   return (
     <TodayLinkProvider value={null}>
-      <p className="muted small">
-        Item {index + 1} of {steps}
-      </p>
+      <p className="muted small">{item ? `Item ${index + 1} of ${steps}` : ''}</p>
       {item?.kind === 'part' && (
         <PartReview
           key={`${index}:${item.part.id}`}
@@ -201,6 +199,7 @@ function RunningStep({
           onUpdated={() => {}}
           onClose={onNext}
           closeLabel="Back to Today"
+          counterLabel="Saved sentence"
         />
       )}
     </TodayLinkProvider>

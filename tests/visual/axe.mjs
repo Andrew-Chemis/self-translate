@@ -121,7 +121,9 @@ export const STATES = [
       e.state.signedIn = true
       await e.go('/')
       await e.page.getByRole('button', { name: "Start today's session" }).click()
-      await e.page.getByRole('button', { name: 'Got it' }).waitFor()
+      await e.page
+        .locator('.actionbar button', { hasText: 'Got it' })
+        .waitFor({ state: 'attached' })
     },
     true,
   ],

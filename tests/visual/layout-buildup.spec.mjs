@@ -42,7 +42,7 @@ describe('Build up', () => {
     const samples = await sampleUntil(
       e.page,
       `({h:${heightOf}, t:Math.round(document.querySelector(".attempt h2").getBoundingClientRect().top+scrollY), b:Math.round(document.querySelector(".buildbtn").getBoundingClientRect().top+scrollY), s:document.querySelector(".status-line.muted")?.textContent})`,
-      `/Finished/.test(document.body.textContent)`,
+      `/Built up: now say the whole sentence/.test(document.body.textContent)`,
     )
     assert.ok(samples.length > 10, 'sampled the run')
     assert.ok(

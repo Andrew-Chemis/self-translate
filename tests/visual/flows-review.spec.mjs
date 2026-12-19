@@ -16,7 +16,14 @@ describe('Review', () => {
     try {
       await e.go('/')
       await e.page.getByRole('button', { name: "Start today's session" }).click()
-      await e.page.getByRole('button', { name: 'Got it' }).waitFor()
+      const gotIt = e.page.locator('.actionbar button', { hasText: 'Got it' })
+      await gotIt.waitFor({ state: 'attached' })
+      assert.equal(await gotIt.evaluate((n) => getComputedStyle(n).visibility), 'hidden')
+      assert.equal(
+        await e.page.getByText(/^(Item|Saved sentence|Phrase) \d+ of \d+/).count(),
+        1,
+        'one counter',
+      )
       await e.page.locator('.phrase .sayit').waitFor()
       await settle(e.page)
       await shot(e, 'review-phrase-1')
