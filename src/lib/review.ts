@@ -56,7 +56,7 @@ export function sortByDue<T extends DueRow & Pick<PhraseRow, 'created_at'>>(rows
   return rows.toSorted((a, b) => key(a) - key(b) || a.created_at.localeCompare(b.created_at))
 }
 
-/** Seven flags, oldest first, ending today: whether anything was practised that local day. */
+/** Seven flags, oldest first, ending today: whether anything was practiced that local day. */
 export function weekDots(practicedAt: ReadonlyArray<string>, now: Date): boolean[] {
   const days = new Set(practicedAt.map((iso) => localDay(new Date(iso))))
   return Array.from({ length: 7 }, (_, i) => {
@@ -67,7 +67,7 @@ export function weekDots(practicedAt: ReadonlyArray<string>, now: Date): boolean
 }
 
 interface SessionSummary {
-  practised: number
+  practiced: number
   nowKnown: number
   /** The earliest next review among the graded phrases, or null when none was graded. */
   nextDue: string | null
@@ -76,7 +76,7 @@ interface SessionSummary {
 export function summarize(results: ReadonlyArray<Review>): SessionSummary {
   const dates = results.map((r) => r.next_review_at).toSorted()
   return {
-    practised: results.length,
+    practiced: results.length,
     nowKnown: results.filter((r) => r.interval_days >= KNOWN_INTERVAL_DAYS).length,
     nextDue: dates[0] ?? null,
   }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
 import type { PhraseRow } from '../../shared/types.ts'
+import { formatDay } from '../../shared/dates.ts'
 import { MachineNote } from '../components/MachineNote.tsx'
 import { PhraseSession } from '../components/PhraseSession.tsx'
 import { PracticeControls } from '../components/PracticeControls.tsx'
@@ -70,10 +71,8 @@ function Row({
     <li className="row-card">
       <div className="row-meta">
         <p className="muted small">
-          {lang.label} · {new Date(row.created_at).toLocaleDateString()}
-          {row.last_practiced_at
-            ? ` · practiced ${new Date(row.last_practiced_at).toLocaleDateString()}`
-            : ''}
+          {lang.label} · {formatDay(row.created_at)}
+          {row.last_practiced_at ? ` · practiced ${formatDay(row.last_practiced_at)}` : ''}
         </p>
         <p className="badges">
           <span className={`badge ${mastery}`}>{MASTERY_LABEL[mastery]}</span>

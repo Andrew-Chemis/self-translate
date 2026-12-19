@@ -11,3 +11,9 @@ export function localDay(d: Date): string {
 export function startOfDay(d: Date): Date {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate())
 }
+
+/** The one display format for a date: "Dec 19". */
+export function formatDay(iso: string | Date): string {
+  const d = typeof iso === 'string' ? new Date(iso) : iso
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+}

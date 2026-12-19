@@ -127,7 +127,7 @@ export function PhraseSession(props: PhraseSessionProps) {
   }
 
   // One practice per phrase per visit, so replaying Compare does not inflate the count.
-  const practised = () => {
+  const practiced = () => {
     if (!practiceId || practicedRef.current) return
     practicedRef.current = true
     recordPractice(practiceId)
@@ -186,7 +186,7 @@ export function PhraseSession(props: PhraseSessionProps) {
       .then((result) => {
         if (result === 'done') {
           setBuildDone(true)
-          practised()
+          practiced()
         }
       })
       .catch(fail)
@@ -246,7 +246,7 @@ export function PhraseSession(props: PhraseSessionProps) {
             <AttemptRecorder
               getTarget={audio}
               getRate={() => speedRate(speedRef.current)}
-              onCompare={practised}
+              onCompare={practiced}
               dock={!reviewMode}
               check={{
                 lang: props.targetLang,

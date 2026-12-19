@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { localDay, startOfDay } from '../../shared/dates.ts'
+import { formatDay, localDay, startOfDay } from '../../shared/dates.ts'
 import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
 import { missedSounds } from '../../shared/sounds.ts'
 import { weekStart } from '../../shared/proof.ts'
@@ -10,13 +10,7 @@ import { ProofRun } from '../components/ProofRun.tsx'
 import { SoundDrill } from '../components/SoundDrill.tsx'
 import { StatusLine } from '../components/StatusLine.tsx'
 import { PhraseAudio, audioErrorMessage } from '../lib/audio.ts'
-import {
-  describePartId,
-  formatDay,
-  sessionFeedback,
-  streakOf,
-  type Feedback,
-} from '../lib/companion.ts'
+import { describePartId, sessionFeedback, streakOf, type Feedback } from '../lib/companion.ts'
 import {
   learnStore,
   planSession,
@@ -246,7 +240,7 @@ export function Today({
         <h2>Today in {label}</h2>
         <p className="today-streak">
           Streak: <strong>{plural(streak, 'day')}</strong>
-          <span className="muted small"> of finished sessions, not how much you practised</span>
+          <span className="muted small"> of finished sessions, not how much you practiced</span>
         </p>
         <StatusLine>{stage === 'loading' ? 'Loading your session' : ''}</StatusLine>
         {stage === 'ready' && (
@@ -261,7 +255,7 @@ export function Today({
                 title="No sounds are due"
                 action={
                   <button className="btn primary" onClick={onTryIt}>
-                    Practise a phrase
+                    Practice a phrase
                   </button>
                 }
               >

@@ -139,7 +139,7 @@ export const CAP_MESSAGES: Record<CapScope, string> = {
   total:
     'The app has reached its daily limit for everyone. It resets at midnight UTC; please try again tomorrow.',
   anonymous:
-    'The free try-it limit for today has been used up. Create a free account to keep practising, or come back tomorrow.',
+    'The free try-it limit for today has been used up. Create a free account to keep practicing, or come back tomorrow.',
   example:
     "Today's shared examples are used up, so no new one can be made. Create a free account to translate your own sentences, or come back tomorrow.",
   ip: 'You have used the free tries for today from this connection. Sign in or try again tomorrow.',

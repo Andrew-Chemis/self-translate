@@ -95,18 +95,18 @@ describe('weekDots', () => {
 })
 
 describe('session summary', () => {
-  it('counts practised, now Known and the earliest next date', () => {
+  it('counts practiced, now Known and the earliest next date', () => {
     const results = [
       { interval_days: 8, next_review_at: at(8 * DAY_MS) },
       { interval_days: 1, next_review_at: at(AGAIN_DELAY_MS) },
       { interval_days: 2, next_review_at: at(2 * DAY_MS) },
     ]
     expect(summarize(results)).toEqual({
-      practised: 3,
+      practiced: 3,
       nowKnown: 1,
       nextDue: at(AGAIN_DELAY_MS),
     })
-    expect(summarize([])).toEqual({ practised: 0, nowKnown: 0, nextDue: null })
+    expect(summarize([])).toEqual({ practiced: 0, nowKnown: 0, nextDue: null })
   })
   it('describes a due date in plain words', () => {
     expect(describeDue(at(AGAIN_DELAY_MS), now)).toBe('in 10 minutes')

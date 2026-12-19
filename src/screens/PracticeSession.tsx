@@ -31,12 +31,12 @@ export function PracticeSession({
     return (
       <section className="card center">
         <h2>Session done</h2>
-        {summary.practised === 0 ? (
+        {summary.practiced === 0 ? (
           <p>You skipped every phrase. They stay due.</p>
         ) : (
           <>
             <p>
-              Practiced {summary.practised} {summary.practised === 1 ? 'phrase' : 'phrases'}.
+              Practiced {summary.practiced} {summary.practiced === 1 ? 'phrase' : 'phrases'}.
             </p>
             <p>
               {summary.nowKnown} now {summary.nowKnown === 1 ? 'counts' : 'count'} as Known.

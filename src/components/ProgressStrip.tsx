@@ -42,14 +42,14 @@ export function ProgressStrip({ lang, onReview }: { lang: LangCode; onReview: ()
         <strong>{progress.due}</strong> due
       </p>
       <ul className="week" aria-label="Practice days in the last 7 days">
-        {progress.week.map((practised, i) => {
+        {progress.week.map((practiced, i) => {
           const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (6 - i))
           const name = DAY_NAMES[day.getDay()]
           return (
-            <li key={i} className={practised ? 'dot on' : 'dot'}>
+            <li key={i} className={practiced ? 'dot on' : 'dot'}>
               <span className="dot-mark" aria-hidden="true" />
               <span className="small muted">{name}</span>
-              <span className="sr-only">{practised ? ' practised' : ' not practised'}</span>
+              <span className="sr-only">{practiced ? ' practiced' : ' not practiced'}</span>
             </li>
           )
         })}

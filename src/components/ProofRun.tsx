@@ -17,7 +17,7 @@ import {
 } from '../../shared/proof.ts'
 import { ApiRequestError, proofTurn } from '../lib/api.ts'
 import { PhraseAudio } from '../lib/audio.ts'
-import { formatDay } from '../lib/companion.ts'
+import { formatDay } from '../../shared/dates.ts'
 import { errorMessage } from '../lib/errors.ts'
 import { learnStore, recordProofTurn, registerPhrases } from '../lib/learn.ts'
 import type { DeckPhrase, ProofRecord } from '../lib/learnTypes.ts'

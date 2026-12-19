@@ -4,7 +4,7 @@ import type { AttemptRecord } from './learnTypes.ts'
 
 /**
  * Consecutive days with a finished session, ending today, or yesterday while today's is still to
- * do. It counts days, not how much was practised in them.
+ * do. It counts days, not how much was practiced in them.
  */
 export function streakOf(finishedDays: readonly string[], today: Date): number {
   const done = new Set(finishedDays)
@@ -97,7 +97,7 @@ export function sessionFeedback(input: FeedbackInput): Feedback {
   const fails = worst
     ? `${capital(name(worst[0]))} still fails: missed ${worst[1]} ${worst[1] === 1 ? 'time' : 'times'} in this session.`
     : 'Nothing failed in the latest try of each phrase.'
-  let next = 'Next: practise a new phrase on Try it.'
+  let next = 'Next: practice a new phrase on Try it.'
   if (proofToDo) next = "Next: take this week's proof."
   else if (nextDue)
     next = `Next: ${name(nextDue.partId)} comes back ${describeDue(nextDue.at, now)}.`
@@ -105,7 +105,3 @@ export function sessionFeedback(input: FeedbackInput): Feedback {
 }
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
-
-export function formatDay(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, { dateStyle: 'medium' })
-}
