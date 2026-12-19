@@ -56,13 +56,13 @@ export function sortByDue<T extends DueRow & Pick<PhraseRow, 'created_at'>>(rows
   return rows.toSorted((a, b) => key(a) - key(b) || a.created_at.localeCompare(b.created_at))
 }
 
-/** Seven flags, oldest first, ending today: whether anything was practiced that local day. */
-export function weekDots(practicedAt: ReadonlyArray<string>, now: Date): boolean[] {
-  const days = new Set(practicedAt.map((iso) => localDay(new Date(iso))))
+/** Seven flags, oldest first, ending today: whether that local day (as `localDay` writes it) is in `days`. */
+export function weekDots(days: ReadonlyArray<string>, now: Date): boolean[] {
+  const set = new Set(days)
   return Array.from({ length: 7 }, (_, i) => {
     const d = startOfDay(now)
     d.setDate(d.getDate() - (6 - i))
-    return days.has(localDay(d))
+    return set.has(localDay(d))
   })
 }
 

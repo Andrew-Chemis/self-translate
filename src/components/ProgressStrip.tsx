@@ -1,31 +1,49 @@
 import { useEffect, useState } from 'react'
 import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
+import { streakOf } from '../lib/companion.ts'
+import { loadDue, type DueCount } from '../lib/dueCount.ts'
+import { learnStore } from '../lib/learn.ts'
 import { loadProgress, type Progress } from '../lib/phrases.ts'
+import { weekDots } from '../lib/review.ts'
 import { EmptyState } from './EmptyState.tsx'
 import { Skeleton } from './Skeleton.tsx'
+import { WeekDots } from './WeekDots.tsx'
 
-const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+interface Loaded {
+  progress: Progress
+  due: DueCount
+  streak: number
+  week: boolean[]
+}
 
-/** Mount it with key={lang}. Sentences saved, how many are due, and the last seven days as dots. No streak to lose. */
-export function ProgressStrip({ lang, onReview }: { lang: LangCode; onReview: () => void }) {
-  const [progress, setProgress] = useState<Progress | null>(null)
+/** Mount it with key={lang}. Sentences saved, the one due count and the streak, with a way into Today. */
+export function ProgressStrip({ lang, onToday }: { lang: LangCode; onToday: () => void }) {
+  const [loaded, setLoaded] = useState<Loaded | null>(null)
   const [failed, setFailed] = useState('')
   const [today] = useState(() => new Date())
 
   useEffect(() => {
     let current = true
-    loadProgress(lang)
-      .then((p) => current && setProgress(p))
+    Promise.all([
+      loadProgress(lang),
+      loadDue(lang, false, new Date()),
+      learnStore(false).finishedDays(),
+    ])
+      .then(([progress, due, days]) => {
+        if (current)
+          setLoaded({ progress, due, streak: streakOf(days, today), week: weekDots(days, today) })
+      })
       .catch((err: unknown) => current && setFailed((err as Error).message))
     return () => {
       current = false
     }
-  }, [lang])
+  }, [lang, today])
 
   if (failed) return <p className="muted small">{failed}</p>
-  if (!progress) return <Skeleton lines={2} />
+  if (!loaded) return <Skeleton lines={2} />
+  const { progress, due, streak, week } = loaded
 
-  if (progress.total === 0) {
+  if (progress.total === 0 && due.total === 0) {
     return (
       <EmptyState title="No sentences yet.">
         Say one in English below. You will hear it in {LANGUAGES[lang].label}, and it is saved here
@@ -39,24 +57,14 @@ export function ProgressStrip({ lang, onReview }: { lang: LangCode; onReview: ()
       <p>
         <strong>{progress.total}</strong> {progress.total === 1 ? 'sentence' : 'sentences'} saved
         {' · '}
-        <strong>{progress.due}</strong> due
+        <strong>{due.total}</strong> due
+        {' · '}
+        <strong>{streak}</strong>-day streak
       </p>
-      <ul className="week" aria-label="Practice days in the last 7 days">
-        {progress.week.map((practiced, i) => {
-          const day = new Date(today.getFullYear(), today.getMonth(), today.getDate() - (6 - i))
-          const name = DAY_NAMES[day.getDay()]
-          return (
-            <li key={i} className={practiced ? 'dot on' : 'dot'}>
-              <span className="dot-mark" aria-hidden="true" />
-              <span className="small muted">{name}</span>
-              <span className="sr-only">{practiced ? ' practiced' : ' not practiced'}</span>
-            </li>
-          )
-        })}
-      </ul>
-      {progress.due > 0 ? (
-        <button className="btn primary" onClick={onReview}>
-          Review {progress.due} due
+      <WeekDots days={week} today={today} />
+      {due.total > 0 ? (
+        <button className="btn primary" onClick={onToday}>
+          Review {due.total} due in Today
         </button>
       ) : (
         <p className="muted small">Nothing is due. Say a new sentence below.</p>

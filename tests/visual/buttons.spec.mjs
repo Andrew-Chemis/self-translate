@@ -180,7 +180,7 @@ describe('every control keeps its box through its own state changes', { concurre
     const e = await makeEnv({ browser, ...MOBILE, signedIn: true })
     try {
       await e.go('/')
-      await e.page.getByRole('button', { name: /Review \d+ due/ }).click()
+      await e.page.getByRole('button', { name: "Start today's session" }).click()
       await e.page.locator('.phrase .sayit').waitFor()
       await e.page.getByRole('button', { name: 'Type it instead' }).click()
       await e.page.getByLabel(/Type your answer/).fill('xyz')

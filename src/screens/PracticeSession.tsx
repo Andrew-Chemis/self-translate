@@ -12,10 +12,12 @@ export function PracticeSession({
   phrases,
   onUpdated,
   onClose,
+  closeLabel = 'Back to History',
 }: {
   phrases: PhraseRow[]
   onUpdated: (next: PhraseRow) => void
   onClose: () => void
+  closeLabel?: string
 }) {
   const [index, setIndex] = useState(0)
   const [results, setResults] = useState<Review[]>([])
@@ -45,7 +47,7 @@ export function PracticeSession({
           </>
         )}
         <button className="btn primary" onClick={onClose}>
-          Back to History
+          {closeLabel}
         </button>
       </section>
     )
@@ -79,7 +81,7 @@ export function PracticeSession({
             Skip
           </button>
           <button className="btn" onClick={onClose}>
-            Back to History
+            {closeLabel}
           </button>
         </div>
       </section>

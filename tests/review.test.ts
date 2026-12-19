@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DAY_MS } from '../shared/dates.ts'
+import { DAY_MS, localDay } from '../shared/dates.ts'
 import {
   AGAIN_DELAY_MS,
   describeDue,
@@ -80,13 +80,13 @@ describe('due and ordering', () => {
 })
 
 describe('weekDots', () => {
-  it('marks the local days in the last seven that have a practice', () => {
+  it('marks the local days in the last seven that are in the list', () => {
     const today = new Date(2026, 11, 17, 9, 0)
     const dots = weekDots(
       [
-        new Date(2026, 11, 17, 8).toISOString(),
-        new Date(2026, 11, 15, 20).toISOString(),
-        new Date(2026, 11, 1).toISOString(),
+        localDay(new Date(2026, 11, 17)),
+        localDay(new Date(2026, 11, 15)),
+        localDay(new Date(2026, 11, 1)),
       ],
       today,
     )

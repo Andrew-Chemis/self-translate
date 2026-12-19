@@ -100,6 +100,7 @@ export const STATES = [
     async (e) => {
       e.state.signedIn = true
       await e.go('/')
+      await e.page.getByRole('button', { name: 'Practice', exact: true }).click()
       await e.page.getByRole('button', { name: /Review \d+ due/ }).waitFor()
     },
     true,
@@ -119,7 +120,7 @@ export const STATES = [
     async (e) => {
       e.state.signedIn = true
       await e.go('/')
-      await e.page.getByRole('button', { name: /Review \d+ due/ }).click()
+      await e.page.getByRole('button', { name: "Start today's session" }).click()
       await e.page.getByRole('button', { name: 'Got it' }).waitFor()
     },
     true,
@@ -155,8 +156,8 @@ export const STATES = [
       }
       await e.go('/')
       await e.page.getByRole('button', { name: 'History', exact: true }).click()
-      await e.page.getByRole('button', { name: 'Review due phrases' }).click()
-      await e.page.getByText('Nothing is due right now.').waitFor()
+      await e.page.getByRole('button', { name: 'Review due in Today' }).click()
+      await e.page.getByText('No sounds are due').waitFor()
     },
     true,
   ],

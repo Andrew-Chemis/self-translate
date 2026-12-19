@@ -1,9 +1,9 @@
 import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
 import { LANGUAGES, LANG_CODES, isLangCode, type LangCode } from '../shared/languages.ts'
-import { ProgressStrip } from './components/ProgressStrip.tsx'
 import { Segmented } from './components/Segmented.tsx'
 import { Skeleton } from './components/Skeleton.tsx'
 import { PrefsProvider } from './lib/prefs.tsx'
+import { TodayLinkProvider } from './lib/nav.tsx'
 import { Notice } from './components/Notice.tsx'
 import { PracticePanel } from './components/PracticePanel.tsx'
 import { backend, initBackend } from './lib/backend.ts'
@@ -18,10 +18,25 @@ const Auth = lazy(() => import('./screens/Auth.tsx').then((m) => ({ default: m.A
 const Costs = lazy(() => import('./screens/Costs.tsx').then((m) => ({ default: m.Costs })))
 const History = lazy(() => import('./screens/History.tsx').then((m) => ({ default: m.History })))
 const Today = lazy(() => import('./screens/Today.tsx').then((m) => ({ default: m.Today })))
+const ProgressStrip = lazy(() =>
+  import('./components/ProgressStrip.tsx').then((m) => ({ default: m.ProgressStrip })),
+)
 const Privacy = lazy(() => import('./screens/Privacy.tsx').then((m) => ({ default: m.Privacy })))
 const ResetPassword = lazy(() =>
   import('./screens/ResetPassword.tsx').then((m) => ({ default: m.ResetPassword })),
 )
+
+/** The due count, from the learning code that loads on demand; zero when it cannot be read. */
+async function dueNow(lang: LangCode, anonymous: boolean): Promise<number> {
+  try {
+    const { loadDue } = await import('./lib/dueCount.ts')
+    return (await loadDue(lang, anonymous, new Date())).total
+  } catch {
+    return 0
+  }
+}
+
+const landingTab = (due: number): Tab => (due > 0 ? 'today' : 'practice')
 
 type Tab = 'practice' | 'today' | 'history' | 'try' | 'account' | 'privacy' | 'costs'
 type Session = { status: 'loading' } | { status: 'out' } | { status: 'in'; email: string }
@@ -38,18 +53,21 @@ export function App() {
   const [authMode, setAuthMode] = useState<AuthMode>('sign-in')
   const [resetting, setResetting] = useState(() => isResetPath(window.location.pathname))
   const [infoFrom, setInfoFrom] = useState<Tab>('try')
-  const [reviewRequest, setReviewRequest] = useState(0)
+  const [dueTotal, setDueTotal] = useState(0)
   const [online, setOnline] = useState(() => navigator.onLine !== false)
 
-  const refreshSession = useCallback(async () => {
+  const refreshSession = useCallback(async (): Promise<number> => {
     const { data } = await backend().auth.getSession()
     const email = data?.session?.user?.email
     if (data?.session) {
+      const due = await dueNow(loadEnum(LANG_KEY, isLangCode, 'ja'), false)
+      setDueTotal(due)
       setSession({ status: 'in', email: email ?? '' })
-      setTab((t) => (t === 'try' ? 'practice' : t))
-    } else {
-      setSession({ status: 'out' })
+      setTab((t) => (t === 'try' ? landingTab(due) : t))
+      return due
     }
+    setSession({ status: 'out' })
+    return 0
   }, [])
 
   const boot = useCallback(() => {
@@ -81,6 +99,18 @@ export function App() {
     }
   }, [])
 
+  const sessionStatus = session.status
+  // Read again on each tab change, because a session elsewhere changes the count.
+  useEffect(() => {
+    if (ready !== 'ready' || sessionStatus === 'loading' || tab === 'privacy' || tab === 'costs')
+      return
+    let live = true
+    void dueNow(lang, sessionStatus !== 'in').then((n) => live && setDueTotal(n))
+    return () => {
+      live = false
+    }
+  }, [ready, sessionStatus, lang, tab])
+
   const changeLang = (next: LangCode) => {
     setLang(next)
     saveItem(LANG_KEY, next)
@@ -106,7 +136,7 @@ export function App() {
   const signedIn = session.status === 'in'
   const goHome = () => {
     setResetting(false)
-    setTab(signedIn ? 'practice' : 'try')
+    setTab(signedIn ? landingTab(dueTotal) : 'try')
     setHomeKey((k) => k + 1)
     window.scrollTo?.(0, 0)
   }
@@ -130,165 +160,179 @@ export function App() {
 
   const tabs: Array<[Tab, string]> = signedIn
     ? [
-        ['practice', 'Practice'],
         ['today', 'Today'],
-        ['history', 'History'],
         ['try', 'Try it'],
+        ['practice', 'Practice'],
+        ['history', 'History'],
         ['account', 'Account'],
       ]
     : [
-        ['try', 'Try it'],
         ['today', 'Today'],
+        ['try', 'Try it'],
         ['account', 'Sign in'],
       ]
 
   return (
     <PrefsProvider>
-      <div className="shell">
-        <a
-          className="skip-link"
-          href="#main"
-          onClick={(e) => {
-            e.preventDefault()
-            document.getElementById('main')?.focus()
-          }}
-        >
-          Skip to content
-        </a>
-        <header className="top">
-          <h1>
-            <a
-              className="home-link"
-              href="/"
-              onClick={(e) => {
-                e.preventDefault()
-                goHome()
-              }}
-            >
-              Self-translate
-            </a>
-          </h1>
-          <Segmented
-            label="Language to learn"
-            className="lang-toggle"
-            value={lang}
-            onSelect={changeLang}
-            options={LANG_CODES.map((code) => ({
-              value: code,
-              label: LANGUAGES[code].nativeLabel,
-              lang: code,
-              name: LANGUAGES[code].label,
-            }))}
-          />
-        </header>
+      <TodayLinkProvider value={() => setTab('today')}>
+        <div className="shell">
+          <a
+            className="skip-link"
+            href="#main"
+            onClick={(e) => {
+              e.preventDefault()
+              document.getElementById('main')?.focus()
+            }}
+          >
+            Skip to content
+          </a>
+          <header className="top">
+            <h1>
+              <a
+                className="home-link"
+                href="/"
+                onClick={(e) => {
+                  e.preventDefault()
+                  goHome()
+                }}
+              >
+                Self-translate
+              </a>
+            </h1>
+            <Segmented
+              label="Language to learn"
+              className="lang-toggle"
+              value={lang}
+              onSelect={changeLang}
+              options={LANG_CODES.map((code) => ({
+                value: code,
+                label: LANGUAGES[code].nativeLabel,
+                lang: code,
+                name: LANGUAGES[code].label,
+              }))}
+            />
+          </header>
 
-        {!online && (
-          <output className="offline-banner">
-            You are offline. Translating and audio need a connection.
-          </output>
-        )}
+          {!online && (
+            <output className="offline-banner">
+              You are offline. Translating and audio need a connection.
+            </output>
+          )}
 
-        <main id="main" tabIndex={-1}>
-          <Suspense fallback={<Skeleton />}>
-            {resetting && <ResetPassword onDone={finishReset} />}
-            {!resetting && tab === 'practice' && signedIn && (
-              <>
-                <section className="card">
-                  <ProgressStrip
-                    key={lang}
-                    lang={lang}
-                    onReview={() => {
-                      setReviewRequest((n) => n + 1)
-                      setTab('history')
-                    }}
+          <main id="main" tabIndex={-1}>
+            <Suspense fallback={<Skeleton />}>
+              {resetting && <ResetPassword onDone={finishReset} />}
+              {!resetting && tab === 'practice' && signedIn && (
+                <>
+                  <section className="card">
+                    <ProgressStrip key={lang} lang={lang} onToday={() => setTab('today')} />
+                  </section>
+                  <PracticePanel
+                    key={homeKey}
+                    targetLang={lang}
+                    anonymous={false}
+                    title="Say a new sentence"
+                    backLabel="New sentence"
                   />
-                </section>
-                <PracticePanel
+                </>
+              )}
+              {!resetting && tab === 'today' && (
+                <Today
+                  key={`${lang}:${homeKey}`}
+                  lang={lang}
+                  anonymous={!signedIn}
+                  onSignUp={goSignUp}
+                  onTryIt={() => setTab(signedIn ? 'practice' : 'try')}
+                />
+              )}
+              {!resetting && tab === 'history' && signedIn && (
+                <History
+                  defaultLang={lang}
+                  onToday={() => setTab('today')}
+                  onNewSentence={() => setTab('practice')}
+                />
+              )}
+              {!resetting && tab === 'try' && (
+                <TryIt
                   key={homeKey}
                   targetLang={lang}
-                  anonymous={false}
-                  title="Say a new sentence"
-                  backLabel="New sentence"
+                  dueTotal={dueTotal}
+                  onToday={() => setTab('today')}
+                  onSignUp={goSignUp}
                 />
-              </>
-            )}
-            {!resetting && tab === 'today' && (
-              <Today
-                key={`${lang}:${homeKey}`}
-                lang={lang}
-                anonymous={!signedIn}
-                onSignUp={goSignUp}
-                onTryIt={() => setTab(signedIn ? 'practice' : 'try')}
-              />
-            )}
-            {!resetting && tab === 'history' && signedIn && (
-              <History
-                defaultLang={lang}
-                startReview={reviewRequest}
-                onNewSentence={() => setTab('practice')}
-              />
-            )}
-            {!resetting && tab === 'try' && (
-              <TryIt key={homeKey} targetLang={lang} onSignUp={goSignUp} />
-            )}
-            {!resetting && tab === 'privacy' && <Privacy onBack={() => setTab(infoFrom)} />}
-            {!resetting && tab === 'costs' && <Costs onBack={() => setTab(infoFrom)} />}
-            {!resetting &&
-              tab === 'account' &&
-              (signedIn ? (
-                <Account
-                  email={session.email}
-                  onOpenPrivacy={openPrivacy}
-                  onSignOut={() => {
-                    void backend()
-                      .auth.signOut()
-                      .then(refreshSession)
-                      .then(() => setTab('try'))
-                  }}
-                />
-              ) : (
-                <Auth
-                  key={authMode}
-                  initialMode={authMode}
-                  onSignedIn={() => {
-                    void refreshSession().then(() => setTab('practice'))
-                  }}
-                />
-              ))}
-          </Suspense>
-        </main>
+              )}
+              {!resetting && tab === 'privacy' && <Privacy onBack={() => setTab(infoFrom)} />}
+              {!resetting && tab === 'costs' && <Costs onBack={() => setTab(infoFrom)} />}
+              {!resetting &&
+                tab === 'account' &&
+                (signedIn ? (
+                  <Account
+                    email={session.email}
+                    onOpenPrivacy={openPrivacy}
+                    onSignOut={() => {
+                      void backend()
+                        .auth.signOut()
+                        .then(refreshSession)
+                        .then(() => setTab('try'))
+                    }}
+                  />
+                ) : (
+                  <Auth
+                    key={authMode}
+                    initialMode={authMode}
+                    onSignedIn={() => {
+                      void refreshSession().then((due) => setTab(landingTab(due)))
+                    }}
+                  />
+                ))}
+            </Suspense>
+          </main>
 
-        <footer className="foot">
-          <button className="link" onClick={openPrivacy}>
-            Privacy and help
-          </button>{' '}
-          <button className="link" onClick={() => openInfo('costs')}>
-            Costs
-          </button>{' '}
-          <a className="link foot-link" href="/about.html">
-            About
-          </a>{' '}
-          <a className="link foot-link" href="https://andrewchemis.dev">
-            By Andrew Chemis
-          </a>
-        </footer>
+          <footer className="foot">
+            <button className="link" onClick={openPrivacy}>
+              Privacy and help
+            </button>{' '}
+            <button className="link" onClick={() => openInfo('costs')}>
+              Costs
+            </button>{' '}
+            <a className="link foot-link" href="/about.html">
+              About
+            </a>{' '}
+            <a className="link foot-link" href="https://andrewchemis.dev">
+              By Andrew Chemis
+            </a>
+          </footer>
 
-        <nav className="tabbar" aria-label="Main">
-          {tabs.map(([id, label]) => (
-            <button
-              key={id}
-              className={tab === id ? 'nav active' : 'nav'}
-              aria-current={tab === id ? 'page' : undefined}
-              onClick={() => {
-                if (id === 'account' && !signedIn) setAuthMode('sign-in')
-                setTab(id)
-              }}
-            >
-              {label}
-            </button>
-          ))}
-        </nav>
-      </div>
+          <nav className="tabbar" aria-label="Main">
+            {tabs.map(([id, label]) => (
+              <button
+                key={id}
+                className={tab === id ? 'nav active' : 'nav'}
+                aria-current={tab === id ? 'page' : undefined}
+                aria-describedby={id === 'today' ? 'today-due' : undefined}
+                onClick={() => {
+                  if (id === 'account' && !signedIn) setAuthMode('sign-in')
+                  setTab(id)
+                }}
+              >
+                {label}
+                {id === 'today' && (
+                  <>
+                    <span
+                      className="nav-dot"
+                      aria-hidden="true"
+                      style={{ opacity: dueTotal > 0 && tab !== 'today' ? 1 : 0 }}
+                    />
+                  </>
+                )}
+              </button>
+            ))}
+            <span id="today-due" className="sr-only">
+              {dueTotal > 0 ? `${dueTotal} due` : ''}
+            </span>
+          </nav>
+        </div>
+      </TodayLinkProvider>
     </PrefsProvider>
   )
 }

@@ -6,11 +6,21 @@ import { weekStart, wordsUsed } from '../../shared/proof.ts'
 import { EmptyState } from '../components/EmptyState.tsx'
 import { Notice } from '../components/Notice.tsx'
 import { PhraseSession } from '../components/PhraseSession.tsx'
+import { WeekDots } from '../components/WeekDots.tsx'
 import { ProofRun } from '../components/ProofRun.tsx'
 import { SoundDrill } from '../components/SoundDrill.tsx'
 import { StatusLine } from '../components/StatusLine.tsx'
+import type { PhraseRow } from '../../shared/types.ts'
 import { PhraseAudio, audioErrorMessage } from '../lib/audio.ts'
-import { describePartId, sessionFeedback, streakOf, type Feedback } from '../lib/companion.ts'
+import {
+  describePartId,
+  sessionFeedback,
+  soundsTally,
+  streakOf,
+  type Feedback,
+  type PartsTally,
+} from '../lib/companion.ts'
+import { loadDue, type DueCount } from '../lib/dueCount.ts'
 import {
   learnStore,
   planSession,
@@ -20,7 +30,11 @@ import {
   type PlanItem,
 } from '../lib/learn.ts'
 import type { ProofRecord, SessionRecord } from '../lib/learnTypes.ts'
+import { TodayLinkProvider } from '../lib/nav.tsx'
+import { listPhrases } from '../lib/phrases.ts'
+import { sortByDue, weekDots } from '../lib/review.ts'
 import { playInMode } from '../lib/speed.ts'
+import { PracticeSession } from './PracticeSession.tsx'
 
 type Stage = 'loading' | 'ready' | 'running' | 'finished'
 type NextDue = { partId: string; at: string } | null
@@ -30,7 +44,20 @@ function proofHeadline(proof: ProofRecord): string {
   return counts ? `${counts.used} of ${counts.total} words used` : `${proof.score}% of words used`
 }
 
+/** Saved sentences one session reviews. */
+const SAVED_PER_SESSION = 10
+const TEN_YEARS_MS = 10 * 365 * 24 * 60 * 60 * 1000
+
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
+
+/** Why an item is in the session, in words the learner can check against what they did. */
+function whyText(item: PlanItem): string {
+  const from = `"${item.phrase.english}"`
+  if (item.kind === 'phrase') return `A phrase holding a sound that is due, from ${from}.`
+  const { lapses } = item.state
+  if (lapses > 0) return `Not heard ${plural(lapses, 'time')}, last in ${from}.`
+  return `New in ${from}; this is its first review.`
+}
 
 /** About 90 seconds a part and 2 minutes a phrase. */
 function minutesFor(items: readonly PlanItem[]): number {
@@ -70,21 +97,19 @@ function PartReview({
       ? undefined
       : (text: string) =>
           missedSounds(part.lang, { natural: entry.word, gloss: [entry] }, text).length === 0
-  const playWord = () => {
+  const playWord = (speed: 'slow' | 'normal') => {
     const player = (audio.current ??= new PhraseAudio(phrase.getAudio))
     player.unlock()
     const span = phrase.timings?.words[wordIndex]
     setError('')
-    playInMode(player, 'slow', span ? { span, kind: 'words' } : null).catch((err: unknown) =>
+    playInMode(player, speed, span ? { span, kind: 'words' } : null).catch((err: unknown) =>
       setError(audioErrorMessage(err)),
     )
   }
 
   return (
     <div className="today-item">
-      <p className="muted small">
-        From <span lang="en">{phrase.english}</span>
-      </p>
+      <p className="muted small">{whyText(item)}</p>
       <SoundDrill
         key={part.id}
         lang={part.lang}
@@ -115,7 +140,126 @@ function PartReview({
   )
 }
 
-/** The daily session: due parts that keep failing first, then their phrases, with a streak. */
+function RunningStep({
+  item,
+  index,
+  steps,
+  saved,
+  anonymous,
+  onRated,
+  onNext,
+}: {
+  item: PlanItem | undefined
+  index: number
+  steps: number
+  saved: PhraseRow[]
+  anonymous: boolean
+  onRated: (nextDue: NextDue) => void
+  onNext: () => void
+}) {
+  return (
+    <TodayLinkProvider value={null}>
+      <p className="muted small">
+        Item {index + 1} of {steps}
+      </p>
+      {item?.kind === 'part' && (
+        <PartReview
+          key={`${index}:${item.part.id}`}
+          item={item}
+          anonymous={anonymous}
+          onRated={onRated}
+          onNext={onNext}
+        />
+      )}
+      {item?.kind === 'phrase' && (
+        <>
+          <p className="muted small">{whyText(item)}</p>
+          <PhraseSession
+            key={`${index}:${item.phrase.key}`}
+            english={item.phrase.english}
+            targetLang={item.phrase.lang}
+            translation={item.phrase.translation}
+            timings={item.phrase.timings}
+            getAudio={item.phrase.getAudio}
+            anonymous={anonymous}
+            {...(anonymous ? { learnKey: item.phrase.key } : { practiceId: item.phrase.key })}
+          />
+          <button className="btn" onClick={onNext}>
+            Next item
+          </button>
+        </>
+      )}
+      {!item && saved.length > 0 && (
+        <PracticeSession
+          phrases={saved}
+          onUpdated={() => {}}
+          onClose={onNext}
+          closeLabel="Back to Today"
+        />
+      )}
+    </TodayLinkProvider>
+  )
+}
+
+function planSentence({ due, saved }: Loaded, plan: readonly PlanItem[]): string {
+  if (due.total === 0) return 'Nothing is due right now.'
+  const parts = [
+    due.parts > 0 && plural(due.parts, 'sound or word'),
+    due.phrases > 0 && plural(due.phrases, 'saved sentence'),
+  ].filter(Boolean)
+  const minutes = plural(minutesFor(plan) + (saved.length > 0 ? 3 : 0), 'minute')
+  return `${due.total} due: ${parts.join(' and ')}. Today's session takes the most urgent, about ${minutes}.`
+}
+
+function tallyText(t: PartsTally): string {
+  if (t.total === 0) return 'No sounds yet. Say a phrase and the sounds it holds are counted here.'
+  return `${plural(t.total, 'sound')}: ${t.steady} steady, ${t.learning} learning, ${t.notHeard} not heard yet.`
+}
+
+/** The summary of a finished session: one labelled line each, with the proof one tap away. */
+function Summary({ feedback, onProof }: { feedback: Feedback; onProof: () => void }) {
+  return (
+    <div className="heard">
+      <p>
+        <strong>Done for today.</strong> Come back tomorrow to keep the streak.
+      </p>
+      <ul className="feedback">
+        <li>
+          <strong>Improved:</strong> {feedback.improved}
+        </li>
+        <li>
+          <strong>Not heard yet:</strong> {feedback.fails}
+        </li>
+        <li>
+          <strong>Next:</strong>{' '}
+          {feedback.proofNext ? (
+            <button className="btn" onClick={onProof}>
+              Take the proof
+            </button>
+          ) : (
+            feedback.next
+          )}
+        </li>
+      </ul>
+    </div>
+  )
+}
+
+interface Loaded {
+  due: DueCount
+  saved: PhraseRow[]
+  tally: PartsTally
+  days: boolean[]
+}
+
+const EMPTY: Loaded = {
+  due: { parts: 0, phrases: 0, total: 0 },
+  saved: [],
+  tally: { total: 0, steady: 0, learning: 0, notHeard: 0 },
+  days: [false, false, false, false, false, false, false],
+}
+
+/** The daily session: due sounds, words and saved sentences in one plan, with one streak. */
 export function Today({
   lang,
   anonymous,
@@ -130,11 +274,13 @@ export function Today({
   const store = learnStore(anonymous)
   const [stage, setStage] = useState<Stage>('loading')
   const [plan, setPlan] = useState<PlanItem[]>([])
+  const [loaded, setLoaded] = useState<Loaded>(EMPTY)
   const [index, setIndex] = useState(0)
   const [streak, setStreak] = useState(0)
   const [feedback, setFeedback] = useState<Feedback | null>(null)
   const [proof, setProof] = useState<ProofRecord | null>(null)
   const [asOf, setAsOf] = useState(0)
+  const [pageDate] = useState(() => new Date())
   const [proofOpen, setProofOpen] = useState(false)
   const [error, setError] = useState('')
   const session = useRef<SessionRecord | null>(null)
@@ -142,6 +288,7 @@ export function Today({
   const done = useRef(0)
   const nextDue = useRef<NextDue>(null)
   const label = LANGUAGES[lang].label
+  const steps = plan.length + (loaded.saved.length > 0 ? 1 : 0)
 
   const summarise = useCallback(
     async (latest: ProofRecord | null) => {
@@ -166,17 +313,29 @@ export function Today({
     void (async () => {
       try {
         const now = new Date()
-        const [days, today, latest, items] = await Promise.all([
+        const [days, today, latest, items, due, every, saved] = await Promise.all([
           store.finishedDays(),
           store.session(localDay(now)),
           store.recentProofs(lang, 1).then((rows) => rows[0] ?? null),
           planSession(store, lang, now),
+          loadDue(lang, anonymous, now),
+          store.due(lang, new Date(now.getTime() + TEN_YEARS_MS), 500),
+          anonymous
+            ? Promise.resolve([] as PhraseRow[])
+            : listPhrases({
+                offset: 0,
+                limit: SAVED_PER_SESSION,
+                practiceAgainOnly: false,
+                lang,
+                dueAt: now.toISOString(),
+              }).then((page) => sortByDue(page.rows)),
         ])
         if (!live) return
         setStreak(streakOf(days, now))
         setProof(latest)
         setAsOf(now.getTime())
         setPlan(items)
+        setLoaded({ due, saved, tally: soundsTally(every), days: weekDots(days, now) })
         setStage(today?.finished ? 'finished' : 'ready')
         if (today?.finished) await summarise(latest)
       } catch {
@@ -188,13 +347,13 @@ export function Today({
     return () => {
       live = false
     }
-  }, [store, lang, summarise])
+  }, [store, lang, anonymous, summarise])
 
   const start = async () => {
     setError('')
     try {
       const now = new Date()
-      session.current = await startSession(store, plan.length, now)
+      session.current = await startSession(store, steps, now)
       startedAt.current = now.getTime()
       done.current = session.current.done
       nextDue.current = null
@@ -207,7 +366,7 @@ export function Today({
 
   const advance = async () => {
     done.current += 1
-    const finished = index + 1 >= plan.length
+    const finished = index + 1 >= steps
     const seconds = Math.round((Date.now() - startedAt.current) / 1000)
     try {
       if (session.current) {
@@ -226,13 +385,20 @@ export function Today({
       return
     }
     const days = await store.finishedDays().catch(() => [])
-    setStreak(streakOf(days, new Date()))
+    const now = new Date()
+    setStreak(streakOf(days, now))
+    setLoaded((l) => ({ ...l, days: weekDots(days, now) }))
     await summarise(proof).catch(() => {})
     setStage('finished')
   }
 
   const rated = (due: NextDue) => {
     if (due && (!nextDue.current || due.at < nextDue.current.at)) nextDue.current = due
+  }
+
+  const openProof = () => {
+    setProofOpen(true)
+    window.scrollTo?.(0, 0)
   }
 
   const item = plan[index]
@@ -250,22 +416,37 @@ export function Today({
       />
     )
   }
-  let planText = `${plural(plan.length, 'item')}, about ${plural(minutesFor(plan), 'minute')}.`
-  if (plan.length === 0) planText = 'Nothing is due right now.'
+  const planText = planSentence(loaded, plan)
+  const running = stage === 'running'
 
   return (
     <div>
       <section className="card today">
         <h2>Today in {label}</h2>
         <p className="today-streak">
-          Streak: <strong>{plural(streak, 'day')}</strong>
-          <span className="muted small"> of finished sessions, not how much you practiced</span>
+          <strong>{streak}-day streak.</strong>{' '}
+          <span className="muted small">
+            A day counts when you finish the session, however short.
+          </span>
+        </p>
+        <WeekDots days={loaded.days} today={pageDate} />
+        <p className="muted small today-tally">
+          {stage === 'loading' ? '' : tallyText(loaded.tally)}
         </p>
         <StatusLine>{stage === 'loading' ? 'Loading your session' : ''}</StatusLine>
+        {anonymous && (
+          <p className="muted small kept-note">
+            Kept on this device.{' '}
+            <button className="link" onClick={onSignUp}>
+              Sign up to keep it
+            </button>
+            .
+          </p>
+        )}
         {stage === 'ready' && (
           <>
             <p className="muted">{planText}</p>
-            {plan.length > 0 ? (
+            {steps > 0 ? (
               <button className="btn primary" onClick={() => void start()}>
                 Start today&apos;s session
               </button>
@@ -283,81 +464,48 @@ export function Today({
             )}
           </>
         )}
-        {stage === 'running' && item && (
-          <>
-            <p className="muted small">
-              Item {index + 1} of {plan.length}
-            </p>
-            {item.kind === 'part' ? (
-              <PartReview
-                key={`${index}:${item.part.id}`}
-                item={item}
-                anonymous={anonymous}
-                onRated={rated}
-                onNext={() => void advance()}
-              />
-            ) : (
-              <>
-                <PhraseSession
-                  key={`${index}:${item.phrase.key}`}
-                  english={item.phrase.english}
-                  targetLang={item.phrase.lang}
-                  translation={item.phrase.translation}
-                  timings={item.phrase.timings}
-                  getAudio={item.phrase.getAudio}
-                  anonymous={anonymous}
-                  {...(anonymous ? { learnKey: item.phrase.key } : { practiceId: item.phrase.key })}
-                />
-                <button className="btn" onClick={() => void advance()}>
-                  Next item
-                </button>
-              </>
-            )}
-          </>
+        {running && (
+          <RunningStep
+            item={item}
+            index={index}
+            steps={steps}
+            saved={loaded.saved}
+            anonymous={anonymous}
+            onRated={rated}
+            onNext={() => void advance()}
+          />
         )}
-        {stage === 'finished' && (
-          <div className="heard">
-            <p>
-              <strong>Done for today.</strong> Come back tomorrow to keep the streak.
-            </p>
-            {feedback && (
-              <ul className="feedback">
-                <li>{feedback.improved}</li>
-                <li>{feedback.fails}</li>
-                <li>{feedback.next}</li>
-              </ul>
-            )}
-          </div>
+        {stage === 'finished' && feedback && <Summary feedback={feedback} onProof={openProof} />}
+        {stage === 'finished' && !feedback && (
+          <p>
+            <strong>Done for today.</strong> Come back tomorrow to keep the streak.
+          </p>
         )}
         {error && <Notice kind="error">{error}</Notice>}
       </section>
 
-      <section className="card proof-card">
-        <h2>Weekly proof</h2>
-        <p className="muted">
-          A short conversation with an AI partner, using your own phrases. It counts how many of
-          your words you used and saves that, so you can see your progress. One counts each week;
-          extra tries are practice.
-        </p>
-        <p className="proof-last">
-          {proof
-            ? `Last proof: ${proofHeadline(proof)} on ${formatDay(proof.created_at)}. Retest ${
-                Date.parse(proof.retest_at) <= asOf
-                  ? 'is due now'
-                  : `on ${formatDay(proof.retest_at)}`
-              }.`
-            : 'No proof yet.'}
-        </p>
-        <button
-          className="btn"
-          onClick={() => {
-            setProofOpen(true)
-            window.scrollTo?.(0, 0)
-          }}
-        >
-          Take the proof
-        </button>
-      </section>
+      {!running && (
+        <section className="card proof-card">
+          <h2>Weekly proof</h2>
+          <p className="muted">
+            A short conversation with an AI partner, using your own phrases. It counts how many of
+            your words you used and saves that, so you can see your progress. One counts each week;
+            extra tries are practice.
+          </p>
+          <p className="proof-last">
+            {proof
+              ? `Last proof: ${proofHeadline(proof)} on ${formatDay(proof.created_at)}. Retest ${
+                  Date.parse(proof.retest_at) <= asOf
+                    ? 'is due now'
+                    : `on ${formatDay(proof.retest_at)}`
+                }.`
+              : 'No proof yet.'}
+          </p>
+          <button className="btn" onClick={openProof}>
+            Take the proof
+          </button>
+        </section>
+      )}
     </div>
   )
 }

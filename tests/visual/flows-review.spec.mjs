@@ -15,7 +15,7 @@ describe('Review', () => {
     const e = await makeEnv({ browser, ...MOBILE, signedIn: true })
     try {
       await e.go('/')
-      await e.page.getByRole('button', { name: /Review \d+ due/ }).click()
+      await e.page.getByRole('button', { name: "Start today's session" }).click()
       await e.page.getByRole('button', { name: 'Got it' }).waitFor()
       await e.page.locator('.phrase .sayit').waitFor()
       await settle(e.page)
@@ -45,7 +45,7 @@ describe('Review', () => {
     const e = await makeEnv({ browser, ...MOBILE, signedIn: true })
     try {
       await e.go('/')
-      await e.page.getByRole('button', { name: /Review \d+ due/ }).click()
+      await e.page.getByRole('button', { name: "Start today's session" }).click()
       await e.page.locator('.phrase .sayit').waitFor()
       e.state.ws.final = 'こんにちは'
       await e.page.getByRole('button', { name: 'Type it instead' }).click()
@@ -134,10 +134,10 @@ describe('empty states', () => {
       }
       await e.go('/')
       await e.page.getByRole('button', { name: 'History', exact: true }).click()
-      await e.page.getByRole('button', { name: 'Review due phrases' }).click()
-      await e.page.getByText('Nothing is due right now.').waitFor()
+      await e.page.getByRole('button', { name: 'Review due in Today' }).click()
+      await e.page.getByText('No sounds are due').waitFor()
       await shot(e, 'review-empty')
-      assert.equal(await e.page.getByRole('button', { name: 'Say a new sentence' }).count(), 1)
+      assert.equal(await e.page.getByRole('button', { name: 'Practice a phrase' }).count(), 1)
     } finally {
       await e.close()
     }

@@ -10,6 +10,7 @@ import { partsOfPhrase, type Part } from '../../shared/parts.ts'
 import { firstMiss, missedSounds, type MissedSound } from '../../shared/sounds.ts'
 import type { Timings } from '../../shared/types.ts'
 import { audioErrorMessage, type PhraseAudio } from '../lib/audio.ts'
+import { useOpenToday } from '../lib/nav.tsx'
 import { usePrefs } from '../lib/prefs.tsx'
 import { chunkForms } from '../lib/script.ts'
 import { playInMode } from '../lib/speed.ts'
@@ -53,6 +54,7 @@ export function NotHeard({
 }) {
   const l = LANGUAGES[lang]
   const { script } = usePrefs()
+  const openToday = useOpenToday()
   const [drill, setDrill] = useState<Drill | null>(null)
   const [error, setError] = useState('')
 
@@ -111,6 +113,21 @@ export function NotHeard({
           </>
         ) : (
           'Every word was heard.'
+        )}
+      </p>
+      <p className="muted small today-note">
+        {notHeard.length > 0 && (
+          <>
+            It is in{' '}
+            {openToday ? (
+              <button className="link" onClick={openToday}>
+                Today&apos;s session
+              </button>
+            ) : (
+              "Today's session"
+            )}
+            .
+          </>
         )}
       </p>
       {action && (

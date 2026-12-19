@@ -151,7 +151,7 @@ export function rememberPhrase(phrase: DeckPhrase): Promise<void> {
 }
 
 export type PlanItem =
-  | { kind: 'part'; part: Part; phrase: DeckPhrase; wordIndex: number }
+  | { kind: 'part'; part: Part; state: PartState; phrase: DeckPhrase; wordIndex: number }
   | { kind: 'phrase'; phrase: DeckPhrase }
 
 /** Parts to review in a session, then phrases to say whole: about 12 minutes at a relaxed pace. */
@@ -170,13 +170,14 @@ export async function planSession(
     due.map((d) => d.part.id),
   )
   const items: PlanItem[] = []
-  for (const { part } of due) {
+  for (const { part, state } of due) {
     if (items.length >= PLAN_PARTS) break
     const phrase = phrases.get(part.id)
     const wordIndex = phrase
       ? partsOfPhrase(lang, phrase.translation).find((p) => p.id === part.id)?.wordIndex
       : undefined
-    if (phrase && wordIndex !== undefined) items.push({ kind: 'part', part, phrase, wordIndex })
+    if (phrase && wordIndex !== undefined)
+      items.push({ kind: 'part', part, state, phrase, wordIndex })
   }
   const seen = new Set<string>()
   for (const item of items.slice()) {

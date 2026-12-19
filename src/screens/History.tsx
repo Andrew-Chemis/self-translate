@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
 import type { PhraseRow } from '../../shared/types.ts'
 import { formatDay } from '../../shared/dates.ts'
@@ -7,7 +7,6 @@ import { PhraseSession } from '../components/PhraseSession.tsx'
 import { PracticeControls } from '../components/PracticeControls.tsx'
 import { Segmented } from '../components/Segmented.tsx'
 import { Skeleton } from '../components/Skeleton.tsx'
-import { PracticeSession } from './PracticeSession.tsx'
 import { PhraseAudio, audioErrorMessage } from '../lib/audio.ts'
 import { usePrefs } from '../lib/prefs.tsx'
 import {
@@ -18,13 +17,11 @@ import {
   rowTranslation,
   searchPhrases,
 } from '../lib/phrases.ts'
-import { MASTERY_LABEL, isDue, masteryState, sortByDue } from '../lib/review.ts'
+import { MASTERY_LABEL, isDue, masteryState } from '../lib/review.ts'
 import { buildSentence, scriptLang, sentenceParts, type Script } from '../lib/script.ts'
 import { playInMode } from '../lib/speed.ts'
 import { EmptyState } from '../components/EmptyState.tsx'
 import { Ruby } from '../components/Ruby.tsx'
-
-const MAX_SESSION_PHRASES = 100
 
 function Row({
   row,
@@ -261,57 +258,20 @@ function useHistoryList(defaultLang: LangCode) {
 
 export function History({
   defaultLang,
-  startReview,
+  onToday,
   onNewSentence,
 }: {
   defaultLang: LangCode
-  /** Bumped by the Practice screen to open a review session straight away. */
-  startReview: number
+  /** Opens Today, where due sentences and sounds are reviewed together. */
+  onToday: () => void
   /** Opens the Practice screen, where a new sentence is said. */
   onNewSentence: () => void
 }) {
   const list = useHistoryList(defaultLang)
   const { rows, shown, lang, setError, replaceRow } = list
-  const [noneDue, setNoneDue] = useState(false)
-  const [session, setSession] = useState<PhraseRow[] | null>(null)
-  const [starting, setStarting] = useState(false)
   const [openId, setOpenId] = useState<string | null>(null)
   const [now] = useState(() => new Date())
   const { script, setScript } = usePrefs()
-
-  const startSession = useCallback(async () => {
-    setStarting(true)
-    setError('')
-    setNoneDue(false)
-    try {
-      const page = await listPhrases({
-        offset: 0,
-        limit: MAX_SESSION_PHRASES,
-        practiceAgainOnly: false,
-        lang,
-        dueAt: new Date().toISOString(),
-      })
-      if (page.rows.length === 0) setNoneDue(true)
-      else setSession(sortByDue(page.rows))
-    } catch (err) {
-      setError((err as Error).message)
-    }
-    setStarting(false)
-  }, [lang, setError])
-
-  const startedFor = useRef(0)
-  useEffect(() => {
-    if (startReview > 0 && startedFor.current !== startReview) {
-      startedFor.current = startReview
-      void startSession()
-    }
-  }, [startReview, startSession])
-
-  if (session) {
-    return (
-      <PracticeSession phrases={session} onUpdated={replaceRow} onClose={() => setSession(null)} />
-    )
-  }
 
   const opened = openId === null ? undefined : rows?.find((r) => r.id === openId)
   if (opened) {
@@ -342,16 +302,11 @@ export function History({
         <div className="titlerow">
           <h2>History</h2>
           {!nothingSaved && (
-            <button className="btn primary" disabled={starting} onClick={() => void startSession()}>
-              {starting ? 'Loading' : 'Review due phrases'}
+            <button className="btn primary" onClick={onToday}>
+              Review due in Today
             </button>
           )}
         </div>
-        {noneDue && (
-          <EmptyState title="Nothing is due right now." action={newSentence}>
-            Check back later, or say a new sentence to practice more.
-          </EmptyState>
-        )}
         {nothingSaved ? (
           <EmptyState title="Nothing saved yet." action={newSentence}>
             Practice a phrase and it will show up here.

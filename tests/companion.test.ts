@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { localDay } from '../shared/dates.ts'
-import { sessionFeedback, streakOf } from '../src/lib/companion.ts'
+import { sessionFeedback, soundsTally, streakOf } from '../src/lib/companion.ts'
 import type { AttemptRecord } from '../src/lib/learnTypes.ts'
 
 const at = (y: number, m: number, d: number) => new Date(y, m - 1, d, 12)
@@ -48,7 +48,7 @@ describe('sessionFeedback', () => {
     })
     expect(f.improved).toBe('The check now hears the sound つ.')
     expect(f.fails).toBe('Everything in the latest try of each phrase was heard.')
-    expect(f.next).toBe('Next: the sound つ comes back in 10 minutes.')
+    expect(f.next).toBe('The sound つ comes back in 10 minutes.')
   })
 
   it('names the sound that was not heard and sends the learner to the proof when it is due', () => {
@@ -61,11 +61,30 @@ describe('sessionFeedback', () => {
     })
     expect(f.improved).toContain('baseline')
     expect(f.fails).toBe('The sound ず was not heard 2 times in this session.')
-    expect(f.next).toBe("Next: take this week's proof.")
+    expect(f.next).toBe("this week's proof is waiting.")
+    expect(f.proofNext).toBe(true)
   })
 
   it('falls back to a new phrase when nothing is scheduled', () => {
     const f = sessionFeedback({ attempts: [], name, nextDue: null, proofToDo: false, now })
-    expect(f.next).toBe('Next: practice a new phrase on Try it.')
+    expect(f.next).toBe('practice a new phrase on Try it.')
+  })
+})
+
+describe('soundsTally', () => {
+  const rec = (kind: string, state: number, lapses: number) => ({
+    part: { kind },
+    state: { state, lapses } as never,
+  })
+  it('counts sounds only, by FSRS state and lapses', () => {
+    const t = soundsTally([
+      rec('sound', 2, 0),
+      rec('sound', 2, 1),
+      rec('sound', 1, 0),
+      rec('sound', 3, 1),
+      rec('sound', 1, 2),
+      rec('word', 2, 0),
+    ])
+    expect(t).toEqual({ total: 5, steady: 2, learning: 1, notHeard: 2 })
   })
 })

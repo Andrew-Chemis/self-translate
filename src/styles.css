@@ -1568,3 +1568,24 @@ table.costs tr.total td {
 .judged {
   display: block;
 }
+
+.nav {
+  position: relative;
+}
+.nav-dot {
+  position: absolute;
+  top: 10px;
+  right: calc(50% - 32px);
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--brand);
+}
+.due-line {
+  min-height: 1.5em;
+  margin: 4px 0;
+}
+.today-note {
+  min-height: 1.5em;
+  margin: 4px 0;
+}

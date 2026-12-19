@@ -1,3 +1,4 @@
+import type { PartState } from './fsrs.ts'
 import { localDay, startOfDay } from '../../shared/dates.ts'
 import { describeDue } from './review.ts'
 import type { AttemptRecord } from './learnTypes.ts'
@@ -40,6 +41,8 @@ export interface Feedback {
   improved: string
   fails: string
   next: string
+  /** The next step is the weekly proof, so the screen offers it as a button. */
+  proofNext: boolean
 }
 
 /** The attempts of each saved phrase, oldest first; attempts with no phrase are left out. */
@@ -97,11 +100,37 @@ export function sessionFeedback(input: FeedbackInput): Feedback {
   const fails = worst
     ? `${capital(name(worst[0]))} was not heard ${worst[1]} ${worst[1] === 1 ? 'time' : 'times'} in this session.`
     : 'Everything in the latest try of each phrase was heard.'
-  let next = 'Next: practice a new phrase on Try it.'
-  if (proofToDo) next = "Next: take this week's proof."
+  let next = 'practice a new phrase on Try it.'
+  if (proofToDo) next = "this week's proof is waiting."
   else if (nextDue)
-    next = `Next: ${name(nextDue.partId)} comes back ${describeDue(nextDue.at, now)}.`
-  return { improved, fails, next }
+    next = `${capital(name(nextDue.partId))} comes back ${describeDue(nextDue.at, now)}.`
+  return { improved, fails, next, proofNext: proofToDo }
 }
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
+export interface PartsTally {
+  total: number
+  steady: number
+  learning: number
+  notHeard: number
+}
+
+const REVIEW_STATE = 2
+const RELEARNING_STATE = 3
+
+/** The sounds in the deck by FSRS state: steady once in review, not heard yet after a lapse, else learning. */
+export function soundsTally(
+  records: ReadonlyArray<{ part: { kind: string }; state: PartState }>,
+): PartsTally {
+  const tally: PartsTally = { total: 0, steady: 0, learning: 0, notHeard: 0 }
+  for (const { part, state } of records) {
+    if (part.kind !== 'sound') continue
+    tally.total += 1
+    if (state.state === RELEARNING_STATE || (state.lapses > 0 && state.state !== REVIEW_STATE)) {
+      tally.notHeard += 1
+    } else if (state.state === REVIEW_STATE) tally.steady += 1
+    else tally.learning += 1
+  }
+  return tally
+}

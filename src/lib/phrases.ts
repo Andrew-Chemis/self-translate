@@ -3,7 +3,7 @@ import { normalizeChunks } from '../../shared/align.ts'
 import type { PhraseResult, PhraseRow, Translation } from '../../shared/types.ts'
 import { backend } from './backend.ts'
 import { friendlyMessage } from './errors.ts'
-import { nextReview, weekDots, type Grade, type Review } from './review.ts'
+import { nextReview, type Grade, type Review } from './review.ts'
 
 const LIST_COLUMNS =
   'id, target_lang, english, natural_text, literal_text, gloss, timings, voice_id, practice_again, created_at, last_practiced_at, practice_count, interval_days, next_review_at'
@@ -122,30 +122,14 @@ export async function gradePhraseById(id: string, grade: Grade, now: Date = new 
 export interface Progress {
   total: number
   due: number
-  /** Practice days over the last seven, oldest first, from each phrase's last practice. */
-  week: boolean[]
 }
 
 export async function loadProgress(lang: LangCode, now: Date = new Date()): Promise<Progress> {
-  const since = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6).toISOString()
   const base = () =>
     backend().from('phrases').select('id', { count: 'exact', head: true }).eq('target_lang', lang)
-  const [total, due, recent] = await Promise.all([
-    base(),
-    base().or(dueFilter(now.toISOString())),
-    backend()
-      .from('phrases')
-      .select('last_practiced_at')
-      .eq('target_lang', lang)
-      .gte('last_practiced_at', since)
-      .limit(1000),
-  ])
-  for (const res of [total, due, recent])
-    if (res.error) fail('Could not load your progress', res.error)
-  const dates = ((recent.data ?? []) as unknown as Array<{ last_practiced_at: string }>).map(
-    (r) => r.last_practiced_at,
-  )
-  return { total: total.count ?? 0, due: due.count ?? 0, week: weekDots(dates, now) }
+  const [total, due] = await Promise.all([base(), base().or(dueFilter(now.toISOString()))])
+  for (const res of [total, due]) if (res.error) fail('Could not load your progress', res.error)
+  return { total: total.count ?? 0, due: due.count ?? 0 }
 }
 
 export async function deletePhrase(id: string): Promise<void> {

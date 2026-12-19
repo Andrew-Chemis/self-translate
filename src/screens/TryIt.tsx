@@ -20,7 +20,18 @@ type View = { name: 'list' } | { name: 'example'; id: string } | { name: 'own' }
 
 const cache = new Map<string, PhraseResult>()
 
-export function TryIt({ targetLang, onSignUp }: { targetLang: LangCode; onSignUp: () => void }) {
+export function TryIt({
+  targetLang,
+  dueTotal,
+  onToday,
+  onSignUp,
+}: {
+  targetLang: LangCode
+  /** Parts and saved sentences due; the line to Today shows when it is above zero. */
+  dueTotal: number
+  onToday: () => void
+  onSignUp: () => void
+}) {
   const lang = LANGUAGES[targetLang]
   const { difficulty, setDifficulty } = usePrefs()
   // The three phrases on offer; Shuffle replaces them client side, from the same level.
@@ -126,6 +137,12 @@ export function TryIt({ targetLang, onSignUp }: { targetLang: LangCode; onSignUp
           <h2 className="hero">Your own sentences, in {lang.label}.</h2>
           <p className="loop-line">
             Say it, fix the sound it missed, review daily, prove it weekly.
+          </p>
+          <p className="due-line small" style={{ visibility: dueTotal > 0 ? 'visible' : 'hidden' }}>
+            <strong>{dueTotal} due</strong> in Today.{' '}
+            <button className="link" onClick={onToday}>
+              Open Today
+            </button>
           </p>
           <p className="muted">
             No account needed. Pick an example to hear it in {lang.label}, or say your own.

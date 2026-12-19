@@ -61,10 +61,13 @@ const deckPhrase = (p: StoredPhrase): DeckPhrase => ({
 /** The anonymous learner's progress, kept in one localStorage entry on this device. */
 export function createLocalStore(storage: Storage2 | null = defaultStorage()): LearnStore {
   let cache: Data | undefined
+  let cachedRaw: string | null | undefined
+  // The entry is parsed again when its text changed, so another tab's progress and a seeded one count.
   const read = (): Data => {
-    if (cache) return cache
     try {
-      const raw = storage?.getItem(LEARN_KEY)
+      const raw = storage?.getItem(LEARN_KEY) ?? null
+      if (cache && raw === cachedRaw) return cache
+      cachedRaw = raw
       cache = raw ? { ...empty(), ...(JSON.parse(raw) as Partial<Data>) } : empty()
     } catch {
       cache = empty()
@@ -75,7 +78,9 @@ export function createLocalStore(storage: Storage2 | null = defaultStorage()): L
     const data = read()
     fn(data)
     try {
-      storage?.setItem(LEARN_KEY, JSON.stringify(data))
+      const text = JSON.stringify(data)
+      storage?.setItem(LEARN_KEY, text)
+      cachedRaw = text
     } catch {
       // full or unavailable storage only means progress is not kept
     }

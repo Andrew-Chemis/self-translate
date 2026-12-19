@@ -196,8 +196,30 @@ describe('miss, drill, review and proof', () => {
     await e.go('/')
     await seedDue(e.page)
     await e.page.getByRole('button', { name: 'Today', exact: true }).click()
+    await e.page.getByRole('button', { name: 'Try it', exact: true }).click()
+    await e.page.locator('.due-line').getByText('due in Today').waitFor()
+    assert.equal(
+      await e.page.locator('.due-line').evaluate((n) => getComputedStyle(n).visibility),
+      'visible',
+    )
+    assert.equal(await e.page.locator('.nav-dot').evaluate((n) => getComputedStyle(n).opacity), '1')
+    await e.page.getByRole('button', { name: 'Today', exact: true }).click()
+    await e.page
+      .locator('.today-tally')
+      .getByText(/sounds?: \d+ steady, \d+ learning, \d+ not heard yet/)
+      .waitFor()
+    await e.page.getByText('Kept on this device.').waitFor()
+    assert.match(
+      await e.page.locator('.today-streak').innerText(),
+      /^0-day streak\. A day counts when you finish the session, however short\./,
+    )
     await e.page.getByRole('button', { name: "Start today's session" }).click()
     await e.page.getByRole('button', { name: 'Hear it slowly' }).waitFor()
+    assert.match(
+      await e.page.locator('.today-item .muted').first().innerText(),
+      /^(Not heard \d+ times?, last in|New in) "Nice to meet you\."/,
+    )
+    assert.equal(await e.page.getByRole('heading', { name: 'Weekly proof' }).count(), 0)
     await shot(e, 'companion-today-session')
     await controlsFit(e)
     for (let i = 0; i < 12; i++) {
@@ -216,7 +238,11 @@ describe('miss, drill, review and proof', () => {
     }
     await e.page.getByText('Done for today').waitFor()
     assert.equal(await e.page.locator('.feedback li').count(), 3)
-    assert.match(await e.page.locator('.today-streak').innerText(), /Streak: 1 day/)
+    for (const label of ['Improved:', 'Not heard yet:', 'Next:']) {
+      await e.page.locator('.feedback').getByText(label).waitFor()
+    }
+    await e.page.locator('.feedback').getByRole('button', { name: 'Take the proof' }).waitFor()
+    assert.match(await e.page.locator('.today-streak').innerText(), /1-day streak/)
     await shot(e, 'companion-today-done')
     const data = await learned(e.page)
     assert.equal(Object.values(data.sessions).filter((s) => s.finished).length, 1)
@@ -309,6 +335,27 @@ describe('miss, drill, review and proof', () => {
         'the error sits under the action button',
       )
       await shot(f, 'companion-proof-cap')
+    } finally {
+      await f.close()
+    }
+  })
+})
+
+describe('Signed in home', () => {
+  it('lands on Today when something is due, with Today first and Try it second', async () => {
+    const f = await makeEnv({ browser, ...MOBILE, signedIn: true })
+    try {
+      await f.go('/')
+      await f.page.getByRole('heading', { name: /^Today in/ }).waitFor()
+      const names = await f.page.locator('.tabbar .nav').allInnerTexts()
+      assert.deepEqual(names, ['Today', 'Try it', 'Practice', 'History', 'Account'])
+      await f.page.getByRole('button', { name: 'Practice', exact: true }).click()
+      await f.page.getByRole('button', { name: /^Review \d+ due in Today$/ }).click()
+      await f.page.getByRole('heading', { name: /^Today in/ }).waitFor()
+      await f.page.getByRole('button', { name: 'History', exact: true }).click()
+      await f.page.getByRole('button', { name: 'Review due in Today' }).click()
+      await f.page.getByRole('heading', { name: /^Today in/ }).waitFor()
+      assert.equal(await f.page.locator('.progress').count(), 0)
     } finally {
       await f.close()
     }
