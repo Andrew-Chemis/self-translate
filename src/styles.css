@@ -1448,6 +1448,9 @@ table.costs tr.total td {
   gap: 8px;
   padding: 4px 0;
 }
+.proof-lines .judged {
+  grid-column: 2;
+}
 .proof-heard {
   min-height: 1.5em;
 }

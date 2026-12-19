@@ -101,9 +101,7 @@ export function PracticeSession({
         onSayItGraded={(g: SayItGrade) => setSuggestion({ id: row.id, grade: reviewGradeFor(g) })}
       />
       {error && <Notice kind="error">{error}</Notice>}
-      <ActionBar
-        status={suggested ? lastNote : 'Say the phrase first; then mark it Again or Got it.'}
-      >
+      <ActionBar status={lastNote || (suggested ? '' : 'Say it, then mark it.')}>
         <button
           className={suggested === 'again' ? 'btn primary' : 'btn'}
           aria-pressed={suggested === 'again'}
