@@ -131,10 +131,12 @@ export function recordDrill(
     part: Part
     heard: boolean
     mode?: 'drill' | 'review'
+    /** Typed or assembled: nothing was said, so a pass is never better than Hard. */
+    typed?: boolean
     now?: Date
   },
 ): Promise<Recorded> {
-  const review = input.mode === 'review'
+  const review = input.mode === 'review' && !input.typed
   const { now = new Date() } = input
   let outcome: Outcome = 'again'
   if (input.heard) outcome = review ? 'good' : 'hard'

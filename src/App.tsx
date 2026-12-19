@@ -90,6 +90,13 @@ function useDueCount({
   return refresh
 }
 
+/** A dot between footer links, so adjacent words do not read as one phrase. */
+const Sep = () => (
+  <span className="foot-sep" aria-hidden="true">
+    ·
+  </span>
+)
+
 function tabsFor(signedIn: boolean): Array<[Tab, string]> {
   return signedIn
     ? [
@@ -357,12 +364,15 @@ export function App() {
             <button className="link" onClick={openPrivacy}>
               Privacy and help
             </button>{' '}
+            <Sep />{' '}
             <button className="link" onClick={() => openInfo('costs')}>
               Costs
             </button>{' '}
+            <Sep />{' '}
             <a className="link foot-link" href="/about.html">
               About
             </a>{' '}
+            <Sep />{' '}
             <a className="link foot-link" href="https://andrewchemis.dev">
               By Andrew Chemis
             </a>

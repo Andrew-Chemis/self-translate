@@ -123,7 +123,7 @@ function PartReview({
         tries={1}
         backLabel="Next item"
         onPlayWord={playWord}
-        onResult={(heard, _n, last) => {
+        onResult={(heard, _n, last, typed) => {
           if (!last) return
           void recordDrill(store, {
             lang: part.lang,
@@ -132,6 +132,7 @@ function PartReview({
             part,
             heard,
             mode: 'review',
+            typed,
           })
             .then((r) => onRated(r.nextDue))
             .catch(() => onRated(null))

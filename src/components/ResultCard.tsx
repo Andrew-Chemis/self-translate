@@ -143,7 +143,7 @@ export function ResultCard(props: ResultCardProps) {
         {timed && chunks.length > 0 && (
           <div className="buildup">
             <p className="muted small" id="chunks-label">
-              Word order, phrase by phrase. Tap a phrase to hear it.
+              Word order, one piece at a time. Tap a word to hear it.
               {timings.estimated ? ' Timings are approximate for this phrase.' : ''}
             </p>
             <ChunkList

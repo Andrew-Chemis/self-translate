@@ -380,6 +380,7 @@ function Graded({
         misses={misses}
         getTarget={getTarget}
         tracking={tracking}
+        tracked={saved !== ''}
         onBuildFrom={onBuildFrom}
         onDrillEnd={() => {}}
       />

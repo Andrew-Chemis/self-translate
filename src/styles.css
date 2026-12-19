@@ -199,6 +199,7 @@ h3,
   cursor: pointer;
   min-height: 44px;
   min-width: 44px;
+  padding: 0;
 }
 
 /* 2.4.7 and 2.4.13: a 3 px ring, 8:1 against the page, never clipped. */
@@ -551,6 +552,10 @@ rt {
 .foot-link {
   display: inline-block;
   line-height: 44px;
+}
+.foot-sep {
+  margin: 0 2px;
+  color: var(--muted);
 }
 .prose h3 {
   margin: 20px 0 4px;

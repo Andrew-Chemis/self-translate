@@ -26,6 +26,28 @@ function drillWord(drill: Drill | null): number {
   return drill.kind === 'sound' ? drill.miss.wordIndex : drill.wordIndex
 }
 
+/** Says where the misses went, only when the try was saved. The paragraph is always mounted. */
+function TodayNote({ show }: { show: boolean }) {
+  const openToday = useOpenToday()
+  return (
+    <p className="muted small today-note">
+      {show && (
+        <>
+          It is in{' '}
+          {openToday ? (
+            <button className="link" onClick={openToday}>
+              Today&apos;s session
+            </button>
+          ) : (
+            "Today's session"
+          )}
+          .
+        </>
+      )}
+    </p>
+  )
+}
+
 /** The words and sounds a check did not hear, and the one action that follows: a build up or a drill. */
 export function NotHeard({
   lang,
@@ -36,6 +58,7 @@ export function NotHeard({
   misses,
   getTarget,
   tracking,
+  tracked,
   onBuildFrom,
   onDrillEnd,
 }: {
@@ -48,13 +71,14 @@ export function NotHeard({
   misses: readonly MissedSound[]
   getTarget: () => PhraseAudio
   tracking: LearnTracking
+  /** The try was saved, so its misses are in Today's session. */
+  tracked: boolean
   /** Starts Build up at a chunk; when absent a trailing miss gets the drill instead. */
   onBuildFrom?: ((chunk: number) => void) | undefined
   onDrillEnd: () => void
 }) {
   const l = LANGUAGES[lang]
   const { script } = usePrefs()
-  const openToday = useOpenToday()
   const [drill, setDrill] = useState<Drill | null>(null)
   const [error, setError] = useState('')
 
@@ -115,21 +139,7 @@ export function NotHeard({
           'Every word was heard.'
         )}
       </p>
-      <p className="muted small today-note">
-        {notHeard.length > 0 && (
-          <>
-            It is in{' '}
-            {openToday ? (
-              <button className="link" onClick={openToday}>
-                Today&apos;s session
-              </button>
-            ) : (
-              "Today's session"
-            )}
-            .
-          </>
-        )}
-      </p>
+      <TodayNote show={notHeard.length > 0 && tracked} />
       {action && (
         <button className="btn primary" disabled={drill !== null} onClick={action.run}>
           {action.label}

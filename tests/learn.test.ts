@@ -296,3 +296,32 @@ describe('the due count', () => {
     expect(await store.dueCount('es', later)).toBe(0)
   })
 })
+
+describe('a typed drill', () => {
+  it('is rated Hard in review, never Good', async () => {
+    const part = {
+      id: 'ja:s:つ',
+      lang: 'ja' as const,
+      kind: 'sound' as const,
+      surface: 'つ',
+      reading: 'つ',
+      meaning: '',
+    }
+    const rate = async (typed: boolean) => {
+      const store = createLocalStore(memory())
+      await recordDrill(store, {
+        lang: 'ja',
+        phraseKey: null,
+        part,
+        heard: true,
+        mode: 'review',
+        typed,
+        now: t0,
+      })
+      return (await store.states([part.id])).get(part.id)
+    }
+    const spoken = await rate(false)
+    const typed = await rate(true)
+    expect(typed && spoken && typed.stability < spoken.stability).toBe(true)
+  })
+})

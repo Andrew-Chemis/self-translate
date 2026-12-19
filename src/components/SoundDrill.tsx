@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { LANGUAGES, MAX_ENGLISH_CHARS, type LangCode } from '../../shared/languages.ts'
 import { soundHeard } from '../../shared/sounds.ts'
+import { scoreTyped } from '../../shared/typed.ts'
 import type { GlossEntry } from '../../shared/types.ts'
 import { soundBank } from '../../shared/wordBank.ts'
 import { errorMessage } from '../lib/errors.ts'
@@ -20,6 +21,9 @@ function drillStatus(s: {
   phase: string
   secondsLeft: number
   awaitingRating: boolean
+  /** The typed text spells the word. */
+  spelled: boolean
+  wordName: string
   typing: boolean
   result: Result
   done: boolean
@@ -30,7 +34,11 @@ function drillStatus(s: {
 }): string {
   if (s.phase === 'recording') return `Listening · ${s.secondsLeft}s left`
   if (s.phase !== 'idle') return 'Checking'
-  if (s.awaitingRating) return `You typed ${s.checkedText}. Say it aloud, then rate it.`
+  if (s.awaitingRating) {
+    return s.spelled
+      ? `You typed ${s.checkedText}, which is the word. Say it aloud, then rate it.`
+      : `You typed ${s.checkedText}, which is not ${s.wordName}. Say the word aloud, then rate it.`
+  }
   if (s.typing && s.result === 'heard') return 'Marked as said.'
   if (s.typing && s.result === 'missed') return 'Marked not yet. It stays in your review.'
   if (s.result === 'heard') return `Heard ${s.unitName}. Well done.`
@@ -72,8 +80,11 @@ export function SoundDrill({
   tries?: number
   /** Plays the word's clip, slowly or at normal speed. */
   onPlayWord: (speed: 'slow' | 'normal') => void
-  /** Called after each try: whether it was heard, the try number and whether it was the last. */
-  onResult?: ((heard: boolean, attempt: number, last: boolean) => void) | undefined
+  /**
+   * Called after each try: whether it was heard, the try number, whether it was the last and
+   * whether the learner typed or assembled the word, which proves nothing about a sound.
+   */
+  onResult?: ((heard: boolean, attempt: number, last: boolean, typed: boolean) => void) | undefined
   onBack: () => void
   backLabel?: string
 }) {
@@ -86,6 +97,7 @@ export function SoundDrill({
   const [typing, setTyping] = useState(false)
   const [typed, setTyped] = useState('')
   const [checkedText, setCheckedText] = useState('')
+  const [spelled, setSpelled] = useState(true)
   const { phase, setPhase, partial, secondsLeft, start, stop } = useTranscribe({
     anonymous,
     bcp47: l.bcp47,
@@ -105,7 +117,7 @@ export function SoundDrill({
     setHeardText(text)
     setResult(heard ? 'heard' : 'missed')
     setPhase('idle')
-    onResult?.(heard, n, heard || n >= tries)
+    onResult?.(heard, n, heard || n >= tries, false)
   }
 
   const record = () => {
@@ -132,6 +144,9 @@ export function SoundDrill({
     if (!text || done) return
     setError('')
     setCheckedText(text)
+    setSpelled(
+      scoreTyped(lang, { natural: entry.word, gloss: [entry] }, text).words.every((w) => w.matched),
+    )
   }
 
   // Typed text proves nothing about a sound, so the learner says whether they said it.
@@ -139,13 +154,15 @@ export function SoundDrill({
     setAttempt(tries)
     setResult(said ? 'heard' : 'missed')
     setHeardText('')
-    onResult?.(said, tries, true)
+    onResult?.(said, tries, true, true)
   }
 
   const status = drillStatus({
     phase,
     secondsLeft,
     awaitingRating,
+    spelled,
+    wordName,
     typing,
     result,
     done,

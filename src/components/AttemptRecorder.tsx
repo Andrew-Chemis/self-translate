@@ -145,6 +145,7 @@ export function AttemptRecorder({
   const [comparing, setComparing] = useState<'off' | 'attempt' | 'target'>('off')
   const [afterDrill, setAfterDrill] = useState(false)
   const [saved, setSaved] = useState('')
+  const focusedFor = useRef('')
   const [drillKey, setDrillKey] = useState(0)
   // Words heard when a drill ended, so the next check can say what changed.
   const beforeRef = useRef<WordCount | null>(null)
@@ -214,6 +215,7 @@ export function AttemptRecorder({
     const blob = blobRef.current
     if (!blob || !check) return
     setHeard({ status: 'checking' })
+    setSaved('')
     try {
       const text = await transcribeAttempt(blob, () =>
         getTranscribeUrl({ anonymous: check.anonymous, language: LANGUAGES[check.lang].bcp47 }),
@@ -275,8 +277,13 @@ export function AttemptRecorder({
     if (heard.status !== 'done') return
     const quiet = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
     resultRef.current?.scrollIntoView({ behavior: quiet ? 'auto' : 'smooth', block: 'start' })
-    resultHeading.current?.focus({ preventScroll: true })
-  }, [heard])
+    // Focus moves only on a phrase's first check; later checks are announced by the status line.
+    const phrase = check?.target.natural ?? ''
+    if (focusedFor.current !== phrase) {
+      focusedFor.current = phrase
+      resultHeading.current?.focus({ preventScroll: true })
+    }
+  }, [heard, check?.target.natural])
 
   const outcome = heard.status === 'done' ? outcomeLine(heard.match) : ''
   const status = statusText(
@@ -360,6 +367,7 @@ export function AttemptRecorder({
             misses={heard.misses}
             getTarget={getTarget}
             tracking={tracking}
+            tracked={saved !== ''}
             onBuildFrom={onBuildFrom}
             onDrillEnd={() => {
               beforeRef.current = countWords(heard.match)
