@@ -569,7 +569,7 @@ describe('GET /api/costs', () => {
     const res = await app.request('/api/costs')
     expect(res.status).toBe(200)
     const body = await res.json()
-    expect(body.today).toEqual({ sentences: 1, recordings: 1, examples: 0, checks: 0 })
+    expect(body.today).toEqual({ sentences: 1, recordings: 1, examples: 0, checks: 0, proofs: 0 })
     expect(body.limits).toMatchObject({ sentencesPerUser: 2, sentencesTotal: 10, examplesTotal: 4 })
     expect(body.estimate.perSentenceUsd).toBeGreaterThan(0)
     const shape = costsFixture()

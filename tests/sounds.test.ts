@@ -102,14 +102,13 @@ describe('soundHeard and weakestMiss', () => {
     expect(soundHeard('es', gloss('gustaría'), 'rí', 'gustaria')).toBe(true)
   })
 
-  it('picks the sound missed most often, then the earliest, then by rank', () => {
+  it('picks the sound missed most often, then the earliest', () => {
     const misses = [
       { unit: 'つ', wordIndex: 0, position: 1 },
       { unit: 'ず', wordIndex: 1, position: 1 },
       { unit: 'ず', wordIndex: 2, position: 1 },
     ]
     expect(weakestMiss(misses)?.unit).toBe('ず')
-    expect(weakestMiss(misses, (u) => (u === 'つ' ? 1 : 0))?.unit).toBe('つ')
     expect(weakestMiss([])).toBeNull()
   })
 })

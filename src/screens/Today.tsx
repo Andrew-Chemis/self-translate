@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { localDay, startOfDay } from '../../shared/dates.ts'
 import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
-import { soundsOfWord, soundHeard } from '../../shared/sounds.ts'
+import { missedSounds } from '../../shared/sounds.ts'
 import { weekStart } from '../../shared/proof.ts'
 import { EmptyState } from '../components/EmptyState.tsx'
 import { Notice } from '../components/Notice.tsx'
@@ -25,7 +25,7 @@ import {
   startSession,
   type PlanItem,
 } from '../lib/learn.ts'
-import type { LearnStore, ProofRecord, SessionRecord } from '../lib/learnTypes.ts'
+import type { ProofRecord, SessionRecord } from '../lib/learnTypes.ts'
 import { playInMode } from '../lib/speed.ts'
 
 type Stage = 'loading' | 'ready' | 'running' | 'finished'
@@ -42,18 +42,17 @@ function minutesFor(items: readonly PlanItem[]): number {
 /** One due part, reviewed on the word that holds it: hear it slowly, say it, rated at once. */
 function PartReview({
   item,
-  store,
   anonymous,
   onRated,
   onNext,
 }: {
   item: Extract<PlanItem, { kind: 'part' }>
-  store: LearnStore
   anonymous: boolean
-  onRated: (heard: boolean, nextDue: NextDue) => void
+  onRated: (nextDue: NextDue) => void
   onNext: () => void
 }) {
   const { part, phrase, wordIndex } = item
+  const store = learnStore(anonymous)
   const entry = phrase.translation.gloss[wordIndex]
   const audio = useRef<PhraseAudio | null>(null)
   const [error, setError] = useState('')
@@ -70,10 +69,8 @@ function PartReview({
   const isHeard =
     part.kind === 'sound'
       ? undefined
-      : (text: string) => {
-          const sounds = soundsOfWord(part.lang, entry)
-          return sounds.every((s) => soundHeard(part.lang, entry, s, text))
-        }
+      : (text: string) =>
+          missedSounds(part.lang, { natural: entry.word, gloss: [entry] }, text).length === 0
   const playWord = () => {
     const player = (audio.current ??= new PhraseAudio(phrase.getAudio))
     player.unlock()
@@ -109,8 +106,8 @@ function PartReview({
             heard,
             mode: 'review',
           })
-            .then((r) => onRated(heard, r.nextDue))
-            .catch(() => onRated(heard, null))
+            .then((r) => onRated(r.nextDue))
+            .catch(() => onRated(null))
         }}
         onBack={onNext}
       />
@@ -200,7 +197,7 @@ export function Today({
       const now = new Date()
       session.current = await startSession(store, plan.length, now)
       startedAt.current = now.getTime()
-      done.current = 0
+      done.current = session.current.done
       nextDue.current = null
       setIndex(0)
       setStage('running')
@@ -209,8 +206,8 @@ export function Today({
     }
   }
 
-  const advance = async (counted: boolean) => {
-    if (counted) done.current += 1
+  const advance = async () => {
+    done.current += 1
     const finished = index + 1 >= plan.length
     const seconds = Math.round((Date.now() - startedAt.current) / 1000)
     try {
@@ -235,7 +232,7 @@ export function Today({
     setStage('finished')
   }
 
-  const rated = (_heard: boolean, due: NextDue) => {
+  const rated = (due: NextDue) => {
     if (due && (!nextDue.current || due.at < nextDue.current.at)) nextDue.current = due
   }
 
@@ -282,10 +279,9 @@ export function Today({
               <PartReview
                 key={`${index}:${item.part.id}`}
                 item={item}
-                store={store}
                 anonymous={anonymous}
                 onRated={rated}
-                onNext={() => void advance(true)}
+                onNext={() => void advance()}
               />
             ) : (
               <>
@@ -299,7 +295,7 @@ export function Today({
                   anonymous={anonymous}
                   {...(anonymous ? { learnKey: item.phrase.key } : { practiceId: item.phrase.key })}
                 />
-                <button className="btn" onClick={() => void advance(true)}>
+                <button className="btn" onClick={() => void advance()}>
                   Next item
                 </button>
               </>

@@ -55,7 +55,7 @@ export interface PartRecord {
 /** Where a learner's progress lives: the device (anonymous) or the account. */
 export interface LearnStore {
   states(ids: string[]): Promise<Map<string, PartState>>
-  /** Parts due by `now` in a language, in no particular order. */
+  /** Parts due by `now` in a language, most urgent first (`byUrgency`). */
   due(lang: LangCode, now: Date, limit: number): Promise<PartRecord[]>
   /** Saves the new states; `phrase` says which phrase's parts these are, so they can be registered. */
   saveReviews(
@@ -65,8 +65,8 @@ export interface LearnStore {
   ): Promise<void>
   addAttempt(attempt: AttemptRecord): Promise<void>
   attempts(since: string, lang: LangCode): Promise<AttemptRecord[]>
-  /** A phrase that holds the part, or null. */
-  phraseForPart(lang: LangCode, partId: string): Promise<DeckPhrase | null>
+  /** For each part id that some phrase holds, the newest such phrase; ids no phrase holds are absent. */
+  phraseForParts(lang: LangCode, partIds: string[]): Promise<Map<string, DeckPhrase>>
   /** Local only: a phrase the visitor opened, so later sessions can return to it. */
   remember(phrase: DeckPhrase): Promise<void>
   session(day: string): Promise<SessionRecord | null>

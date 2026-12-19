@@ -22,6 +22,18 @@ export function partId(lang: LangCode, kind: PartKind, surface: string): string 
   return `${lang}:${KIND_LETTER[kind]}:${surface}`
 }
 
+/** The catalog entry for one sound. */
+export function soundPart(lang: LangCode, unit: string): Part {
+  return {
+    id: partId(lang, 'sound', unit),
+    lang,
+    kind: 'sound',
+    surface: unit,
+    reading: unit,
+    meaning: '',
+  }
+}
+
 /** A part and where it sits in one phrase. */
 export interface PhrasePart extends Part {
   position: number
@@ -63,16 +75,7 @@ export function partsOfPhrase(
       wordIndex,
     })
     for (const unit of sounds) {
-      out.push({
-        id: partId(lang, 'sound', unit),
-        lang,
-        kind: 'sound',
-        surface: unit,
-        reading: unit,
-        meaning: '',
-        position: out.length,
-        wordIndex,
-      })
+      out.push({ ...soundPart(lang, unit), position: out.length, wordIndex })
     }
   })
   return out

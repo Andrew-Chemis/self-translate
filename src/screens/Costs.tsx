@@ -63,6 +63,11 @@ export function Costs({ onBack }: { onBack: () => void }) {
                 <td>{costs.limits.checksTotal}</td>
               </tr>
               <tr>
+                <th scope="row">Proof conversation turns</th>
+                <td>{costs.today.proofs}</td>
+                <td>{costs.limits.proofsTotal}</td>
+              </tr>
+              <tr>
                 <th scope="row">Examples generated</th>
                 <td>{costs.today.examples}</td>
                 <td>{costs.limits.examplesTotal}</td>

@@ -124,7 +124,7 @@ export function render() {
         `| ${m.label} | ${usd(m.perProofTurn, 4)} | ${usd(m.perProofTurn * TYPICAL_PROOF_TURN.turnsPerProof, 4)} |`,
     ),
     '',
-    `A proof is ${TYPICAL_PROOF_TURN.turnsPerProof} calls: the partner's opening line and one reply to each of the learner's ${TYPICAL_PROOF_TURN.turnsPerProof - 1} turns. A turn is ${TYPICAL_PROOF_TURN.recordingSeconds} s of recording, ${TYPICAL_PROOF_TURN.modelInputTokens} input and at most ${TYPICAL_PROOF_TURN.modelOutputTokens} output tokens, and ${TYPICAL_PROOF_TURN.pollyChars} characters to Polly. Proofs count on their own daily caps (CAP_PROOF_*) and are not in the monthly tables below; an anonymous visitor gets one proof a day per connection.`,
+    `A proof is ${TYPICAL_PROOF_TURN.turnsPerProof} calls: the partner's opening line and one reply to each of the learner's ${TYPICAL_PROOF_TURN.turnsPerProof - 1} turns. A turn is ${TYPICAL_PROOF_TURN.recordingSeconds} s of recording, ${TYPICAL_PROOF_TURN.modelInputTokens} input and at most ${TYPICAL_PROOF_TURN.modelOutputTokens} output tokens, and ${TYPICAL_PROOF_TURN.pollyChars} characters to Polly. Proofs count on their own daily caps (CAP_PROOF_*) and are not in the monthly tables below; an anonymous visitor gets 10 proof calls, two full proofs, a day per connection.`,
     '',
     '### Fixed scenarios, per month',
     '',

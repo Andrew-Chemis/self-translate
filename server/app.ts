@@ -152,6 +152,34 @@ export function createApp(deps: AppDeps): Hono {
 
   const pipeline = createPipeline(deps)
 
+  /**
+   * A model call that counts one slot of `kind`: an anonymous visitor also takes one of their
+   * per-IP daily uses first. `refundIp` gives that use back when the call fails, except on a
+   * refusal, which still cost a model call.
+   */
+  async function metered<T>(
+    c: Context,
+    spec: {
+      kind: 'check' | 'proof'
+      caps: Caps
+      ipCap: ReturnType<typeof createDailyIpCap>
+      refundIp: boolean
+    },
+    work: () => Promise<T>,
+  ): Promise<T> {
+    const { session, owner } = await identify(c)
+    const ip = ipOf(c)
+    if (!session && !spec.ipCap.take(ip)) throwCap(spec.kind, 'ip')
+    try {
+      return await withQuota(deps.usage, { owner, caps: spec.caps, kind: spec.kind }, work)
+    } catch (err) {
+      if (!session && spec.refundIp && !(err instanceof ApiError && err.code === 'refused')) {
+        spec.ipCap.refund(ip)
+      }
+      throw err
+    }
+  }
+
   app.get('/api/config', (c) => {
     c.header('Cache-Control', 'public, max-age=300')
     return c.json({ url: deps.config.backendUrl, publishableKey: deps.config.publishableKey })
@@ -274,11 +302,9 @@ export function createApp(deps: AppDeps): Hono {
       throw new ApiError('bad_request', 400, 'There is nothing to check. Say the sentence again.')
     }
     const lang = langFrom(body.lang)
-    const { session, owner } = await identify(c)
-    if (!session && !anonymousCheckCap.take(ipOf(c))) throwCap('check', 'ip')
-    const result = await withQuota(
-      deps.usage,
-      { owner, caps: deps.config.checkCaps, kind: 'check' },
+    const result = await metered(
+      c,
+      { kind: 'check', caps: deps.config.checkCaps, ipCap: anonymousCheckCap, refundIp: false },
       () => deps.check(english, transcript, lang),
     )
     c.header('Cache-Control', 'no-store')
@@ -289,27 +315,18 @@ export function createApp(deps: AppDeps): Hono {
   // Polly call. Each call counts one `proof` slot; a proof is four calls.
   app.post('/api/proof/turn', async (c) => {
     const input = readProofInput(await readBody(c))
-    const { session, owner } = await identify(c)
-    const ip = ipOf(c)
-    if (!session && !anonymousProofCap.take(ip)) throwCap('proof', 'ip')
-    try {
-      const result = await withQuota(
-        deps.usage,
-        { owner, caps: deps.config.proofCaps, kind: 'proof' },
-        () => runProofTurn(input),
-      )
-      c.header('Cache-Control', 'no-store')
-      return c.json(result)
-    } catch (err) {
-      if (!session && !(err instanceof ApiError && err.code === 'refused')) {
-        anonymousProofCap.refund(ip)
-      }
-      throw err
-    }
+    const result = await metered(
+      c,
+      { kind: 'proof', caps: deps.config.proofCaps, ipCap: anonymousProofCap, refundIp: true },
+      () => runProofTurn(input),
+    )
+    c.header('Cache-Control', 'no-store')
+    return c.json(result)
   })
 
   async function runProofTurn(input: ProofTurnInput): Promise<ProofTurnResult> {
     const model = await deps.proofTurn(input)
+    const fallbackVoice = LANGUAGES[input.lang].pollyVoiceId
     const base = {
       line: model.line,
       used: model.used,
@@ -322,14 +339,14 @@ export function createApp(deps: AppDeps): Hono {
       return {
         ...base,
         audio_mp3: speech.audioBase64,
-        voice_id: speech.voiceId || LANGUAGES[input.lang].pollyVoiceId,
+        voice_id: speech.voiceId || fallbackVoice,
       }
     } catch (err) {
       if (!(err instanceof ApiError) || err.code !== 'speech_failed') throw err
       return {
         ...base,
         audio_mp3: '',
-        voice_id: LANGUAGES[input.lang].pollyVoiceId,
+        voice_id: fallbackVoice,
         audio_failed: true,
       }
     }
@@ -337,7 +354,7 @@ export function createApp(deps: AppDeps): Hono {
 
   app.get('/api/costs', async (c) => {
     const totals = await deps.usage.totalsToday()
-    const { caps, presignCaps, exampleCaps, checkCaps } = deps.config
+    const { caps, presignCaps, exampleCaps, checkCaps, proofCaps } = deps.config
     const body: CostsSummary = {
       day: utcDay((deps.now ?? Date.now)()),
       today: {
@@ -345,6 +362,7 @@ export function createApp(deps: AppDeps): Hono {
         recordings: totals.presign,
         examples: totals.example,
         checks: totals.check,
+        proofs: totals.proof,
       },
       limits: {
         sentencesPerUser: caps.perUser,
@@ -353,6 +371,7 @@ export function createApp(deps: AppDeps): Hono {
         recordingsTotal: presignCaps.total,
         examplesTotal: exampleCaps.total,
         checksTotal: checkCaps.total,
+        proofsTotal: proofCaps.total,
       },
       estimate: estimateCostPerSentence(deps.config.modelId),
     }

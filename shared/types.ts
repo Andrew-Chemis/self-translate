@@ -101,7 +101,13 @@ export interface UsageSummary {
 export interface CostsSummary {
   /** UTC day the counts cover, yyyy-mm-dd. */
   day: string
-  today: { sentences: number; recordings: number; examples: number; checks: number }
+  today: {
+    sentences: number
+    recordings: number
+    examples: number
+    checks: number
+    proofs: number
+  }
   limits: {
     sentencesPerUser: number
     sentencesAnonymous: number
@@ -109,6 +115,7 @@ export interface CostsSummary {
     recordingsTotal: number
     examplesTotal: number
     checksTotal: number
+    proofsTotal: number
   }
   estimate: {
     perSentenceUsd: number

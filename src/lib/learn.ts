@@ -2,7 +2,7 @@ import { localDay } from '../../shared/dates.ts'
 import type { LangCode } from '../../shared/languages.ts'
 import { attemptParts, partsOfPhrase, type Part } from '../../shared/parts.ts'
 import type { MatchTarget } from '../../shared/match.ts'
-import { byUrgency, reviewPart, type Outcome, type PartState } from './fsrs.ts'
+import { reviewPart, type Outcome, type PartState } from './fsrs.ts'
 import { createLocalStore } from './learnLocal.ts'
 import { createRemoteStore } from './learnRemote.ts'
 import type { AttemptMode, DeckPhrase, LearnStore, SessionRecord } from './learnTypes.ts'
@@ -29,7 +29,7 @@ interface RecordInput {
   translation?: MatchTarget
   matchPercent: number | null
   reviewed: Reviewed[]
-  now?: Date
+  now: Date
 }
 
 export interface Recorded {
@@ -39,8 +39,10 @@ export interface Recorded {
 
 /** Saves one attempt and the new review state of each part it touched, right away. */
 async function recordAttempt(store: LearnStore, input: RecordInput): Promise<Recorded> {
-  const now = input.now ?? new Date()
-  const { reviewed } = input
+  const { reviewed, now } = input
+  const planWasEmpty =
+    (input.mode === 'full' || input.mode === 'drill') &&
+    (await store.due(input.lang, now, 1)).length === 0
   const before = await store.states(reviewed.map((r) => r.part.id))
   const states: PartState[] = reviewed.map((r) =>
     reviewPart(r.part.id, before.get(r.part.id) ?? null, r.outcome, now),
@@ -62,8 +64,19 @@ async function recordAttempt(store: LearnStore, input: RecordInput): Promise<Rec
     missed_part_ids: reviewed.filter((r) => r.outcome === 'again').map((r) => r.part.id),
     created_at: now.toISOString(),
   })
+  if (planWasEmpty) await countEmptyDay(store, now)
   const missed = states.filter((_, i) => reviewed[i]?.outcome === 'again')
   return { nextDue: soonest(missed.length > 0 ? missed : states) }
+}
+
+/**
+ * With nothing due there is no session to run, so one full try or drill that day counts as the
+ * day's finished session. A day that already has a session is left as it is.
+ */
+async function countEmptyDay(store: LearnStore, now: Date): Promise<void> {
+  const day = localDay(now)
+  if (await store.session(day)) return
+  await store.saveSession({ day, planned: 0, done: 1, seconds: 0, finished: true })
 }
 
 /**
@@ -83,8 +96,8 @@ export function recordFullAttempt(
   },
 ): Promise<Recorded> {
   const { parts, missedIds } = attemptParts(input.lang, input.translation, input.transcript)
+  const { drilled = new Set<string>(), now = new Date() } = input
   const missed = new Set(missedIds)
-  const drilled = input.drilled ?? new Set<string>()
   const reviewed = parts.flatMap((part): Reviewed[] => {
     if (missed.has(part.id)) return [{ part, outcome: 'again' }]
     return drilled.has(part.id) ? [] : [{ part, outcome: 'good' }]
@@ -96,7 +109,7 @@ export function recordFullAttempt(
     translation: input.translation,
     matchPercent: input.matchPercent,
     reviewed,
-    ...(input.now ? { now: input.now } : {}),
+    now,
   })
 }
 
@@ -114,6 +127,7 @@ export function recordDrill(
   },
 ): Promise<Recorded> {
   const review = input.mode === 'review'
+  const { now = new Date() } = input
   let outcome: Outcome = 'again'
   if (input.heard) outcome = review ? 'good' : 'hard'
   return recordAttempt(store, {
@@ -123,7 +137,7 @@ export function recordDrill(
     ...(input.translation ? { translation: input.translation } : {}),
     matchPercent: input.heard ? 100 : 0,
     reviewed: [{ part: input.part, outcome }],
-    ...(input.now ? { now: input.now } : {}),
+    now,
   })
 }
 
@@ -147,18 +161,18 @@ export async function planSession(
   now: Date,
 ): Promise<PlanItem[]> {
   const due = await store.due(lang, now, 40)
-  const order = new Map(byUrgency(due.map((d) => d.state)).map((s, i) => [s.part_id, i]))
-  const ranked = due.toSorted((a, b) => (order.get(a.part.id) ?? 0) - (order.get(b.part.id) ?? 0))
+  const phrases = await store.phraseForParts(
+    lang,
+    due.map((d) => d.part.id),
+  )
   const items: PlanItem[] = []
-  for (const { part } of ranked) {
+  for (const { part } of due) {
     if (items.length >= PLAN_PARTS) break
-    // oxlint-disable-next-line eslint/no-await-in-loop -- stops as soon as the plan is full
-    const phrase = await store.phraseForPart(lang, part.id)
-    if (!phrase) continue
-    const wordIndex = partsOfPhrase(lang, phrase.translation).find(
-      (p) => p.id === part.id,
-    )?.wordIndex
-    if (wordIndex !== undefined) items.push({ kind: 'part', part, phrase, wordIndex })
+    const phrase = phrases.get(part.id)
+    const wordIndex = phrase
+      ? partsOfPhrase(lang, phrase.translation).find((p) => p.id === part.id)?.wordIndex
+      : undefined
+    if (phrase && wordIndex !== undefined) items.push({ kind: 'part', part, phrase, wordIndex })
   }
   const seen = new Set<string>()
   for (const item of items.slice()) {
@@ -212,14 +226,19 @@ export function recordProofTurn(
       ...input.used.map((part): Reviewed => ({ part, outcome: 'good' })),
       ...input.missed.map((part): Reviewed => ({ part, outcome: 'again' })),
     ],
-    ...(input.now ? { now: input.now } : {}),
+    now: input.now ?? new Date(),
   })
 }
 
 /** Registers the parts of phrases a proof draws on, so the words it scores exist in the catalog. */
 export async function registerPhrases(store: LearnStore, phrases: DeckPhrase[]): Promise<void> {
-  for (const p of phrases) {
-    // oxlint-disable-next-line eslint/no-await-in-loop -- a handful of small calls, one after another
-    await store.saveReviews([], [], { key: p.key, parts: partsOfPhrase(p.lang, p.translation) })
-  }
+  await Promise.all(
+    phrases.map(async (p) => {
+      try {
+        await store.saveReviews([], [], { key: p.key, parts: partsOfPhrase(p.lang, p.translation) })
+      } catch {
+        // one phrase that cannot be registered must not stop the others
+      }
+    }),
+  )
 }

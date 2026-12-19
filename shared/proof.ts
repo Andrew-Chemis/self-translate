@@ -6,7 +6,16 @@ import type { Timings } from './types.ts'
 export const PROOF_LEARNER_TURNS = 3
 export const PROOF_MAX_PARTS = 40
 export const PROOF_MAX_TEXT_CHARS = 300
-export const PROOF_MAX_SCENARIO_CHARS = 120
+/** The role-play scenarios; the server accepts only these, by their exact text. */
+export const SCENARIOS = [
+  'Ordering a drink at a cafe',
+  'Asking where something is',
+  'Meeting someone for the first time',
+  'Shopping for a small gift',
+] as const
+export type Scenario = (typeof SCENARIOS)[number]
+/** The longest line the partner speaks; a client-supplied partner turn is cut to it. */
+export const PROOF_MAX_PARTNER_CHARS = 200
 const RETEST_DAYS = 7
 
 export interface ProofLine {
@@ -21,7 +30,7 @@ export interface ProofPart {
 }
 
 export interface ProofTurnInput {
-  scenario: string
+  scenario: Scenario
   lang: LangCode
   /** Earlier turns, oldest first; empty for the opening call. */
   turns: ProofLine[]

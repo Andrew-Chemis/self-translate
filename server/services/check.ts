@@ -1,7 +1,7 @@
 import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
 import type { CheckResult, CheckVerdict } from '../../shared/types.ts'
 import type { MessagesClient } from './model.ts'
-import { callModel } from './model.ts'
+import { callModel, parseJsonObject } from './model.ts'
 import { supportsEffort } from './translate.ts'
 
 export const CHECK_MAX_TOKENS = 300
@@ -56,14 +56,7 @@ export function buildCheckRequest(
 const VERDICTS = new Set<string>(['correct', 'close', 'off'])
 
 export function parseCheck(text: string): CheckResult {
-  let raw: unknown
-  try {
-    raw = JSON.parse(text)
-  } catch {
-    throw new Error('model output is not valid JSON')
-  }
-  if (typeof raw !== 'object' || raw === null) throw new Error('model output is not an object')
-  const o = raw as Record<string, unknown>
+  const o = parseJsonObject(text)
   if (typeof o.back_translation !== 'string') throw new Error('missing back_translation')
   if (typeof o.verdict !== 'string' || !VERDICTS.has(o.verdict)) {
     throw new Error('bad verdict')

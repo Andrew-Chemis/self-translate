@@ -19,6 +19,7 @@ const PART_COLUMNS = 'id, lang, kind, surface, reading, meaning'
 const PHRASE_COLUMNS =
   'id, target_lang, english, natural_text, literal_text, gloss, timings, voice_id, practice_again, created_at, last_practiced_at, practice_count, interval_days, next_review_at'
 const MAX_REGISTERED_PARTS = 400
+const MAX_PART_LINKS = 400
 
 function check<T>(what: string, res: { data: unknown; error: { message?: string } | null }): T {
   if (res.error) throw new Error(`${what}. ${friendlyMessage(res.error)}`)
@@ -45,8 +46,6 @@ export function createRemoteStore(): LearnStore {
       lang: p.lang,
       kind: p.kind,
       surface: p.surface,
-      reading: p.reading,
-      meaning: p.meaning,
       position: p.position,
     }))
     check(
@@ -88,7 +87,7 @@ export function createRemoteStore(): LearnStore {
       if (states.length === 0) return
       check(
         'Could not save your progress',
-        await backend().from('learner_parts').upsert(states, { onConflict: 'owner_id,part_id' }),
+        await backend().rpc('save_part_states', { p_states: states }),
       )
     },
     async addAttempt(a) {
@@ -124,26 +123,24 @@ export function createRemoteStore(): LearnStore {
         created_at: r.created_at,
       }))
     },
-    async phraseForPart(lang, partId) {
-      const links = check<Array<{ phrase_id: string }>>(
-        'Could not load your phrases',
-        await backend().from('phrase_parts').select('phrase_id').eq('part_id', partId).limit(20),
-      )
-      if (links.length === 0) return null
-      const rows = check<PhraseRow[]>(
+    async phraseForParts(lang, ids) {
+      if (ids.length === 0) return new Map()
+      const rows = check<Array<{ part_id: string; phrases: PhraseRow | PhraseRow[] }>>(
         'Could not load your phrases',
         await backend()
-          .from('phrases')
-          .select(PHRASE_COLUMNS)
-          .eq('target_lang', lang)
-          .in(
-            'id',
-            links.map((l) => l.phrase_id),
-          )
-          .order('created_at', { ascending: false })
-          .limit(1),
+          .from('phrase_parts')
+          .select(`part_id, phrases!inner(${PHRASE_COLUMNS})`)
+          .in('part_id', ids)
+          .eq('phrases.target_lang', lang)
+          .limit(MAX_PART_LINKS),
       )
-      return rows[0] ? asDeck(rows[0]) : null
+      const newest = new Map<string, PhraseRow>()
+      for (const { part_id, phrases } of rows) {
+        const phrase = Array.isArray(phrases) ? phrases[0] : phrases
+        const best = newest.get(part_id)
+        if (phrase && (!best || phrase.created_at > best.created_at)) newest.set(part_id, phrase)
+      }
+      return new Map([...newest].map(([id, row]) => [id, asDeck(row)]))
     },
     async remember() {
       // Saved phrases are already in the account.
@@ -162,7 +159,13 @@ export function createRemoteStore(): LearnStore {
     async saveSession(s) {
       check(
         'Could not save your session',
-        await backend().from('daily_sessions').upsert(s, { onConflict: 'owner_id,day' }),
+        await backend().rpc('save_daily_session', {
+          p_day: s.day,
+          p_planned: s.planned,
+          p_done: s.done,
+          p_seconds: s.seconds,
+          p_finished: s.finished,
+        }),
       )
     },
     async finishedDays() {

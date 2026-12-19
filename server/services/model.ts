@@ -33,6 +33,18 @@ export function sdkRetriesFor(remainingMs: number): number {
   return Math.max(0, Math.min(MODEL_MAX_RETRIES, tries - 1))
 }
 
+/** The model's text as a JSON object; anything else is an unusable output. */
+export function parseJsonObject(text: string): Record<string, unknown> {
+  let raw: unknown
+  try {
+    raw = JSON.parse(text)
+  } catch {
+    throw new Error('model output is not valid JSON')
+  }
+  if (typeof raw !== 'object' || raw === null) throw new Error('model output is not an object')
+  return raw as Record<string, unknown>
+}
+
 export interface MessageLike {
   stop_reason: string | null
   content: Array<{ type: string; text?: string }>

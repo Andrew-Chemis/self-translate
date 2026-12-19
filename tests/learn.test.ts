@@ -2,11 +2,13 @@ import { describe, expect, it } from 'vitest'
 import { isPartDue, reviewPart } from '../src/lib/fsrs.ts'
 import {
   planSession,
+  registerPhrases,
   recordDrill,
   recordFullAttempt,
   saveProgress,
   startSession,
 } from '../src/lib/learn.ts'
+import type { LearnStore } from '../src/lib/learnTypes.ts'
 import { LEARN_KEY, createLocalStore } from '../src/lib/learnLocal.ts'
 import { gloss } from './fixtures/phrases.ts'
 
@@ -151,7 +153,98 @@ describe('sessions and storage', () => {
     expect(mem.getItem(LEARN_KEY)).not.toMatch(/audio|mp3|blob/i)
     expect((await store.latestProof('ja'))?.score).toBe(80)
     mem.setItem(LEARN_KEY, '{not json')
-    expect(await store.finishedDays()).toEqual([])
+    expect(await createLocalStore(mem).finishedDays()).toEqual([])
     expect(await createLocalStore(null).states(['x'])).toEqual(new Map())
+  })
+})
+
+describe('the urgency order of due parts', () => {
+  it('ranks before it cuts, so the part that keeps failing is never dropped', async () => {
+    const store = createLocalStore(memory())
+    const part = (surface: string) => ({
+      id: `ja:s:${surface}`,
+      lang: 'ja' as const,
+      kind: 'sound' as const,
+      surface,
+      reading: surface,
+      meaning: '',
+    })
+    const state = (id: string, lapses: number) => ({
+      ...reviewPart(id, null, 'again', t0),
+      lapses,
+      due_at: t0.toISOString(),
+    })
+    const [a, b, c] = ['あ', 'い', 'う'].map(part) as [
+      ReturnType<typeof part>,
+      ReturnType<typeof part>,
+      ReturnType<typeof part>,
+    ]
+    await store.saveReviews([a, b, c], [state(a.id, 0), state(b.id, 5), state(c.id, 2)], null)
+    const due = await store.due('ja', t0, 2)
+    expect(due.map((d) => d.part.surface)).toEqual(['い', 'う'])
+  })
+})
+
+describe('an empty day', () => {
+  const full = (store: LearnStore, now: Date) =>
+    recordFullAttempt(store, {
+      lang: 'ja',
+      phraseKey: 'b-when',
+      translation: itsu,
+      transcript: 'いつ',
+      matchPercent: 100,
+      now,
+    })
+
+  it('counts one full try as the finished session when nothing is due', async () => {
+    const store = createLocalStore(memory())
+    await full(store, t0)
+    expect(await store.finishedDays()).toHaveLength(1)
+    expect(await store.session((await store.finishedDays())[0] as string)).toMatchObject({
+      planned: 0,
+      finished: true,
+    })
+  })
+
+  it('does not count a try while parts are due, or replace a session already started', async () => {
+    const store = createLocalStore(memory())
+    await recordFullAttempt(store, {
+      lang: 'ja',
+      phraseKey: 'b-when',
+      translation: itsu,
+      transcript: 'い',
+      matchPercent: 40,
+      now: t0,
+    })
+    const later = new Date(t0.getTime() + 3_600_000)
+    await store.saveSession({ day: '2000-01-01', planned: 0, done: 0, seconds: 0, finished: false })
+    const before = await store.finishedDays()
+    await full(store, later)
+    expect(await store.finishedDays()).toEqual(before)
+  })
+})
+
+describe('registering the parts of phrases', () => {
+  it('keeps going when one phrase cannot be registered', async () => {
+    const seen: string[] = []
+    const store = {
+      saveReviews: async (_p: unknown, _s: unknown, ph: { key: string } | null) => {
+        if (ph?.key === 'bad') throw new Error('no')
+        seen.push(ph?.key ?? '')
+      },
+    } as unknown as LearnStore
+    const mk = (key: string) => ({ ...phrase, key, getAudio: async () => '' })
+    await registerPhrases(store, [mk('a'), mk('bad'), mk('c')])
+    expect(seen.toSorted()).toEqual(['a', 'c'])
+  })
+})
+
+describe('phraseForParts', () => {
+  it('finds a phrase for each part in one read, and omits unknown parts', async () => {
+    const store = createLocalStore(memory())
+    await store.remember({ ...phrase, getAudio: async () => '' })
+    const found = await store.phraseForParts('ja', ['ja:s:つ', 'ja:s:ぬ'])
+    expect([...found.keys()]).toEqual(['ja:s:つ'])
+    expect(found.get('ja:s:つ')?.key).toBe('b-when')
   })
 })

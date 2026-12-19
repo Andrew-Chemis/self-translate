@@ -193,14 +193,10 @@ export function soundHeard(
   return !misses.some((m) => m.unit === unit)
 }
 
-/** The sound to drill first: the one missed most often in this attempt, then the earliest. `rank` can put a historically weaker sound first. */
-export function weakestMiss(
-  misses: readonly MissedSound[],
-  rank: (unit: string) => number = () => 0,
-): MissedSound | null {
-  const count = (unit: string) => misses.filter((m) => m.unit === unit).length
-  return (
-    misses.toSorted((a, b) => rank(b.unit) - rank(a.unit) || count(b.unit) - count(a.unit))[0] ??
-    null
-  )
+/** The sound to drill first: the one missed most often in this attempt, then the earliest. */
+export function weakestMiss(misses: readonly MissedSound[]): MissedSound | null {
+  const counts = new Map<string, number>()
+  for (const m of misses) counts.set(m.unit, (counts.get(m.unit) ?? 0) + 1)
+  const count = (unit: string) => counts.get(unit) ?? 0
+  return misses.toSorted((a, b) => count(b.unit) - count(a.unit))[0] ?? null
 }

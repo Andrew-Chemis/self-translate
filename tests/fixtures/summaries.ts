@@ -9,7 +9,7 @@ export function usageFixture(over: Partial<UsageSummary> = {}): UsageSummary {
 export function costsFixture(over: Partial<CostsSummary> = {}): CostsSummary {
   return {
     day: '2026-12-17',
-    today: { sentences: 41, recordings: 18, examples: 6, checks: 12 },
+    today: { sentences: 41, recordings: 18, examples: 6, checks: 12, proofs: 3 },
     limits: {
       sentencesPerUser: 30,
       sentencesAnonymous: 20,
@@ -17,6 +17,7 @@ export function costsFixture(over: Partial<CostsSummary> = {}): CostsSummary {
       recordingsTotal: 150,
       examplesTotal: 60,
       checksTotal: 100,
+      proofsTotal: 400,
     },
     estimate: {
       perSentenceUsd: 0.00233,

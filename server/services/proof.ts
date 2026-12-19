@@ -1,7 +1,7 @@
 import { LANGUAGES } from '../../shared/languages.ts'
 import { PROOF_LEARNER_TURNS, type ProofTurnInput } from '../../shared/proof.ts'
 import type { MessagesClient } from './model.ts'
-import { callModel } from './model.ts'
+import { callModel, parseJsonObject } from './model.ts'
 import { supportsEffort } from './translate.ts'
 
 const PROOF_MAX_TOKENS = 400
@@ -80,14 +80,7 @@ export interface ProofModelOutput {
 
 /** Ids outside the offered list are dropped, and an id that is in both lists counts as used. */
 export function parseProof(text: string, allowed: ReadonlySet<string>): ProofModelOutput {
-  let raw: unknown
-  try {
-    raw = JSON.parse(text)
-  } catch {
-    throw new Error('model output is not valid JSON')
-  }
-  if (typeof raw !== 'object' || raw === null) throw new Error('model output is not an object')
-  const o = raw as Record<string, unknown>
+  const o = parseJsonObject(text)
   if (typeof o.line !== 'string' || o.line.trim() === '') throw new Error('missing line')
   const ids = (value: unknown): string[] =>
     Array.isArray(value)

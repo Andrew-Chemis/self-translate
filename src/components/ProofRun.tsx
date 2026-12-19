@@ -4,11 +4,14 @@ import { partsOfPhrase, type Part } from '../../shared/parts.ts'
 import {
   PROOF_LEARNER_TURNS,
   PROOF_MAX_PARTS,
+  PROOF_MAX_TEXT_CHARS,
   proofScore,
   retestAt,
+  SCENARIOS,
   turnMatch,
   weekStart,
   type ProofLine,
+  type Scenario,
   type ProofTurnResult,
   type ScoredTurn,
 } from '../../shared/proof.ts'
@@ -24,17 +27,10 @@ import { Notice } from './Notice.tsx'
 import { SignUpPrompt } from './SignUpPrompt.tsx'
 import { StatusLine } from './StatusLine.tsx'
 
-const SCENARIOS = [
-  'Ordering a drink at a cafe',
-  'Asking where something is',
-  'Meeting someone for the first time',
-  'Shopping for a small gift',
-]
-
 /** The same scenario all week, a different one the next. */
-export function scenarioFor(now: Date): string {
+export function scenarioFor(now: Date): Scenario {
   const week = Math.floor(Date.parse(`${weekStart(now)}T00:00:00Z`) / (7 * 24 * 3_600_000))
-  return SCENARIOS[week % SCENARIOS.length] as string
+  return SCENARIOS[week % SCENARIOS.length] as Scenario
 }
 
 /** The words of the learner's own phrases, once each, as the parts a proof listens for. */
@@ -53,6 +49,7 @@ export function wordsInPlay(phrases: readonly DeckPhrase[]): Part[] {
 }
 
 type Phase = 'loading' | 'empty' | 'ready' | 'running' | 'done'
+type SaveState = 'saving' | 'saved' | 'failed'
 
 /**
  * The weekly proof: a short role-play with an AI partner who uses the learner's own phrases. Each
@@ -85,6 +82,7 @@ export function ProofRun({
   const [typing, setTyping] = useState(false)
   const [typed, setTyped] = useState('')
   const [result, setResult] = useState<ProofRecord | null>(null)
+  const [saveState, setSaveState] = useState<SaveState>('saving')
   const audioRef = useRef<PhraseAudio | null>(null)
   const [scenario] = useState(() => scenarioFor(new Date()))
   const {
@@ -137,16 +135,20 @@ export function ProofRun({
       created_at: now.toISOString(),
     }
     setResult(proof)
+    setSaveState('saving')
     setPhase('done')
     try {
       await store.addProof(proof)
+      setSaveState('saved')
       onSaved(proof)
     } catch {
+      setSaveState('failed')
       setError({ message: 'The proof could not be saved. Your score is shown below.', cap: false })
     }
   }
 
-  const callTurn = async (reply: string) => {
+  const callTurn = async (heard: string) => {
+    const reply = heard.slice(0, PROOF_MAX_TEXT_CHARS)
     setBusy(true)
     setError(null)
     setPending(reply)
@@ -279,7 +281,9 @@ export function ProofRun({
           </p>
         </>
       )}
-      {phase === 'done' && result && <ProofResult proof={result} lines={lines} lang={lang} />}
+      {phase === 'done' && result && (
+        <ProofResult proof={result} lines={lines} lang={lang} saveState={saveState} />
+      )}
       {error && (
         <Notice
           kind="error"
@@ -300,10 +304,12 @@ function ProofResult({
   proof,
   lines,
   lang,
+  saveState,
 }: {
   proof: ProofRecord
   lines: ProofLine[]
   lang: LangCode
+  saveState: SaveState
 }) {
   return (
     <div className="heard">
@@ -311,7 +317,10 @@ function ProofResult({
         Proof score: <strong>{proof.score}%</strong>
       </p>
       <p>
-        Saved. These phrases are set to retest on {formatDay(proof.retest_at)}, a week from now.
+        {saveState === 'saved' &&
+          `Saved. These phrases are set to retest on ${formatDay(proof.retest_at)}, a week from now.`}
+        {saveState === 'saving' && 'Saving your proof.'}
+        {saveState === 'failed' && 'Not saved. Your score is shown below.'}
       </p>
       <ol className="proof-lines">
         {lines.map((line, i) => (

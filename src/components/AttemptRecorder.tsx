@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { LANGUAGES, MAX_RECORD_SECONDS, type LangCode } from '../../shared/languages.ts'
 import { scoreMatch, wordPercent, type MatchResult, type MatchTarget } from '../../shared/match.ts'
+import { soundPart } from '../../shared/parts.ts'
 import { missedSounds, weakestMiss, type MissedSound } from '../../shared/sounds.ts'
 import type { GlossEntry, Timings } from '../../shared/types.ts'
 import { getTranscribeUrl } from '../lib/api.ts'
@@ -191,15 +192,21 @@ export function AttemptRecorder({
   }
 
   // Progress is saved the moment the check ends; the learning code loads only when it is needed.
-  const trackFull = async (transcript: string, percent: number, missed: boolean) => {
-    if (!check?.learnKey) return
+  const loadTracking = async () => {
+    if (!check?.learnKey) return null
+    const learn = await import('../lib/learn.ts')
     const { learnKey, lang, target, anonymous } = check
+    return { learn, learnKey, lang, target, store: learn.learnStore(anonymous) }
+  }
+
+  const trackFull = async (transcript: string, percent: number, missed: boolean) => {
     try {
-      const learn = await import('../lib/learn.ts')
-      const recorded = await learn.recordFullAttempt(learn.learnStore(anonymous), {
-        lang,
-        phraseKey: learnKey,
-        translation: target,
+      const t = await loadTracking()
+      if (!t) return
+      const recorded = await t.learn.recordFullAttempt(t.store, {
+        lang: t.lang,
+        phraseKey: t.learnKey,
+        translation: t.target,
         transcript,
         matchPercent: percent,
         drilled: drilledRef.current,
@@ -217,25 +224,14 @@ export function AttemptRecorder({
   }
 
   const trackDrill = async (drilled: MissedSound, passed: boolean) => {
-    if (!check?.learnKey) return
-    const { learnKey, lang, target, anonymous } = check
     try {
-      const [learn, parts] = await Promise.all([
-        import('../lib/learn.ts'),
-        import('../../shared/parts.ts'),
-      ])
-      const part = {
-        id: parts.partId(lang, 'sound', drilled.unit),
-        lang,
-        kind: 'sound' as const,
-        surface: drilled.unit,
-        reading: drilled.unit,
-        meaning: '',
-      }
-      await learn.recordDrill(learn.learnStore(anonymous), {
-        lang,
-        phraseKey: learnKey,
-        translation: target,
+      const t = await loadTracking()
+      if (!t) return
+      const part = soundPart(t.lang, drilled.unit)
+      await t.learn.recordDrill(t.store, {
+        lang: t.lang,
+        phraseKey: t.learnKey,
+        translation: t.target,
         part,
         heard: passed,
       })

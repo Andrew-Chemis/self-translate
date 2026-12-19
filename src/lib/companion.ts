@@ -42,17 +42,22 @@ export interface Feedback {
   next: string
 }
 
-/** Parts missed earlier in a phrase's attempts and absent from its latest one. */
-function fixedParts(attempts: readonly AttemptRecord[]): string[] {
+/** The attempts of each saved phrase, oldest first; attempts with no phrase are left out. */
+function groupByPhrase(attempts: readonly AttemptRecord[]): AttemptRecord[][] {
   const byPhrase = new Map<string, AttemptRecord[]>()
   for (const a of attempts) {
-    if (a.phrase_key === null || a.mode === 'proof') continue
+    if (a.phrase_key === null) continue
     const list = byPhrase.get(a.phrase_key) ?? []
     list.push(a)
     byPhrase.set(a.phrase_key, list)
   }
+  return [...byPhrase.values()]
+}
+
+/** Parts missed earlier in a phrase's attempts and absent from its latest one. */
+function fixedParts(attempts: readonly AttemptRecord[]): string[] {
   const fixed = new Set<string>()
-  for (const list of byPhrase.values()) {
+  for (const list of groupByPhrase(attempts)) {
     const last = new Set(list.at(-1)?.missed_part_ids ?? [])
     for (const earlier of list.slice(0, -1)) {
       for (const id of earlier.missed_part_ids) if (!last.has(id)) fixed.add(id)
@@ -64,14 +69,14 @@ function fixedParts(attempts: readonly AttemptRecord[]): string[] {
 /** Parts missed in the latest attempt of a phrase, with how often they were missed in all. */
 function stillFailing(attempts: readonly AttemptRecord[]): Array<[string, number]> {
   const counts = new Map<string, number>()
-  const latest = new Map<string, Set<string>>()
   for (const a of attempts) {
-    if (a.mode === 'proof') continue
     for (const id of a.missed_part_ids) counts.set(id, (counts.get(id) ?? 0) + 1)
-    latest.set(a.phrase_key ?? `anon:${latest.size}`, new Set(a.missed_part_ids))
   }
-  const failing = new Set<string>()
-  for (const ids of latest.values()) for (const id of ids) failing.add(id)
+  const latest = [
+    ...groupByPhrase(attempts).flatMap((list) => list.at(-1) ?? []),
+    ...attempts.filter((a) => a.phrase_key === null),
+  ]
+  const failing = new Set(latest.flatMap((a) => a.missed_part_ids))
   return Array.from(failing, (id): [string, number] => [id, counts.get(id) ?? 0]).toSorted(
     (a, b) => b[1] - a[1],
   )
@@ -79,9 +84,10 @@ function stillFailing(attempts: readonly AttemptRecord[]): Array<[string, number
 
 /** What improved, what still fails and what is next: one sentence each. */
 export function sessionFeedback(input: FeedbackInput): Feedback {
-  const { attempts, name, nextDue, proofToDo, now } = input
-  const fixed = fixedParts(attempts)
-  const failing = stillFailing(attempts)
+  const { name, nextDue, proofToDo, now } = input
+  const practice = input.attempts.filter((a) => a.mode !== 'proof')
+  const fixed = fixedParts(practice)
+  const failing = stillFailing(practice)
 
   const improved =
     fixed.length > 0

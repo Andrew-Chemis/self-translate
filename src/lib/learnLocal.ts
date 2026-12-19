@@ -2,7 +2,7 @@ import { partsOfPhrase, type Part } from '../../shared/parts.ts'
 import type { LangCode } from '../../shared/languages.ts'
 import type { Timings, Translation } from '../../shared/types.ts'
 import { getExample } from './api.ts'
-import type { PartState } from './fsrs.ts'
+import { byUrgency, type PartState } from './fsrs.ts'
 import type {
   AttemptRecord,
   DeckPhrase,
@@ -60,25 +60,25 @@ const deckPhrase = (p: StoredPhrase): DeckPhrase => ({
 
 /** The anonymous learner's progress, kept in one localStorage entry on this device. */
 export function createLocalStore(storage: Storage2 | null = defaultStorage()): LearnStore {
+  let cache: Data | undefined
   const read = (): Data => {
+    if (cache) return cache
     try {
       const raw = storage?.getItem(LEARN_KEY)
-      return raw ? { ...empty(), ...(JSON.parse(raw) as Partial<Data>) } : empty()
+      cache = raw ? { ...empty(), ...(JSON.parse(raw) as Partial<Data>) } : empty()
     } catch {
-      return empty()
+      cache = empty()
     }
+    return cache
   }
-  const write = (data: Data) => {
+  const change = (fn: (data: Data) => void) => {
+    const data = read()
+    fn(data)
     try {
       storage?.setItem(LEARN_KEY, JSON.stringify(data))
     } catch {
       // full or unavailable storage only means progress is not kept
     }
-  }
-  const change = (fn: (data: Data) => void) => {
-    const data = read()
-    fn(data)
-    write(data)
   }
 
   return {
@@ -88,8 +88,10 @@ export function createLocalStore(storage: Storage2 | null = defaultStorage()): L
     },
     async due(lang, now, limit) {
       const { states, parts } = read()
-      return Object.values(states)
-        .filter((s) => parts[s.part_id]?.lang === lang && Date.parse(s.due_at) <= now.getTime())
+      const due = Object.values(states).filter(
+        (s) => parts[s.part_id]?.lang === lang && Date.parse(s.due_at) <= now.getTime(),
+      )
+      return byUrgency(due)
         .slice(0, limit)
         .map((state) => ({ part: parts[state.part_id] as Part, state }))
     },
@@ -107,11 +109,16 @@ export function createLocalStore(storage: Storage2 | null = defaultStorage()): L
     async attempts(since, lang) {
       return read().attempts.filter((a) => a.lang === lang && a.created_at >= since)
     },
-    async phraseForPart(lang, partId) {
-      const found = read().deck.find(
-        (p) => p.lang === lang && partsOfPhrase(lang, p.translation).some((x) => x.id === partId),
-      )
-      return found ? deckPhrase(found) : null
+    async phraseForParts(lang, ids) {
+      const wanted = new Set(ids)
+      const found = new Map<string, DeckPhrase>()
+      for (const phrase of read().deck) {
+        if (phrase.lang !== lang) continue
+        for (const { id } of partsOfPhrase(lang, phrase.translation)) {
+          if (wanted.has(id) && !found.has(id)) found.set(id, deckPhrase(phrase))
+        }
+      }
+      return found
     },
     async remember(phrase) {
       const { getAudio: _audio, ...stored } = phrase

@@ -3,7 +3,13 @@ import { bedrockRegion } from '../config.ts'
 import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
 import { normalizeChunks } from '../../shared/align.ts'
 import type { GlossEntry, Translation } from '../../shared/types.ts'
-import { callModel, MODEL_MAX_RETRIES, MODEL_TIMEOUT_MS, type MessagesClient } from './model.ts'
+import {
+  callModel,
+  MODEL_MAX_RETRIES,
+  MODEL_TIMEOUT_MS,
+  parseJsonObject,
+  type MessagesClient,
+} from './model.ts'
 
 export type { MessageLike, MessagesClient } from './model.ts'
 
@@ -128,14 +134,7 @@ export function parseGlossEntries(value: unknown[]): GlossEntry[] | null {
 }
 
 export function parseTranslation(text: string): Translation {
-  let raw: unknown
-  try {
-    raw = JSON.parse(text)
-  } catch {
-    throw new Error('model output is not valid JSON')
-  }
-  if (typeof raw !== 'object' || raw === null) throw new Error('model output is not an object')
-  const o = raw as Record<string, unknown>
+  const o = parseJsonObject(text)
   if (!isString(o.natural) || o.natural.trim() === '') throw new Error('missing natural')
   if (!isString(o.literal)) throw new Error('missing literal')
   if (!Array.isArray(o.gloss)) throw new Error('missing gloss')
