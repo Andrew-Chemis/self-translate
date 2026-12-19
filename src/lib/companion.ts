@@ -1,12 +1,6 @@
+import { localDay, startOfDay } from '../../shared/dates.ts'
 import { describeDue } from './review.ts'
 import type { AttemptRecord } from './learnTypes.ts'
-
-const pad = (n: number) => String(n).padStart(2, '0')
-
-/** Local calendar day as yyyy-mm-dd. */
-export function localDay(d: Date): string {
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
 
 /**
  * Consecutive days with a finished session, ending today, or yesterday while today's is still to
@@ -14,7 +8,7 @@ export function localDay(d: Date): string {
  */
 export function streakOf(finishedDays: readonly string[], today: Date): number {
   const done = new Set(finishedDays)
-  const cursor = new Date(today.getFullYear(), today.getMonth(), today.getDate())
+  const cursor = startOfDay(today)
   if (!done.has(localDay(cursor))) cursor.setDate(cursor.getDate() - 1)
   let streak = 0
   while (done.has(localDay(cursor))) {

@@ -1,10 +1,10 @@
+import { DAY_MS, localDay, startOfDay } from '../../shared/dates.ts'
 import type { PhraseRow } from '../../shared/types.ts'
 
 export type Grade = 'again' | 'got-it'
 type Mastery = 'new' | 'learning' | 'known'
 
 export const AGAIN_DELAY_MS = 10 * 60 * 1000
-export const DAY_MS = 24 * 60 * 60 * 1000
 const MAX_INTERVAL_DAYS = 60
 /** A phrase is Known once its interval reaches a week. */
 const KNOWN_INTERVAL_DAYS = 7
@@ -56,13 +56,12 @@ export function sortByDue<T extends DueRow & Pick<PhraseRow, 'created_at'>>(rows
   return rows.toSorted((a, b) => key(a) - key(b) || a.created_at.localeCompare(b.created_at))
 }
 
-const localDay = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
-
 /** Seven flags, oldest first, ending today: whether anything was practised that local day. */
 export function weekDots(practicedAt: ReadonlyArray<string>, now: Date): boolean[] {
   const days = new Set(practicedAt.map((iso) => localDay(new Date(iso))))
   return Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (6 - i))
+    const d = startOfDay(now)
+    d.setDate(d.getDate() - (6 - i))
     return days.has(localDay(d))
   })
 }

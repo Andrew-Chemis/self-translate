@@ -2,10 +2,13 @@
 -- state, attempts, daily sessions and weekly proofs. Style follows 20261217000005_practice_tracking.sql:
 -- RLS on every table, owner-scoped policies, column-level update grants, security invoker functions
 -- unless a shared table needs a narrow security definer one. Proofs keep scores only, no audio.
--- Not run: no PostgreSQL server was available when this was written.
+-- Run against PostgreSQL 16 with a stub auth schema; see docs/build-notes.md.
 
 -- Parts: the shared catalog, e.g. 'ja:w:水', 'ja:s:つ', 'es:s:rí'. Everyone reads it; only
 -- register_phrase_parts below (or the server as service_role) writes it, and never overwrites a row.
+-- reading and meaning stay empty from the client path: a row is first-writer-wins for every learner,
+-- so text a learner supplies must not land in it. The id already holds the surface, and the
+-- learner's own phrase supplies the reading and meaning when a part is shown.
 create table public.parts (
   id text primary key check (char_length(id) between 5 and 80),
   lang text not null check (lang in ('ja', 'es')),
@@ -86,6 +89,42 @@ grant select, insert, delete on public.learner_parts to authenticated;
 grant update (stability, difficulty, due_at, reps, lapses, state, learning_steps, scheduled_days, last_review_at)
   on public.learner_parts to authenticated;
 
+-- Upserts the caller's part states. PostgREST's upsert would also SET the key columns, which the
+-- column grant above refuses, so the client calls this instead. Security invoker: the insert and
+-- update policies still scope every row to the caller, and ON CONFLICT updates only the FSRS columns.
+create function public.save_part_states(p_states jsonb) returns void
+  language plpgsql
+  set search_path = ''
+  as $$
+begin
+  if pg_catalog.jsonb_typeof(p_states) <> 'array' or pg_catalog.jsonb_array_length(p_states) > 400 then
+    raise exception 'bad states';
+  end if;
+  insert into public.learner_parts
+    (part_id, stability, difficulty, due_at, reps, lapses, state, learning_steps, scheduled_days, last_review_at)
+    select distinct on (e->>'part_id')
+      e->>'part_id', (e->>'stability')::real, (e->>'difficulty')::real, (e->>'due_at')::timestamptz,
+      (e->>'reps')::integer, (e->>'lapses')::integer, (e->>'state')::smallint,
+      (e->>'learning_steps')::smallint, (e->>'scheduled_days')::integer,
+      (e->>'last_review_at')::timestamptz
+    from pg_catalog.jsonb_array_elements(p_states) e
+    order by e->>'part_id'
+  on conflict (owner_id, part_id) do update set
+    stability = excluded.stability,
+    difficulty = excluded.difficulty,
+    due_at = excluded.due_at,
+    reps = excluded.reps,
+    lapses = excluded.lapses,
+    state = excluded.state,
+    learning_steps = excluded.learning_steps,
+    scheduled_days = excluded.scheduled_days,
+    last_review_at = excluded.last_review_at;
+end;
+$$;
+
+revoke all on function public.save_part_states(jsonb) from public;
+grant execute on function public.save_part_states(jsonb) to authenticated;
+
 -- One row per try: a full phrase, a one-sound drill, a review item or a proof turn.
 create table public.attempts (
   id uuid primary key default gen_random_uuid(),
@@ -138,6 +177,26 @@ create policy "daily_sessions_delete_own" on public.daily_sessions
 grant select, insert, delete on public.daily_sessions to authenticated;
 grant update (planned, done, seconds, finished) on public.daily_sessions to authenticated;
 
+-- Saves today's session row; the same reasoning as save_part_states: the key column `day` is not
+-- in the update grant, so a PostgREST upsert would be refused.
+create function public.save_daily_session(
+  p_day date, p_planned integer, p_done integer, p_seconds integer, p_finished boolean
+) returns void
+  language sql
+  set search_path = ''
+  as $$
+    insert into public.daily_sessions (day, planned, done, seconds, finished)
+      values (p_day, p_planned, p_done, p_seconds, p_finished)
+    on conflict (owner_id, day) do update set
+      planned = excluded.planned,
+      done = excluded.done,
+      seconds = excluded.seconds,
+      finished = excluded.finished
+  $$;
+
+revoke all on function public.save_daily_session(date, integer, integer, integer, boolean) from public;
+grant execute on function public.save_daily_session(date, integer, integer, integer, boolean) to authenticated;
+
 -- A weekly proof: a short role-play conversation, scored. Scores and text only: the learner's
 -- recordings are never stored. retest_at is when the same phrases come back (a week later).
 create table public.proofs (
@@ -168,9 +227,13 @@ create policy "proofs_delete_own" on public.proofs
 grant select, insert, delete on public.proofs to authenticated;
 
 -- Registers the parts of one of the caller's own phrases. This is the only client path into the
--- shared catalog, and it is narrow: the phrase must be the caller's, each part must be in the
--- phrase's language and its surface must occur in the phrase's text or readings, at most 400 parts
--- per call, and an existing part is never changed.
+-- shared catalog, and it is narrow: the phrase must be the caller's; each part must be a sound or a
+-- word in the phrase's language; a word's surface must occur in the phrase's text or gloss (a sound
+-- is checked by shape and length only, because kana and syllables are derived from readings the
+-- text does not hold, such as the sounds of a katakana word); at most 400 parts per call, which
+-- caps what one call can add to the catalog; an existing part is never changed; and reading and
+-- meaning are not taken from the caller (see the parts table). lower() folds non-ASCII letters only
+-- in a database whose ctype is not "C".
 create function public.register_phrase_parts(p_phrase_id uuid, p_parts jsonb) returns void
   language plpgsql
   security definer
@@ -193,14 +256,19 @@ begin
   if exists (
     select 1 from pg_catalog.jsonb_array_elements(p_parts) e
     where e->>'lang' is distinct from v_lang
-      or pg_catalog.strpos(v_text, pg_catalog.lower(e->>'surface')) = 0
+      or e->>'kind' is null
+      or e->>'kind' not in ('sound', 'word')
+      or e->>'surface' is null
+      or (e->>'kind' = 'sound'
+        and (pg_catalog.char_length(e->>'surface') > 8 or e->>'surface' ~ '\s'))
+      or (e->>'kind' = 'word'
+        and pg_catalog.strpos(v_text, pg_catalog.lower(e->>'surface')) = 0)
   ) then
     raise exception 'part does not belong to this phrase';
   end if;
 
-  insert into public.parts (id, lang, kind, surface, reading, meaning)
-    select e->>'id', e->>'lang', e->>'kind', e->>'surface',
-      coalesce(e->>'reading', ''), coalesce(e->>'meaning', '')
+  insert into public.parts (id, lang, kind, surface)
+    select e->>'id', e->>'lang', e->>'kind', e->>'surface'
     from pg_catalog.jsonb_array_elements(p_parts) e
     on conflict (id) do nothing;
 

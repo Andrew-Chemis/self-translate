@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { localDay, sessionFeedback, streakOf } from '../src/lib/companion.ts'
+import { localDay } from '../shared/dates.ts'
+import { sessionFeedback, streakOf } from '../src/lib/companion.ts'
 import type { AttemptRecord } from '../src/lib/learnTypes.ts'
 
 const at = (y: number, m: number, d: number) => new Date(y, m - 1, d, 12)

@@ -1,7 +1,7 @@
+import { localDay } from '../../shared/dates.ts'
 import type { LangCode } from '../../shared/languages.ts'
 import { attemptParts, partsOfPhrase, type Part } from '../../shared/parts.ts'
 import type { MatchTarget } from '../../shared/match.ts'
-import { localDay } from './companion.ts'
 import { byUrgency, reviewPart, type Outcome, type PartState } from './fsrs.ts'
 import { createLocalStore } from './learnLocal.ts'
 import { createRemoteStore } from './learnRemote.ts'

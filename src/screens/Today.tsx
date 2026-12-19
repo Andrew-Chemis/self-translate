@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { localDay, startOfDay } from '../../shared/dates.ts'
 import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
 import { soundsOfWord, soundHeard } from '../../shared/sounds.ts'
 import { weekStart } from '../../shared/proof.ts'
@@ -12,7 +13,6 @@ import { PhraseAudio, audioErrorMessage } from '../lib/audio.ts'
 import {
   describePartId,
   formatDay,
-  localDay,
   sessionFeedback,
   streakOf,
   type Feedback,
@@ -150,7 +150,7 @@ export function Today({
   const summarise = useCallback(
     async (latest: ProofRecord | null) => {
       const now = new Date()
-      const since = new Date(now.getFullYear(), now.getMonth(), now.getDate()).toISOString()
+      const since = startOfDay(now).toISOString()
       const attempts = await store.attempts(since, lang)
       setFeedback(
         sessionFeedback({

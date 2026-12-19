@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { DAY_MS } from '../shared/dates.ts'
 import {
   AGAIN_DELAY_MS,
-  DAY_MS,
   describeDue,
   isDue,
   masteryState,

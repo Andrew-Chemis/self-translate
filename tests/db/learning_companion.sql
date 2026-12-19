@@ -1,0 +1,128 @@
+-- Run after stub.sql and every migration, as a superuser. Each block raises on a failed expectation.
+\set ON_ERROR_STOP on
+
+create function pg_temp.as_user(sub text) returns void language sql as $$
+  select set_config('request.jwt.claim.sub', sub, false)
+$$;
+
+set role authenticated;
+select pg_temp.as_user('u1');
+
+insert into public.phrases (target_lang, english, natural_text, literal_text, gloss, voice_id, audio_mp3)
+  values ('ja', 'Coffee please', 'コーヒーをください', 'coffee please',
+    '[{"word":"コーヒー","reading":"こーひー","meaning":"coffee"},{"word":"を","reading":"を","meaning":""}]',
+    'Kazuha', 'AAAA');
+insert into public.phrases (target_lang, english, natural_text, literal_text, gloss, voice_id, audio_mp3)
+  values ('es', 'Hello', 'Hola', 'hello', '[{"word":"Hola","reading":"","meaning":"hello"}]', 'Lucia', 'AAAA');
+
+-- A katakana word registers: its sounds are not substrings of the phrase text.
+select public.register_phrase_parts(
+  (select id from public.phrases where target_lang = 'ja'),
+  '[{"id":"ja:w:コーヒー","lang":"ja","kind":"word","surface":"コーヒー","reading":"x","meaning":"y","position":0},
+    {"id":"ja:s:こ","lang":"ja","kind":"sound","surface":"こ","position":1},
+    {"id":"ja:s:ー","lang":"ja","kind":"sound","surface":"ー","position":2},
+    {"id":"ja:s:ひ","lang":"ja","kind":"sound","surface":"ひ","position":3}]'::jsonb);
+
+do $$ begin
+  if (select count(*) from public.phrase_parts) <> 4 then raise exception 'phrase_parts not written'; end if;
+  if (select count(*) from public.parts) <> 4 then raise exception 'parts not written'; end if;
+  if exists (select 1 from public.parts where reading <> '' or meaning <> '') then
+    raise exception 'client reading or meaning reached the shared catalog';
+  end if;
+end $$;
+
+-- A word that is not in the phrase, a wrong language and a pattern kind are refused.
+do $$ declare id uuid := (select id from public.phrases where target_lang = 'ja'); begin
+  begin
+    perform public.register_phrase_parts(id, '[{"id":"ja:w:猫","lang":"ja","kind":"word","surface":"猫","position":9}]'::jsonb);
+    raise exception 'foreign word accepted';
+  exception when raise_exception then
+    if sqlerrm <> 'part does not belong to this phrase' then raise; end if;
+  end;
+  begin
+    perform public.register_phrase_parts(id, '[{"id":"es:s:rí","lang":"es","kind":"sound","surface":"rí","position":9}]'::jsonb);
+    raise exception 'wrong language accepted';
+  exception when raise_exception then
+    if sqlerrm <> 'part does not belong to this phrase' then raise; end if;
+  end;
+  begin
+    perform public.register_phrase_parts(id, '[{"id":"ja:p:ください","lang":"ja","kind":"pattern","surface":"ください","position":9}]'::jsonb);
+    raise exception 'pattern accepted';
+  exception when raise_exception then
+    if sqlerrm <> 'part does not belong to this phrase' then raise; end if;
+  end;
+end $$;
+
+-- Spanish: a capitalised word registers against its lowercase surface.
+select public.register_phrase_parts(
+  (select id from public.phrases where target_lang = 'es'),
+  '[{"id":"es:w:hola","lang":"es","kind":"word","surface":"hola","position":0},
+    {"id":"es:s:ho","lang":"es","kind":"sound","surface":"ho","position":1}]'::jsonb);
+
+-- save_part_states: insert, then update, with the key columns untouched.
+select public.save_part_states('[{"part_id":"ja:w:コーヒー","stability":1.5,"difficulty":5,"due_at":"2026-12-20T00:00:00Z","reps":1,"lapses":0,"state":1,"learning_steps":0,"scheduled_days":1,"last_review_at":"2026-12-19T00:00:00Z"}]'::jsonb);
+select public.save_part_states('[{"part_id":"ja:w:コーヒー","stability":3,"difficulty":6,"due_at":"2026-12-25T00:00:00Z","reps":2,"lapses":1,"state":2,"learning_steps":0,"scheduled_days":6,"last_review_at":null},
+  {"part_id":"ja:s:こ","stability":1,"difficulty":4,"due_at":"2026-12-20T00:00:00Z","reps":1,"lapses":0,"state":1,"learning_steps":0,"scheduled_days":1,"last_review_at":null}]'::jsonb);
+do $$ begin
+  if (select count(*) from public.learner_parts) <> 2 then raise exception 'learner_parts count'; end if;
+  if (select reps from public.learner_parts where part_id = 'ja:w:コーヒー') <> 2 then raise exception 'state not updated'; end if;
+end $$;
+
+-- The direct PostgREST-style upsert that the grant refuses stays refused.
+do $$ begin
+  begin
+    insert into public.learner_parts (part_id, due_at) values ('ja:w:コーヒー', now())
+      on conflict (owner_id, part_id) do update set part_id = excluded.part_id;
+    raise exception 'key column update allowed';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+-- save_daily_session twice.
+select public.save_daily_session('2026-12-19', 3, 1, 60, false);
+select public.save_daily_session('2026-12-19', 3, 3, 400, true);
+do $$ begin
+  if (select count(*) from public.daily_sessions) <> 1 then raise exception 'session rows'; end if;
+  if not (select finished from public.daily_sessions where day = '2026-12-19') then raise exception 'session not updated'; end if;
+end $$;
+
+insert into public.attempts (phrase_id, lang, mode, match_percent, missed_part_ids)
+  values ((select id from public.phrases where target_lang = 'ja'), 'ja', 'full', 80, '{ja:s:こ}');
+insert into public.proofs (lang, week_start, scenario, turns, score, retest_at)
+  values ('ja', '2026-12-14', 'Ordering a drink at a cafe', '[{"who":"learner","text":"x","match":50,"missed":[]}]', 50, now() + interval '7 days');
+
+-- Another user sees none of it and cannot write into it.
+select pg_temp.as_user('u2');
+do $$ begin
+  if (select count(*) from public.phrase_parts) <> 0 then raise exception 'phrase_parts leaked'; end if;
+  if (select count(*) from public.learner_parts) <> 0 then raise exception 'learner_parts leaked'; end if;
+  if (select count(*) from public.attempts) <> 0 then raise exception 'attempts leaked'; end if;
+  if (select count(*) from public.daily_sessions) <> 0 then raise exception 'sessions leaked'; end if;
+  if (select count(*) from public.proofs) <> 0 then raise exception 'proofs leaked'; end if;
+  if (select count(*) from public.parts) <> 6 then raise exception 'catalog should be readable'; end if;
+  begin
+    perform public.register_phrase_parts(
+      (select id from public.phrases where target_lang = 'ja' limit 1), '[]'::jsonb);
+  exception when raise_exception then null;
+  end;
+end $$;
+-- u2's own state rows do not touch u1's.
+select public.save_part_states('[{"part_id":"ja:w:コーヒー","stability":9,"difficulty":1,"due_at":"2027-01-01T00:00:00Z","reps":9,"lapses":0,"state":2,"learning_steps":0,"scheduled_days":9,"last_review_at":null}]'::jsonb);
+select public.save_daily_session('2026-12-19', 1, 1, 1, true);
+select pg_temp.as_user('u1');
+do $$ begin
+  if (select reps from public.learner_parts where part_id = 'ja:w:コーヒー') <> 2 then raise exception 'u2 changed u1 state'; end if;
+  if (select seconds from public.daily_sessions) <> 400 then raise exception 'u2 changed u1 session'; end if;
+end $$;
+
+-- The catalog has no client write path.
+do $$ begin
+  begin
+    insert into public.parts (id, lang, kind, surface) values ('ja:w:x', 'ja', 'word', 'x');
+    raise exception 'direct catalog insert allowed';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
+reset role;
+\echo learning companion checks passed

@@ -1,3 +1,4 @@
+import { DAY_MS, localDay, startOfDay } from './dates.ts'
 import type { LangCode } from './languages.ts'
 import type { Timings } from './types.ts'
 
@@ -6,7 +7,6 @@ export const PROOF_LEARNER_TURNS = 3
 export const PROOF_MAX_PARTS = 40
 export const PROOF_MAX_TEXT_CHARS = 300
 export const PROOF_MAX_SCENARIO_CHARS = 120
-const DAY_MS = 24 * 60 * 60 * 1000
 const RETEST_DAYS = 7
 
 export interface ProofLine {
@@ -67,13 +67,11 @@ export function proofScore(turns: ReadonlyArray<Pick<ScoredTurn, 'match'>>): num
   return Math.round(scored.reduce((a, b) => a + b, 0) / scored.length)
 }
 
-const pad = (n: number) => String(n).padStart(2, '0')
-
 /** Monday of the week containing `now`, as yyyy-mm-dd in the local calendar. */
 export function weekStart(now: Date): string {
-  const d = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const d = startOfDay(now)
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7))
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+  return localDay(d)
 }
 
 /** When the proof's phrases come back: one week after it was taken. */
