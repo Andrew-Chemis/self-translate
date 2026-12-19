@@ -1,15 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { LANGUAGES, MAX_RECORD_SECONDS, type LangCode } from '../../shared/languages.ts'
 import { scoreMatch, wordPercent, type MatchResult, type MatchTarget } from '../../shared/match.ts'
+import { missedSounds, weakestMiss, type MissedSound } from '../../shared/sounds.ts'
+import type { GlossEntry, Timings } from '../../shared/types.ts'
 import { getTranscribeUrl } from '../lib/api.ts'
 import { audioErrorMessage, type PhraseAudio } from '../lib/audio.ts'
 import { transcribeAttempt } from '../lib/checkAttempt.ts'
 import { recordMatch } from '../lib/phrases.ts'
 import { micError } from '../lib/recorder.ts'
+import { playInMode } from '../lib/speed.ts'
 import { CheckIcon, PlayGlyph, PlayingBars } from './Icons.tsx'
 import { Dock } from './Dock.tsx'
 import { Notice } from './Notice.tsx'
 import { StatusLine } from './StatusLine.tsx'
+import { SoundDrill } from './SoundDrill.tsx'
 import { WordMarks } from './WordMarks.tsx'
 
 type State = 'idle' | 'recording' | 'recorded'
@@ -18,7 +22,7 @@ type Check =
   | { status: 'none' }
   | { status: 'checking' }
   | { status: 'failed' }
-  | { status: 'done'; heard: string; match: MatchResult }
+  | { status: 'done'; heard: string; match: MatchResult; misses: MissedSound[] }
 
 function pickMimeType(): string | undefined {
   if (typeof MediaRecorder === 'undefined') return undefined
@@ -79,6 +83,8 @@ export function AttemptRecorder({
   check?: {
     lang: LangCode
     target: MatchTarget
+    /** Word spans of the phrase audio, for the slow clip of a word in the drill. */
+    timings?: Timings | null | undefined
     anonymous: boolean
     /** A saved phrase's id; its best match is stored. Anonymous users store nothing. */
     savedId?: string | undefined
@@ -95,6 +101,8 @@ export function AttemptRecorder({
   const attemptRef = useRef<HTMLAudioElement | null>(null)
   const compareRef = useRef(0)
   const [comparing, setComparing] = useState<'off' | 'attempt' | 'target'>('off')
+  const [drill, setDrill] = useState<MissedSound | null>(null)
+  const [backFromDrill, setBackFromDrill] = useState(false)
 
   useEffect(
     () => () => {
@@ -121,6 +129,8 @@ export function AttemptRecorder({
   const start = async () => {
     setError('')
     setHeard({ status: 'none' })
+    setDrill(null)
+    setBackFromDrill(false)
     if (typeof MediaRecorder === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
       setError('This browser cannot record your attempt.')
       return
@@ -161,7 +171,8 @@ export function AttemptRecorder({
         getTranscribeUrl({ anonymous: check.anonymous, language: LANGUAGES[check.lang].bcp47 }),
       )
       const match = scoreMatch(check.lang, check.target, text)
-      setHeard({ status: 'done', heard: text.trim(), match })
+      const misses = missedSounds(check.lang, check.target, text)
+      setHeard({ status: 'done', heard: text.trim(), match, misses })
       // Stored for signed-in users only; a failed save does not change what is shown.
       if (!check.anonymous && check.savedId) {
         void recordMatch(check.savedId, match.percent).catch(() => {})
@@ -202,6 +213,17 @@ export function AttemptRecorder({
         if (current()) setComparing('off')
       }
     })()
+  }
+
+  // The drill plays the word's slow clip, or the whole phrase slowly when no word timing exists.
+  const playWord = (wordIndex: number) => {
+    const player = getTarget()
+    player.unlock()
+    const span = check?.timings?.words[wordIndex]
+    setError('')
+    playInMode(player, 'slow', span ? { span, kind: 'words' } : null).catch((err: unknown) =>
+      setError(audioErrorMessage(err)),
+    )
   }
 
   const status = statusText(state, comparing, heard.status === 'checking')
@@ -264,6 +286,24 @@ export function AttemptRecorder({
             heard={heard.heard}
             match={heard.match}
             lang={LANGUAGES[check?.lang ?? 'ja'].bcp47}
+            misses={heard.misses}
+            drilling={drill !== null}
+            afterDrill={backFromDrill}
+            onDrill={() => setDrill(weakestMiss(heard.misses))}
+          />
+        )}
+        {heard.status === 'done' && drill && check && (
+          <SoundDrill
+            key={`${drill.wordIndex}:${drill.unit}`}
+            lang={check.lang}
+            entry={check.target.gloss[drill.wordIndex] as GlossEntry}
+            unit={drill.unit}
+            anonymous={check.anonymous}
+            onPlayWord={() => playWord(drill.wordIndex)}
+            onBack={() => {
+              setDrill(null)
+              setBackFromDrill(true)
+            }}
           />
         )}
       </div>
@@ -271,7 +311,24 @@ export function AttemptRecorder({
   )
 }
 
-function HeardAs({ heard, match, lang }: { heard: string; match: MatchResult; lang: string }) {
+function HeardAs({
+  heard,
+  match,
+  lang,
+  misses,
+  drilling,
+  afterDrill,
+  onDrill,
+}: {
+  heard: string
+  match: MatchResult
+  lang: string
+  misses: readonly MissedSound[]
+  drilling: boolean
+  afterDrill: boolean
+  onDrill: () => void
+}) {
+  const weakest = weakestMiss(misses)
   return (
     <div className="heard">
       <p>
@@ -281,6 +338,18 @@ function HeardAs({ heard, match, lang }: { heard: string; match: MatchResult; la
         Words recognised: <strong>{wordPercent(match.words)}%</strong>
       </p>
       <WordMarks words={match.words} lang={lang} showMisses />
+      {weakest && (
+        <div className="missed-sounds">
+          <p>
+            Sounds the speech check didn&apos;t hear:{' '}
+            <strong lang={lang}>{[...new Set(misses.map((m) => m.unit))].join(' ')}</strong>
+          </p>
+          <button className="btn" disabled={drilling} onClick={onDrill}>
+            Drill {weakest.unit}
+          </button>
+        </div>
+      )}
+      {afterDrill && <p>Now record the whole phrase again.</p>}
       <p className="muted small">
         This is what the speech engine understood, not a pronunciation grade. A match can be lower
         when it writes a word differently from the target.

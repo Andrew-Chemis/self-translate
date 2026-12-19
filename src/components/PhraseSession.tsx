@@ -228,6 +228,7 @@ export function PhraseSession(props: PhraseSessionProps) {
               check={{
                 lang: props.targetLang,
                 target: props.translation,
+                timings,
                 anonymous,
                 savedId: practiceId,
               }}

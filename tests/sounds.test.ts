@@ -1,0 +1,115 @@
+import { describe, expect, it } from 'vitest'
+import {
+  japaneseMorae,
+  missedSounds,
+  soundHeard,
+  soundsOfWord,
+  spanishSyllables,
+  weakestMiss,
+} from '../shared/sounds.ts'
+import { gloss } from './fixtures/phrases.ts'
+
+describe('japaneseMorae', () => {
+  it('splits kana into morae, joining small kana and counting っ, ん and ー', () => {
+    expect(japaneseMorae('いつ')).toEqual(['い', 'つ'])
+    expect(japaneseMorae('きょう')).toEqual(['きょ', 'う'])
+    expect(japaneseMorae('がっこう')).toEqual(['が', 'っ', 'こ', 'う'])
+    expect(japaneseMorae('ラーメン')).toEqual(['ら', 'ー', 'め', 'ん'])
+  })
+})
+
+describe('spanishSyllables', () => {
+  it.each([
+    ['gustaría', ['gus', 'ta', 'rí', 'a']],
+    ['agua', ['a', 'gua']],
+    ['por', ['por']],
+    ['favor', ['fa', 'vor']],
+    ['estación', ['es', 'ta', 'ción']],
+    ['instante', ['ins', 'tan', 'te']],
+    ['problema', ['pro', 'ble', 'ma']],
+    ['perro', ['pe', 'rro']],
+    ['mucho', ['mu', 'cho']],
+    ['queso', ['que', 'so']],
+    ['país', ['pa', 'ís']],
+    ['hoy', ['hoy']],
+    ['museo', ['mu', 'se', 'o']],
+    ['¿Podríamos', ['po', 'drí', 'a', 'mos']],
+  ])('%s', (word, syllables) => {
+    expect(spanishSyllables(word)).toEqual(syllables)
+  })
+})
+
+describe('missedSounds', () => {
+  const itsu = { natural: 'いつ', gloss: [gloss('いつ', 0, { reading: 'いつ' })] }
+
+  it('finds the mora missing from a word that was heard in part', () => {
+    expect(missedSounds('ja', itsu, 'い')).toEqual([{ unit: 'つ', wordIndex: 0, position: 1 }])
+  })
+
+  it('reports nothing when the whole phrase was heard, in any script', () => {
+    expect(missedSounds('ja', itsu, 'いつ')).toEqual([])
+    const water = {
+      natural: '水をください。',
+      gloss: [
+        gloss('水', 0, { reading: 'みず' }),
+        gloss('を', 0, { reading: 'を' }),
+        gloss('ください', 0, { reading: 'ください' }),
+        gloss('。'),
+      ],
+    }
+    expect(missedSounds('ja', water, '水をください')).toEqual([])
+  })
+
+  it('names the word index of each miss in a longer phrase', () => {
+    const station = {
+      natural: '駅はどこですか。',
+      gloss: [
+        gloss('駅', 0, { reading: 'えき' }),
+        gloss('は', 0, { reading: 'は' }),
+        gloss('どこ', 0, { reading: 'どこ' }),
+        gloss('ですか', 0, { reading: 'ですか' }),
+      ],
+    }
+    const misses = missedSounds('ja', station, 'えきはどこです')
+    expect(misses).toEqual([{ unit: 'か', wordIndex: 3, position: 2 }])
+  })
+
+  it('finds the syllable of a Spanish word the transcript cut short', () => {
+    const target = {
+      natural: 'Me gustaría agua.',
+      gloss: [gloss('Me'), gloss('gustaría'), gloss('agua')],
+    }
+    expect(missedSounds('es', target, 'me gusta agua')).toEqual([
+      { unit: 'rí', wordIndex: 1, position: 2 },
+      { unit: 'a', wordIndex: 1, position: 3 },
+    ])
+    expect(missedSounds('es', target, 'Me gustaría agua')).toEqual([])
+    expect(missedSounds('es', target, 'me gustaria agua')).toEqual([])
+  })
+
+  it('lists the sounds of one word for the part catalog', () => {
+    expect(soundsOfWord('ja', gloss('水', 0, { reading: 'みず' }))).toEqual(['み', 'ず'])
+    expect(soundsOfWord('es', gloss('gustaría'))).toEqual(['gus', 'ta', 'rí', 'a'])
+  })
+})
+
+describe('soundHeard and weakestMiss', () => {
+  const tsu = gloss('いつ', 0, { reading: 'いつ' })
+
+  it('checks one sound in a word said alone', () => {
+    expect(soundHeard('ja', tsu, 'つ', 'いつ')).toBe(true)
+    expect(soundHeard('ja', tsu, 'つ', 'い')).toBe(false)
+    expect(soundHeard('es', gloss('gustaría'), 'rí', 'gustaria')).toBe(true)
+  })
+
+  it('picks the sound missed most often, then the earliest, then by rank', () => {
+    const misses = [
+      { unit: 'つ', wordIndex: 0, position: 1 },
+      { unit: 'ず', wordIndex: 1, position: 1 },
+      { unit: 'ず', wordIndex: 2, position: 1 },
+    ]
+    expect(weakestMiss(misses)?.unit).toBe('ず')
+    expect(weakestMiss(misses, (u) => (u === 'つ' ? 1 : 0))?.unit).toBe('つ')
+    expect(weakestMiss([])).toBeNull()
+  })
+})

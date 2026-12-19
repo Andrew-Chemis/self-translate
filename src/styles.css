@@ -1410,3 +1410,14 @@ table.costs tr.total td {
 .dot-mark {
   border-radius: 50%;
 }
+
+.missed-sounds,
+.drill {
+  margin-top: 12px;
+}
+.drill-actions {
+  flex-wrap: wrap;
+}
+.drill-heard {
+  min-height: 1.5em;
+}
