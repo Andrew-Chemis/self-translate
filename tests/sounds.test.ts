@@ -112,3 +112,13 @@ describe('soundHeard and firstMiss', () => {
     expect(firstMiss([])).toBeNull()
   })
 })
+
+describe('a Latin-only transcript', () => {
+  const target = { natural: 'いつ', gloss: [gloss('いつ', 0, { reading: 'いつ' })] }
+
+  it('misses every sound when spoken, and none when typed', () => {
+    expect(missedSounds('ja', target, 'OK').map((m) => m.unit)).toEqual(['い', 'つ'])
+    expect(missedSounds('ja', target, 'itsu', { typed: true })).toEqual([])
+    expect(missedSounds('ja', target, 'いつ')).toEqual([])
+  })
+})

@@ -47,7 +47,8 @@ export function isRomajiInput(text: string): boolean {
 
 /**
  * Romaji with the spellings that vary removed, so "Ohayō", "ohayou" and "ohayo" agree, and the
- * particle spellings wo and o agree.
+ * particle spellings wo and o agree. Fold one word at a time: a long vowel is made inside a word,
+ * never across a space.
  */
 export function foldRomaji(text: string): string {
   return text
@@ -55,8 +56,8 @@ export function foldRomaji(text: string): string {
     .replace(/\p{M}/gu, '')
     .toLowerCase()
     .replace(/[^a-z]/g, '')
-    .replace(/ou|oo/g, 'o')
-    .replace(/uu/g, 'u')
+    .replace(/ou/g, 'o')
+    .replace(/([aiueo])\1/g, '$1')
     .replace(/wo/g, 'o')
     .replace(/nn/g, 'n')
 }

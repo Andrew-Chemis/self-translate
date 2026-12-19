@@ -3,6 +3,8 @@ import { lcsMarks, normalizeKana, scoreMatch, type MatchTarget } from './match.t
 import { isRomajiInput } from './romaji.ts'
 import type { GlossEntry } from './types.ts'
 
+const HAS_JAPANESE = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u
+
 /** A sound the speech check did not hear, and the gloss entry (word) that holds it. */
 export interface MissedSound {
   unit: string
@@ -140,17 +142,20 @@ export function missedSounds(
   lang: LangCode,
   target: MatchTarget,
   transcript: string,
+  { typed = false }: { typed?: boolean } = {},
 ): MissedSound[] {
   // Romaji says nothing about morae, so a typed answer in it is judged by word only.
-  if (lang === 'ja' && isRomajiInput(transcript)) return []
+  if (lang === 'ja' && typed && isRomajiInput(transcript)) return []
   const units = target.gloss.map((entry) => soundsOfWord(lang, entry))
   const marks =
     lang === 'ja'
       ? japaneseMarks(target, units, transcript)
       : spanishMarks(target, units, transcript)
+  // A spoken Japanese transcript with no kana or kanji ("OK") covers none of the target.
+  const noJapanese = lang === 'ja' && !typed && !HAS_JAPANESE.test(transcript)
   return units.flatMap((list, wordIndex) =>
     list.flatMap((unit, position) =>
-      marks[wordIndex]?.[position] ? [] : [{ unit, wordIndex, position }],
+      !noJapanese && marks[wordIndex]?.[position] ? [] : [{ unit, wordIndex, position }],
     ),
   )
 }

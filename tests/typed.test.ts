@@ -27,6 +27,15 @@ describe('romaji', () => {
     expect(isRomajiInput('')).toBe(false)
     expect(foldRomaji('Ohayō')).toBe(foldRomaji('ohayou'))
     expect(foldRomaji('wo')).toBe(foldRomaji('o'))
+    expect(foldRomaji('koohii')).toBe(foldRomaji('kōhī'))
+    expect(foldRomaji('obaasan')).toBe(foldRomaji('obasan'))
+    expect(foldRomaji('oneesan')).toBe(foldRomaji('onesan'))
+  })
+
+  it('does not join a long vowel across words', () => {
+    const target = { natural: 'kono uchi', gloss: [gloss('この家', 0, { romaji: 'kono uchi' })] }
+    expect(scoreTyped('ja', target, 'kono uchi').words[0]?.matched).toBe(true)
+    expect(scoreTyped('ja', target, 'konochi').words[0]?.matched).toBe(false)
   })
 })
 
