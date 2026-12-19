@@ -186,12 +186,18 @@ describe('every control keeps its box through its own state changes', { concurre
       await e.page.getByLabel(/Type your answer/).fill('xyz')
       e.state.checkDelay = 800
       e.state.checkResult = { back_translation: 'Hello.', verdict: 'off', note: '' }
-      await still(e, 'Review check', async () => {
-        await e.page.getByRole('button', { name: 'Check', exact: true }).click()
-        await e.page.waitForTimeout(500)
-        await e.page.locator('.grade:not(:empty)').waitFor()
-        await idle(e)
-      })
+      // The result block is new content below the controls; its own buttons are watched in companion.spec.mjs.
+      await still(
+        e,
+        'Review check',
+        async () => {
+          await e.page.getByRole('button', { name: 'Check', exact: true }).click()
+          await e.page.waitForTimeout(500)
+          await e.page.locator('.grade:not(:empty)').waitFor()
+          await idle(e)
+        },
+        { skip: 'footer *, .heard *' },
+      )
     } finally {
       await e.close()
     }

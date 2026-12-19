@@ -1,8 +1,10 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { wordPercent } from '../../shared/match.ts'
 import { GRADE_LABEL, firstChunkHint, reviewGradeFor, type SayItGrade } from '../../shared/grade.ts'
 import { LANGUAGES, MAX_ENGLISH_CHARS, type LangCode } from '../../shared/languages.ts'
-import type { CheckVerdict, Translation } from '../../shared/types.ts'
+import { missedSounds } from '../../shared/sounds.ts'
+import type { CheckVerdict, Timings, Translation } from '../../shared/types.ts'
+import { chunkBank } from '../../shared/wordBank.ts'
 import { ApiRequestError, checkMeaning } from '../lib/api.ts'
 import {
   NO_SPEECH_MESSAGE,
@@ -13,7 +15,13 @@ import {
 } from '../lib/phrases.ts'
 import { errorMessage } from '../lib/errors.ts'
 import { PHASE_LABEL, useTranscribe, type TranscribePhase } from '../lib/useTranscribe.ts'
+import type { PhraseAudio } from '../lib/audio.ts'
+import { usePrefs } from '../lib/prefs.tsx'
 import { gradeAttempt, type SayItOutcome } from '../lib/sayIt.ts'
+import { useLearnTracking, type LearnTracking } from '../lib/useLearnTracking.ts'
+import { CheckNote } from './CheckNote.tsx'
+import { NotHeard } from './NotHeard.tsx'
+import { WordBank } from './WordBank.tsx'
 import { Notice } from './Notice.tsx'
 import { CheckIcon, CrossIcon, NearIcon } from './Icons.tsx'
 import { Recorder, TranscriptSlot } from './Recorder.tsx'
@@ -35,6 +43,28 @@ const VERDICT_GRADE: Record<CheckVerdict, SayItGrade> = {
 
 const SOURCE_LABEL = { typed: 'You typed', voice: 'Heard as' } as const
 
+/**
+ * Practice and review are stored for signed-in users with a saved phrase; a failure is silent. In
+ * Review the docked bar writes the review grade, so only the practice and the match go here.
+ */
+function storeResult(
+  to: { savedId: string | undefined; reviewMode: boolean },
+  result: SayItOutcome,
+) {
+  const { savedId, reviewMode } = to
+  if (!savedId) return
+  void (async () => {
+    await recordPractice(savedId)
+    if (!reviewMode) await gradePhraseById(savedId, reviewGradeFor(result.grade))
+    await recordMatch(savedId, result.match.percent)
+  })().catch(() => {})
+}
+
+function trackResult(tracking: LearnTracking, result: SayItOutcome, typed: boolean) {
+  const missed = result.match.words.some((w) => w.matched === false)
+  return tracking.trackFull(result.heard, result.match.percent, { typed, missed })
+}
+
 function recorderStatus(phase: TranscribePhase, secondsLeft: number): string {
   if (phase === 'recording') return `Listening · ${secondsLeft}s left`
   return phase === 'idle' ? '' : (LABEL[phase] ?? '')
@@ -52,6 +82,10 @@ export function SayIt({
   anonymous,
   savedId,
   reviewMode = false,
+  timings = null,
+  getTarget,
+  learnKey,
+  onBuildFrom,
   onSeeAnswer,
   onGraded,
 }: {
@@ -63,6 +97,13 @@ export function SayIt({
   savedId?: string | undefined
   /** The docked bar grades the phrase, so this only stores the match and the practice. */
   reviewMode?: boolean
+  /** Word spans of the phrase audio, for the slow clip of a word in the drill. */
+  timings?: Timings | null | undefined
+  getTarget: () => PhraseAudio
+  /** The key progress is kept under: a saved phrase's id, or a sample phrase's id for a visitor. */
+  learnKey?: string | undefined
+  /** Starts Build up at a chunk, offered when the answer stopped before the end. */
+  onBuildFrom?: ((chunk: number) => void) | undefined
   onSeeAnswer: () => void
   onGraded?: ((grade: SayItGrade) => void) | undefined
 }) {
@@ -74,6 +115,13 @@ export function SayIt({
   const [source, setSource] = useState<'voice' | 'typed'>('voice')
   const [typing, setTyping] = useState(false)
   const [typed, setTyped] = useState('')
+  const [saved, setSaved] = useState('')
+  const tracking = useLearnTracking({
+    lang: targetLang,
+    target: translation,
+    anonymous,
+    learnKey,
+  })
   const {
     phase,
     setPhase,
@@ -85,17 +133,6 @@ export function SayIt({
     anonymous,
     bcp47: lang.bcp47,
   })
-
-  // Practice and review are stored for signed-in users with a saved phrase; a failure is silent.
-  // In Review the docked bar writes the review grade, so only the practice and the match go here.
-  const store = (grade: SayItGrade, percent: number) => {
-    if (anonymous || !savedId) return
-    void (async () => {
-      await recordPractice(savedId)
-      if (!reviewMode) await gradePhraseById(savedId, reviewGradeFor(grade))
-      await recordMatch(savedId, percent)
-    })().catch(() => {})
-  }
 
   const grade = async (text: string, from: 'voice' | 'typed') => {
     setPhase('working')
@@ -109,12 +146,14 @@ export function SayIt({
           ? err.message
           : 'The meaning check was unavailable, so this uses the words recognised only.'
     }
-    const result = gradeAttempt(targetLang, translation, text, check)
+    const result = gradeAttempt(targetLang, translation, text, check, from === 'typed')
     setOutcome(result)
     setSource(from)
     setNotice(note)
+    setSaved('')
     setPhase('idle')
-    store(result.grade, result.match.percent)
+    storeResult({ savedId: anonymous ? undefined : savedId, reviewMode }, result)
+    void trackResult(tracking, result, from === 'typed').then(setSaved)
     onGraded?.(result.grade)
   }
 
@@ -169,27 +208,14 @@ export function SayIt({
         }
       >
         {typing ? (
-          <div className="slot-row">
-            <TranscriptSlot text="" placeholder="">
-              <textarea
-                aria-label={`Type your answer in ${lang.label}`}
-                lang={lang.bcp47}
-                value={typed}
-                maxLength={MAX_ENGLISH_CHARS}
-                placeholder={`Type it in ${lang.label}`}
-                onChange={(e) => setTyped(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' && !e.shiftKey) {
-                    e.preventDefault()
-                    submitTyped()
-                  }
-                }}
-              />
-            </TranscriptSlot>
-            <button className="btn primary" disabled={busy || !typed.trim()} onClick={submitTyped}>
-              Check
-            </button>
-          </div>
+          <TypedField
+            label={lang.label}
+            bcp47={lang.bcp47}
+            value={typed}
+            disabled={busy}
+            onChange={setTyped}
+            onSubmit={submitTyped}
+          />
         ) : (
           <TranscriptSlot
             lang={lang.bcp47}
@@ -223,17 +249,67 @@ export function SayIt({
 
       {error && <Notice kind="error">{error}</Notice>}
       {notice && <Notice>{notice}</Notice>}
-      {outcome && <Graded outcome={outcome} lang={targetLang} />}
+      {typing && (
+        <AnswerBank
+          lang={targetLang}
+          translation={translation}
+          seed={english}
+          disabled={busy}
+          onChange={setTyped}
+        />
+      )}
+      {outcome && (
+        <Graded
+          outcome={outcome}
+          lang={targetLang}
+          source={source}
+          translation={translation}
+          timings={timings}
+          anonymous={anonymous}
+          getTarget={getTarget}
+          tracking={tracking}
+          saved={saved}
+          onBuildFrom={onBuildFrom}
+        />
+      )}
       <p className="muted small">
-        We check the meaning of what the speech engine heard, so another correct way to say it
-        counts. This does not judge pronunciation.
+        We also check the meaning, so another correct way to say it counts.{' '}
+        <a className="link foot-link" href="/about.html#how-checking-works">
+          How checking works
+        </a>
       </p>
     </div>
   )
 }
 
-function Graded({ outcome, lang }: { outcome: SayItOutcome; lang: LangCode }) {
+function Graded({
+  outcome,
+  lang,
+  source,
+  translation,
+  timings,
+  anonymous,
+  getTarget,
+  tracking,
+  saved,
+  onBuildFrom,
+}: {
+  outcome: SayItOutcome
+  lang: LangCode
+  source: 'voice' | 'typed'
+  translation: Translation
+  timings: Timings | null | undefined
+  anonymous: boolean
+  getTarget: () => PhraseAudio
+  tracking: LearnTracking
+  saved: string
+  onBuildFrom: ((chunk: number) => void) | undefined
+}) {
   const { grade, check, match } = outcome
+  const misses = useMemo(
+    () => (source === 'voice' ? missedSounds(lang, translation, outcome.heard) : []),
+    [source, lang, translation, outcome.heard],
+  )
   const percent = wordPercent(match.words)
   // The heading already states the meaning when the check agrees with it.
   const meaningRepeatsGrade = check !== null && VERDICT_GRADE[check.verdict] === grade
@@ -274,6 +350,21 @@ function Graded({ outcome, lang }: { outcome: SayItOutcome; lang: LangCode }) {
           Wavy line: missed
         </span>
       </p>
+      <NotHeard
+        key={outcome.heard}
+        lang={lang}
+        target={translation}
+        timings={timings}
+        anonymous={anonymous}
+        words={match.words}
+        misses={misses}
+        getTarget={getTarget}
+        tracking={tracking}
+        onBuildFrom={onBuildFrom}
+        onDrillEnd={() => {}}
+      />
+      <p className="muted small saved-note">{saved}</p>
+      <CheckNote />
     </div>
   )
 }
@@ -286,5 +377,79 @@ function GradeIcon({ grade }: { grade: SayItGrade | undefined }) {
       {grade === 'close' && <NearIcon />}
       {grade === 'try-again' && <CrossIcon />}
     </span>
+  )
+}
+
+/** The word bank for a typed answer: the phrase's chunks and two that are not in it. */
+function AnswerBank({
+  lang,
+  translation,
+  seed,
+  disabled,
+  onChange,
+}: {
+  lang: LangCode
+  translation: Translation
+  seed: string
+  disabled: boolean
+  onChange: (text: string) => void
+}) {
+  const { script } = usePrefs()
+  const l = LANGUAGES[lang]
+  const tokens = useMemo(
+    () => chunkBank(lang, translation.gloss, seed),
+    [lang, translation.gloss, seed],
+  )
+  return (
+    <WordBank
+      tokens={tokens}
+      script={script}
+      hasReadings={l.hasReadings}
+      lang={l.bcp47}
+      glue={lang === 'ja' ? '' : ' '}
+      label="Build your answer from pieces"
+      disabled={disabled}
+      onChange={onChange}
+    />
+  )
+}
+
+function TypedField({
+  label,
+  bcp47,
+  value,
+  disabled,
+  onChange,
+  onSubmit,
+}: {
+  label: string
+  bcp47: string
+  value: string
+  disabled: boolean
+  onChange: (text: string) => void
+  onSubmit: () => void
+}) {
+  return (
+    <div className="slot-row">
+      <TranscriptSlot text="" placeholder="">
+        <textarea
+          aria-label={`Type your answer in ${label}`}
+          lang={bcp47}
+          value={value}
+          maxLength={MAX_ENGLISH_CHARS}
+          placeholder={`Type it in ${label}`}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault()
+              onSubmit()
+            }
+          }}
+        />
+      </TranscriptSlot>
+      <button className="btn primary" disabled={disabled || !value.trim()} onClick={onSubmit}>
+        Check
+      </button>
+    </div>
   )
 }

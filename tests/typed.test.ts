@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { notHeardWords, scoreMatch, trailingMissFrom } from '../shared/match.ts'
 import { foldRomaji, isRomajiInput, moraRomaji } from '../shared/romaji.ts'
+import { attemptParts } from '../shared/parts.ts'
 import { scoreTyped } from '../shared/typed.ts'
-import { build } from './fixtures/phrases.ts'
+import { chunkBank, joinTokens, soundBank } from '../shared/wordBank.ts'
+import { build, gloss } from './fixtures/phrases.ts'
 
 const nice = build('Could we have a table for two, please?', 'ja')
 
@@ -53,5 +55,36 @@ describe('trailingMissFrom', () => {
     expect(trailingMissFrom(w(true, false, true))).toBe(-1)
     expect(trailingMissFrom(w(true, true))).toBe(-1)
     expect(trailingMissFrom(w(false, false))).toBe(-1)
+  })
+})
+
+describe('word bank', () => {
+  it('offers each chunk and two decoys, never in the answer order', () => {
+    const answer = ['二人用の', 'テーブルを', 'お願いできますか']
+    const bank = chunkBank('ja', nice.gloss, 'Could we have a table')
+    expect(bank).toHaveLength(answer.length + 2)
+    expect(answer.every((text) => bank.some((t) => t.text === text))).toBe(true)
+    expect(bank.map((t) => t.text).filter((t) => answer.includes(t))).not.toEqual(answer)
+    expect(new Set(bank.map((t) => t.id)).size).toBe(bank.length)
+    expect(chunkBank('ja', nice.gloss, 'Could we have a table')).toEqual(bank)
+  })
+
+  it('builds a word from its sounds', () => {
+    const bank = soundBank('ja', gloss('ありがとう', 0, { reading: 'ありがとう' }))
+    expect(
+      joinTokens(
+        bank.filter((t) => t.id.startsWith('s')).toSorted((a, b) => a.id.localeCompare(b.id)),
+        '',
+      ),
+    ).toBe('ありがとう')
+  })
+})
+
+describe('typed attempts rate words only', () => {
+  it('judges Japanese typed in romaji by word and never by sound', () => {
+    const { missedIds, parts } = attemptParts('ja', nice, 'futari-you no teeburu', { typed: true })
+    expect(parts.every((p) => p.kind === 'word')).toBe(true)
+    expect(missedIds).toContain('ja:w:お願い')
+    expect(missedIds.every((id) => id.startsWith('ja:w:'))).toBe(true)
   })
 })

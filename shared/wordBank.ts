@@ -17,9 +17,47 @@ const tile = (id: string, text: string, reading = '', romaji = ''): BankToken =>
   romaji,
 })
 
+/** Common chunks that are not in the phrase, to be tapped by mistake. */
+const CHUNK_DECOYS: Record<LangCode, readonly BankToken[]> = {
+  ja: [
+    tile('d1', 'ありがとう', 'ありがとう', 'arigatou'),
+    tile('d2', 'お願いします', 'おねがいします', 'onegaishimasu'),
+    tile('d3', 'どこですか', 'どこですか', 'doko desu ka'),
+    tile('d4', 'すみません', 'すみません', 'sumimasen'),
+    tile('d5', '今日', 'きょう', 'kyou'),
+    tile('d6', 'ください', 'ください', 'kudasai'),
+  ],
+  es: [
+    tile('d1', 'gracias'),
+    tile('d2', 'por favor'),
+    tile('d3', 'dónde está'),
+    tile('d4', 'buenos días'),
+    tile('d5', 'hoy'),
+    tile('d6', 'mañana'),
+  ],
+}
+
 const SOUND_DECOYS: Record<LangCode, readonly string[]> = {
   ja: ['か', 'し', 'つ', 'の', 'ま', 'れ', 'ふ', 'ぞ'],
   es: ['ca', 'to', 'mi', 'ra', 'sol', 'pe'],
+}
+
+/** The words of each chunk of a phrase, as one tile per chunk in phrase order. */
+function chunkTokens(lang: LangCode, gloss: readonly GlossEntry[]): BankToken[] {
+  const glue = lang === 'ja' ? '' : ' '
+  const chunks = new Map<number, GlossEntry[]>()
+  for (const entry of gloss) chunks.set(entry.chunk, [...(chunks.get(entry.chunk) ?? []), entry])
+  return [...chunks.entries()]
+    .toSorted((a, b) => a[0] - b[0])
+    .map(([index, entries]) =>
+      tile(
+        `c${index}`,
+        entries.map((e) => e.word).join(glue),
+        entries.map((e) => e.reading || e.word).join(glue),
+        entries.map((e) => e.romaji || e.reading || e.word).join(' '),
+      ),
+    )
+    .filter((t) => /[\p{L}\p{N}]/u.test(t.text))
 }
 
 /** The sounds of one word as tiles, in order. */
@@ -53,6 +91,10 @@ function shuffled(
   let out = [...all.slice(turn), ...all.slice(0, turn)]
   if (out.every((t, i) => t === correct[i])) out = out.toReversed()
   return out
+}
+
+export function chunkBank(lang: LangCode, gloss: readonly GlossEntry[], seed: string): BankToken[] {
+  return shuffled(chunkTokens(lang, gloss), CHUNK_DECOYS[lang], seed)
 }
 
 export function soundBank(lang: LangCode, entry: GlossEntry): BankToken[] {

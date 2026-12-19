@@ -128,6 +128,62 @@ describe('miss, drill, review and proof', () => {
     )
   })
 
+  it('works without a microphone: romaji and the word bank feed the same store and drill', async () => {
+    const f = await makeEnv({ browser, ...MOBILE })
+    try {
+      await openExample(f)
+      await f.page.getByRole('radio', { name: 'Say it in Japanese' }).click()
+      await f.page.getByRole('button', { name: 'Type it instead' }).click()
+      await f.page
+        .getByLabel('Type your answer in Japanese')
+        .fill('watashi wa neko inu ga suki desu')
+      await f.page.getByRole('button', { name: 'Check', exact: true }).click()
+      await f.page.locator('.not-heard').getByText('と').waitFor()
+      await f.page.getByText('Progress saved.').waitFor()
+      await f.page.getByRole('button', { name: 'Drill the first word not heard' }).click()
+      await f.page.getByRole('heading', { name: /Drill the word/ }).waitFor()
+      await f.page.getByRole('button', { name: 'Type it instead' }).last().click()
+      await f.page.getByRole('button', { name: 'Add: と' }).click()
+      await f.page.getByRole('button', { name: 'Check the word' }).click()
+      await f.page.getByRole('button', { name: 'Not yet' }).click()
+      await f.page.getByText('Marked not yet.').waitFor()
+      await controlsFit(f)
+      const data = await learned(f.page)
+      assert.deepEqual(
+        data.attempts.map((a) => a.mode),
+        ['full', 'drill'],
+      )
+      assert.ok(data.attempts[0].missed_part_ids.some((id) => id.startsWith('ja:w:')))
+      assert.ok(data.attempts[0].missed_part_ids.every((id) => !id.startsWith('ja:s:')))
+      assert.equal(data.attempts[1].match_percent, 0)
+      await shot(f, 'companion-no-mic')
+    } finally {
+      await f.close()
+    }
+  })
+
+  it('builds an answer from the word bank', async () => {
+    const f = await makeEnv({ browser, ...MOBILE })
+    try {
+      await openExample(f)
+      await f.page.getByRole('radio', { name: 'Say it in Japanese' }).click()
+      await f.page.getByRole('button', { name: 'Type it instead' }).click()
+      for (const piece of ['私は', '猫と犬', 'が好きです'])
+        await f.page.getByRole('button', { name: `Add: ${piece}` }).click()
+      assert.equal(
+        await f.page.getByLabel('Type your answer in Japanese').inputValue(),
+        '私は猫と犬が好きです',
+      )
+      await f.page.getByRole('button', { name: 'Check', exact: true }).click()
+      await f.page.locator('.grade:not(:empty)').waitFor()
+      assert.equal(await f.page.locator('.grade').innerText(), 'Correct')
+      assert.equal(await f.page.locator('.not-heard').innerText(), 'Every word was heard.')
+      await controlsFit(f)
+    } finally {
+      await f.close()
+    }
+  })
+
   it('leads the daily session with due parts, counts the streak and sums up in three lines', async () => {
     await e.go('/')
     await seedDue(e.page)

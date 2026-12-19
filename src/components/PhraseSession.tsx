@@ -223,6 +223,17 @@ export function PhraseSession(props: PhraseSessionProps) {
           anonymous={anonymous}
           savedId={practiceId}
           reviewMode={reviewMode}
+          timings={timings}
+          getTarget={audio}
+          learnKey={practiceId ?? learnKey}
+          {...(hasSteps
+            ? {
+                onBuildFrom: (chunk: number) => {
+                  setMode('learn')
+                  startBuild(chunk)
+                },
+              }
+            : {})}
           onSeeAnswer={() => setMode('learn')}
           onGraded={onSayItGraded}
         />
