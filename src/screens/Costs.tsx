@@ -35,6 +35,11 @@ export function Costs({ onBack }: { onBack: () => void }) {
       {costs && (
         <>
           <h3>Today ({costs.day})</h3>
+          <p>
+            {costs.todayUsd === null
+              ? 'No price is listed for the translation model, so no total is estimated.'
+              : `Estimated spend today: about ${usd(costs.todayUsd)}, at list prices.`}
+          </p>
           <table className="costs">
             <thead>
               <tr>
@@ -74,6 +79,23 @@ export function Costs({ onBack }: { onBack: () => void }) {
               </tr>
             </tbody>
           </table>
+          <ul className="muted small why-limits">
+            <li>
+              Sentences have the lowest limit: each needs a recording, a translation and speech.
+            </li>
+            <li>
+              Recordings are billed by the second even when no sentence follows, so they have their
+              own limit.
+            </li>
+            <li>A meaning check is one short model call, so its limit is above sentences.</li>
+            <li>
+              A proof turn is one model call and one spoken line, with no translation, so it costs
+              less than a sentence; a proof takes six turns, which is why its limit is higher.
+            </li>
+            <li>
+              Examples are made once and shared with every visitor, so that limit only stops a loop.
+            </li>
+          </ul>
 
           <h3>Estimated cost of one spoken sentence</h3>
           <table className="costs">

@@ -2,7 +2,7 @@ import { Hono, type Context, type Next } from 'hono'
 import pkg from '../package.json' with { type: 'json' }
 import { bedrockRegion, type Caps, type ServerConfig } from './config.ts'
 import { ApiError, describeProviderError, logProviderError } from './errors.ts'
-import { estimateCostPerSentence } from './costs.ts'
+import { estimateCostPerSentence, estimateSpendToday } from './costs.ts'
 import { createPipeline } from './pipeline.ts'
 import { charge, throwCap, withQuota } from './quota.ts'
 import { clientIp, createDailyIpCap, createIpLimiter } from './rateLimit.ts'
@@ -376,6 +376,15 @@ export function createApp(deps: AppDeps): Hono {
         checksTotal: checkCaps.total,
         proofsTotal: proofCaps.total,
       },
+      todayUsd: estimateSpendToday(
+        {
+          sentences: totals.sentence,
+          checks: totals.check,
+          proofs: totals.proof,
+          examples: totals.example,
+        },
+        deps.config.modelId,
+      ),
       estimate: estimateCostPerSentence(deps.config.modelId),
     }
     c.header('Cache-Control', 'public, max-age=30')

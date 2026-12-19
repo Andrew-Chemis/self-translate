@@ -7,6 +7,7 @@ import {
   TRANSCRIBE_STREAMING_USD_PER_SECOND,
   TYPICAL_SENTENCE,
   estimateCostPerSentence,
+  estimateSpendToday,
 } from '../server/costs.ts'
 
 describe('estimateCostPerSentence', () => {
@@ -105,5 +106,17 @@ describe('proof estimate', () => {
     expect(estimateCostPerProofTurn(id)).toBeGreaterThan(estimateCostPerCheck(id) as number)
     expect(estimateCostPerProofTurn('unlisted-model')).toBeNull()
     expect(TYPICAL_PROOF_TURN.turnsPerProof).toBe(4)
+  })
+})
+
+describe('estimateSpendToday', () => {
+  it('prices the day from the same per-item estimates, and is null for an unpriced model', () => {
+    const counts = { sentences: 10, checks: 5, proofs: 4, examples: 2 }
+    const total = estimateSpendToday(counts, 'anthropic.claude-haiku-5-5')
+    expect(total).toBeGreaterThan(
+      10 * estimateCostPerSentence('anthropic.claude-haiku-5-5').perSentenceUsd,
+    )
+    expect(estimateSpendToday({ sentences: 0, checks: 0, proofs: 0, examples: 0 })).toBe(0)
+    expect(estimateSpendToday(counts, 'anthropic.claude-other-1')).toBeNull()
   })
 })

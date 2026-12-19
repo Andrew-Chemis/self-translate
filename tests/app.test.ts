@@ -579,6 +579,7 @@ describe('GET /api/costs', () => {
     expect(body.today).toEqual({ sentences: 1, recordings: 1, examples: 0, checks: 0, proofs: 0 })
     expect(body.limits).toMatchObject({ sentencesPerUser: 2, sentencesTotal: 10, examplesTotal: 4 })
     expect(body.estimate.perSentenceUsd).toBeGreaterThan(0)
+    expect(body.todayUsd).toBeGreaterThan(0)
     const shape = costsFixture()
     expect(Object.keys(body.today).toSorted()).toEqual(Object.keys(shape.today).toSorted())
     expect(Object.keys(body.limits).toSorted()).toEqual(Object.keys(shape.limits).toSorted())

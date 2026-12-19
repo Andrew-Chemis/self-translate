@@ -117,6 +117,11 @@ export interface CostsSummary {
     checksTotal: number
     proofsTotal: number
   }
+  /**
+   * Upper-bound spend for today's counts at list prices: sentences, checks, proof turns and
+   * examples. Null when the configured model has no price listed.
+   */
+  todayUsd: number | null
   estimate: {
     perSentenceUsd: number
     /** Each line is an estimate the owner confirms against the AWS pricing pages. */

@@ -112,6 +112,24 @@ export function estimateCostPerSentence(
   }
 }
 
+/** What today's counts cost at the estimates above; an example is a sentence without its recording. */
+export function estimateSpendToday(
+  counts: { sentences: number; checks: number; proofs: number; examples: number },
+  modelId: string = DEFAULT_MODEL_ID,
+): number | null {
+  const check = estimateCostPerCheck(modelId)
+  const proofTurn = estimateCostPerProofTurn(modelId)
+  const sentence = estimateCostPerSentence(modelId)
+  if (check === null || proofTurn === null) return null
+  const recording = TYPICAL_SENTENCE.recordingSeconds * TRANSCRIBE_STREAMING_USD_PER_SECOND
+  return (
+    counts.sentences * sentence.perSentenceUsd +
+    counts.checks * check +
+    counts.proofs * proofTurn +
+    counts.examples * (sentence.perSentenceUsd - recording)
+  )
+}
+
 /** Upper-bound cost of one spoken Say it check on the given model; null for an unlisted model. */
 export function estimateCostPerCheck(modelId: string = DEFAULT_MODEL_ID): number | null {
   const price = priceForModel(modelId)

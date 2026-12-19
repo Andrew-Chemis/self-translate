@@ -19,6 +19,7 @@ export function costsFixture(over: Partial<CostsSummary> = {}): CostsSummary {
       checksTotal: 100,
       proofsTotal: 400,
     },
+    todayUsd: 0.31,
     estimate: {
       perSentenceUsd: 0.00233,
       lines: [
