@@ -30,4 +30,10 @@ describe('gradeAttempt', () => {
     expect(gradeAttempt('es', target, 'gato', close).grade).toBe('close')
     expect(gradeAttempt('es', target, 'gato', off).grade).toBe('try-again')
   })
+
+  it('never grades pieces handed over by a word bank better than close', () => {
+    const out = gradeAttempt('es', target, 'el bano esta alli', null, 'bank')
+    expect(out.match.percent).toBe(100)
+    expect(out.grade).toBe('close')
+  })
 })

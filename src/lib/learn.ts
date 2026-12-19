@@ -94,6 +94,8 @@ export function recordFullAttempt(
     drilled?: ReadonlySet<string>
     /** Typed or assembled text: only its words are rated, never its sounds. */
     typed?: boolean
+    /** Built from a word bank: the pieces were handed over, so a heard word is only Hard. */
+    assembled?: boolean
     now?: Date
   },
 ): Promise<Recorded> {
@@ -104,7 +106,8 @@ export function recordFullAttempt(
   const missed = new Set(missedIds)
   const reviewed = parts.flatMap((part): Reviewed[] => {
     if (missed.has(part.id)) return [{ part, outcome: 'again' }]
-    return drilled.has(part.id) ? [] : [{ part, outcome: 'good' }]
+    if (drilled.has(part.id)) return []
+    return [{ part, outcome: input.assembled ? 'hard' : 'good' }]
   })
   return recordAttempt(store, {
     lang: input.lang,

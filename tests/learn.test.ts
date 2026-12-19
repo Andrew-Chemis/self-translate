@@ -72,6 +72,34 @@ describe('recording attempts', () => {
     expect(attempt?.missed_part_ids.toSorted()).toEqual(['ja:s:つ', 'ja:w:いつ'])
   })
 
+  it('rates the words of a bank-built answer Hard, and a Latin-only spoken transcript as missed', async () => {
+    const store = createLocalStore(memory())
+    await recordFullAttempt(store, {
+      lang: 'ja',
+      phraseKey: 'b-when',
+      translation: itsu,
+      transcript: 'いつ',
+      matchPercent: 100,
+      typed: true,
+      assembled: true,
+      now: t0,
+    })
+    const built = (await store.states(['ja:w:いつ'])).get('ja:w:いつ')
+    const good = reviewPart('x', null, 'good', t0)
+    expect(built && built.stability < good.stability).toBe(true)
+    const spoken = createLocalStore(memory())
+    await recordFullAttempt(spoken, {
+      lang: 'ja',
+      phraseKey: 'b-when',
+      translation: itsu,
+      transcript: 'OK',
+      matchPercent: 0,
+      now: t0,
+    })
+    const [attempt] = await spoken.attempts('2026-12-19T00:00:00.000Z', 'ja')
+    expect(attempt?.missed_part_ids).toContain('ja:w:いつ')
+  })
+
   it('rates a pass after a drill Hard, and does not rate the drilled part twice', async () => {
     const store = createLocalStore(memory())
     await recordFullAttempt(store, {

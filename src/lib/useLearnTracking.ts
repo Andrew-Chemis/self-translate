@@ -17,7 +17,7 @@ export interface LearnTracking {
   trackFull(
     transcript: string,
     percent: number,
-    opts: { typed: boolean; missed: boolean },
+    opts: { typed: boolean; assembled?: boolean; missed: boolean },
   ): Promise<string>
   /** Saves the end of a drill on one part. */
   trackDrill(part: Part, passed: boolean): Promise<void>
@@ -36,7 +36,7 @@ export function useLearnTracking(target: TrackingTarget | undefined): LearnTrack
     return { learn, key: target.learnKey, store: learn.learnStore(target.anonymous) }
   }
   return {
-    async trackFull(transcript, percent, { typed, missed }) {
+    async trackFull(transcript, percent, { typed, assembled = false, missed }) {
       try {
         const t = await load()
         if (!t || !target) return ''
@@ -48,6 +48,7 @@ export function useLearnTracking(target: TrackingTarget | undefined): LearnTrack
           matchPercent: percent,
           drilled: drilled.current,
           typed,
+          assembled,
         })
         drilled.current = new Set()
         const at = recorded.nextDue?.at

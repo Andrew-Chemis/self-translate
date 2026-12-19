@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { wordPercent } from '../../shared/match.ts'
-import { GRADE_LABEL, firstChunkHint, reviewGradeFor, type SayItGrade } from '../../shared/grade.ts'
+import { firstChunkHint, reviewGradeFor, type SayItGrade } from '../../shared/grade.ts'
 import { LANGUAGES, MAX_ENGLISH_CHARS, type LangCode } from '../../shared/languages.ts'
 import { missedSounds } from '../../shared/sounds.ts'
 import type { CheckVerdict, Timings, Translation } from '../../shared/types.ts'
@@ -17,7 +17,7 @@ import { errorMessage } from '../lib/errors.ts'
 import { PHASE_LABEL, useTranscribe, type TranscribePhase } from '../lib/useTranscribe.ts'
 import type { PhraseAudio } from '../lib/audio.ts'
 import { usePrefs } from '../lib/prefs.tsx'
-import { gradeAttempt, type SayItOutcome } from '../lib/sayIt.ts'
+import { gradeAttempt, gradeText, type AnswerSource, type SayItOutcome } from '../lib/sayIt.ts'
 import { useLearnTracking, type LearnTracking } from '../lib/useLearnTracking.ts'
 import { CheckNote } from './CheckNote.tsx'
 import { NotHeard } from './NotHeard.tsx'
@@ -41,28 +41,38 @@ const VERDICT_GRADE: Record<CheckVerdict, SayItGrade> = {
   off: 'try-again',
 }
 
-const SOURCE_LABEL = { typed: 'You typed', voice: 'Heard as' } as const
+const SOURCE_LABEL: Record<AnswerSource, string> = {
+  typed: 'You typed',
+  voice: 'Heard as',
+  bank: 'You built',
+}
 
 /**
  * Practice and review are stored for signed-in users with a saved phrase; a failure is silent. In
  * Review the docked bar writes the review grade, so only the practice and the match go here.
  */
 function storeResult(
-  to: { savedId: string | undefined; reviewMode: boolean },
+  to: { savedId: string | undefined; reviewMode: boolean; assembled: boolean },
   result: SayItOutcome,
 ) {
-  const { savedId, reviewMode } = to
+  const { savedId, reviewMode, assembled } = to
   if (!savedId) return
   void (async () => {
     await recordPractice(savedId)
+    // Pieces handed over by the bank show recognition, not recall: no grade and no match saved.
+    if (assembled) return
     if (!reviewMode) await gradePhraseById(savedId, reviewGradeFor(result.grade))
     await recordMatch(savedId, result.match.percent)
   })().catch(() => {})
 }
 
-function trackResult(tracking: LearnTracking, result: SayItOutcome, typed: boolean) {
+function trackResult(tracking: LearnTracking, result: SayItOutcome, from: AnswerSource) {
   const missed = result.match.words.some((w) => w.matched === false)
-  return tracking.trackFull(result.heard, result.match.percent, { typed, missed })
+  return tracking.trackFull(result.heard, result.match.percent, {
+    typed: from !== 'voice',
+    assembled: from === 'bank',
+    missed,
+  })
 }
 
 function recorderStatus(phase: TranscribePhase, secondsLeft: number): string {
@@ -112,7 +122,8 @@ export function SayIt({
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [outcome, setOutcome] = useState<SayItOutcome | null>(null)
-  const [source, setSource] = useState<'voice' | 'typed'>('voice')
+  const [source, setSource] = useState<AnswerSource>('voice')
+  const [fromBank, setFromBank] = useState(false)
   const [typing, setTyping] = useState(false)
   const [typed, setTyped] = useState('')
   const [saved, setSaved] = useState('')
@@ -134,7 +145,7 @@ export function SayIt({
     bcp47: lang.bcp47,
   })
 
-  const grade = async (text: string, from: 'voice' | 'typed') => {
+  const grade = async (text: string, from: AnswerSource) => {
     setPhase('working')
     let check = null
     let note = ''
@@ -146,14 +157,17 @@ export function SayIt({
           ? err.message
           : 'The meaning check was unavailable, so this uses the words recognised only.'
     }
-    const result = gradeAttempt(targetLang, translation, text, check, from === 'typed')
+    const result = gradeAttempt(targetLang, translation, text, check, from)
     setOutcome(result)
     setSource(from)
     setNotice(note)
     setSaved('')
     setPhase('idle')
-    storeResult({ savedId: anonymous ? undefined : savedId, reviewMode }, result)
-    void trackResult(tracking, result, from === 'typed').then(setSaved)
+    storeResult(
+      { savedId: anonymous ? undefined : savedId, reviewMode, assembled: from === 'bank' },
+      result,
+    )
+    void trackResult(tracking, result, from).then(setSaved)
     onGraded?.(result.grade)
   }
 
@@ -182,7 +196,7 @@ export function SayIt({
     setError('')
     setNotice('')
     setOutcome(null)
-    void grade(text, 'typed')
+    void grade(text, fromBank ? 'bank' : 'typed')
   }
 
   const busy = phase !== 'idle' && phase !== 'recording'
@@ -213,7 +227,10 @@ export function SayIt({
             bcp47={lang.bcp47}
             value={typed}
             disabled={busy}
-            onChange={setTyped}
+            onChange={(text) => {
+              setFromBank(false)
+              setTyped(text)
+            }}
             onSubmit={submitTyped}
           />
         ) : (
@@ -229,7 +246,7 @@ export function SayIt({
       <div className="grade-row">
         <GradeIcon grade={outcome?.grade} />
         <p className={`grade ${outcome ? `grade-${outcome.grade}` : ''}`} aria-live="polite">
-          {outcome ? GRADE_LABEL[outcome.grade] : ''}
+          {outcome ? gradeText(outcome.grade, source) : ''}
         </p>
       </div>
 
@@ -255,7 +272,10 @@ export function SayIt({
           translation={translation}
           seed={english}
           disabled={busy}
-          onChange={setTyped}
+          onChange={(text) => {
+            setFromBank(true)
+            setTyped(text)
+          }}
         />
       )}
       {outcome && (
@@ -296,7 +316,7 @@ function Graded({
 }: {
   outcome: SayItOutcome
   lang: LangCode
-  source: 'voice' | 'typed'
+  source: AnswerSource
   translation: Translation
   timings: Timings | null | undefined
   anonymous: boolean
