@@ -113,10 +113,6 @@ export function createLocalStore(storage: Storage2 | null = defaultStorage()): L
       )
       return found ? deckPhrase(found) : null
     },
-    async partNames(ids) {
-      const { parts } = read()
-      return new Map(ids.flatMap((id) => (parts[id] ? [[id, parts[id]] as const] : [])))
-    },
     async remember(phrase) {
       const { getAudio: _audio, ...stored } = phrase
       change((d) => {

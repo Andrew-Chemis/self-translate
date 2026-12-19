@@ -84,8 +84,8 @@ export function createRemoteStore(): LearnStore {
       }))
     },
     async saveReviews(_parts, states, phrase) {
-      if (!phrase) return
-      await register(phrase.key, phrase.parts)
+      if (phrase) await register(phrase.key, phrase.parts)
+      if (states.length === 0) return
       check(
         'Could not save your progress',
         await backend().from('learner_parts').upsert(states, { onConflict: 'owner_id,part_id' }),
@@ -144,14 +144,6 @@ export function createRemoteStore(): LearnStore {
           .limit(1),
       )
       return rows[0] ? asDeck(rows[0]) : null
-    },
-    async partNames(ids) {
-      if (ids.length === 0) return new Map()
-      const rows = check<Part[]>(
-        'Could not load your progress',
-        await backend().from('parts').select(PART_COLUMNS).in('id', ids),
-      )
-      return new Map(rows.map((p) => [p.id, p]))
     },
     async remember() {
       // Saved phrases are already in the account.

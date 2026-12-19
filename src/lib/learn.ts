@@ -197,3 +197,29 @@ function soonest(states: readonly PartState[]): { partId: string; at: string } |
   const first = states.toSorted((a, b) => a.due_at.localeCompare(b.due_at))[0]
   return first ? { partId: first.part_id, at: first.due_at } : null
 }
+
+/** One scored proof turn: words used are Good, words missed are Again. */
+export function recordProofTurn(
+  store: LearnStore,
+  input: { lang: LangCode; used: Part[]; missed: Part[]; matchPercent: number | null; now?: Date },
+): Promise<Recorded> {
+  return recordAttempt(store, {
+    lang: input.lang,
+    mode: 'proof',
+    phraseKey: null,
+    matchPercent: input.matchPercent,
+    reviewed: [
+      ...input.used.map((part): Reviewed => ({ part, outcome: 'good' })),
+      ...input.missed.map((part): Reviewed => ({ part, outcome: 'again' })),
+    ],
+    ...(input.now ? { now: input.now } : {}),
+  })
+}
+
+/** Registers the parts of phrases a proof draws on, so the words it scores exist in the catalog. */
+export async function registerPhrases(store: LearnStore, phrases: DeckPhrase[]): Promise<void> {
+  for (const p of phrases) {
+    // oxlint-disable-next-line eslint/no-await-in-loop -- a handful of small calls, one after another
+    await store.saveReviews([], [], { key: p.key, parts: partsOfPhrase(p.lang, p.translation) })
+  }
+}

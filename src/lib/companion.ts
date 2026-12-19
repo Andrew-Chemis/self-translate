@@ -24,6 +24,13 @@ export function streakOf(finishedDays: readonly string[], today: Date): number {
   return streak
 }
 
+/** "the sound つ" or "the word 水", read from a part id such as ja:s:つ. */
+export function describePartId(id: string): string {
+  const [, letter, ...surface] = id.split(':')
+  const kind = { s: 'sound', w: 'word', p: 'pattern' }[letter ?? ''] ?? 'part'
+  return `the ${kind} ${surface.join(':')}`
+}
+
 export interface FeedbackInput {
   /** The attempts of this session, oldest first. */
   attempts: readonly AttemptRecord[]
@@ -98,3 +105,7 @@ export function sessionFeedback(input: FeedbackInput): Feedback {
 }
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+
+export function formatDay(iso: string): string {
+  return new Date(iso).toLocaleDateString(undefined, { dateStyle: 'medium' })
+}

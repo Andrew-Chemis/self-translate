@@ -80,7 +80,14 @@ describe('recording attempts', () => {
       matchPercent: 40,
       now: t0,
     })
-    const part = (await store.partNames(['ja:s:つ'])).get('ja:s:つ')!
+    const part = {
+      id: 'ja:s:つ',
+      lang: 'ja' as const,
+      kind: 'sound' as const,
+      surface: 'つ',
+      reading: 'つ',
+      meaning: '',
+    }
     await recordDrill(store, { lang: 'ja', phraseKey: 'b-when', part, heard: true, now: t0 })
     expect((await store.states(['ja:s:つ'])).get('ja:s:つ')?.reps).toBe(2)
     await recordFullAttempt(store, {

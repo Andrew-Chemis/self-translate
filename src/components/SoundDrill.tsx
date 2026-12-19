@@ -20,6 +20,7 @@ export function SoundDrill({
   lang,
   entry,
   unit,
+  isHeard,
   anonymous,
   tries = DRILL_TRIES,
   onPlayWord,
@@ -29,7 +30,10 @@ export function SoundDrill({
 }: {
   lang: LangCode
   entry: GlossEntry
+  /** What is being drilled, shown in the heading. */
   unit: string
+  /** Whether a transcript of the word said alone contains it; defaults to the unit as a sound. */
+  isHeard?: ((text: string) => boolean) | undefined
   anonymous: boolean
   tries?: number
   /** Plays the word's slow clip. */
@@ -55,7 +59,7 @@ export function SoundDrill({
   const busy = phase !== 'idle' && phase !== 'recording'
 
   const finish = (text: string) => {
-    const heard = soundHeard(lang, entry, unit, text)
+    const heard = isHeard ? isHeard(text) : soundHeard(lang, entry, unit, text)
     const n = attempt + 1
     setAttempt(n)
     setHeardText(text)

@@ -1,4 +1,5 @@
 import type { LangCode } from '../../shared/languages.ts'
+import type { ProofTurnInput, ProofTurnResult } from '../../shared/proof.ts'
 import type {
   ApiErrorBody,
   ApiErrorCode,
@@ -145,6 +146,18 @@ export function checkMeaning(
   return request<CheckResult>('/api/check', {
     method: 'POST',
     body: { english, transcript, lang },
+    anonymous: opts.anonymous,
+  })
+}
+
+/** One turn of the weekly proof: the partner's next line, its audio, and which words were used. */
+export function proofTurn(
+  input: ProofTurnInput,
+  opts: { anonymous: boolean },
+): Promise<ProofTurnResult> {
+  return request<ProofTurnResult>('/api/proof/turn', {
+    method: 'POST',
+    body: input,
     anonymous: opts.anonymous,
   })
 }

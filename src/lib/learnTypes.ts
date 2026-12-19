@@ -67,7 +67,6 @@ export interface LearnStore {
   attempts(since: string, lang: LangCode): Promise<AttemptRecord[]>
   /** A phrase that holds the part, or null. */
   phraseForPart(lang: LangCode, partId: string): Promise<DeckPhrase | null>
-  partNames(ids: string[]): Promise<Map<string, Part>>
   /** Local only: a phrase the visitor opened, so later sessions can return to it. */
   remember(phrase: DeckPhrase): Promise<void>
   session(day: string): Promise<SessionRecord | null>

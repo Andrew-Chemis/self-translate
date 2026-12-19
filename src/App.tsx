@@ -17,12 +17,13 @@ const Account = lazy(() => import('./screens/Account.tsx').then((m) => ({ defaul
 const Auth = lazy(() => import('./screens/Auth.tsx').then((m) => ({ default: m.Auth })))
 const Costs = lazy(() => import('./screens/Costs.tsx').then((m) => ({ default: m.Costs })))
 const History = lazy(() => import('./screens/History.tsx').then((m) => ({ default: m.History })))
+const Today = lazy(() => import('./screens/Today.tsx').then((m) => ({ default: m.Today })))
 const Privacy = lazy(() => import('./screens/Privacy.tsx').then((m) => ({ default: m.Privacy })))
 const ResetPassword = lazy(() =>
   import('./screens/ResetPassword.tsx').then((m) => ({ default: m.ResetPassword })),
 )
 
-type Tab = 'practice' | 'history' | 'try' | 'account' | 'privacy' | 'costs'
+type Tab = 'practice' | 'today' | 'history' | 'try' | 'account' | 'privacy' | 'costs'
 type Session = { status: 'loading' } | { status: 'out' } | { status: 'in'; email: string }
 
 const LANG_KEY = 'self-translate.lang'
@@ -130,12 +131,14 @@ export function App() {
   const tabs: Array<[Tab, string]> = signedIn
     ? [
         ['practice', 'Practice'],
+        ['today', 'Today'],
         ['history', 'History'],
         ['try', 'Try it'],
         ['account', 'Account'],
       ]
     : [
         ['try', 'Try it'],
+        ['today', 'Today'],
         ['account', 'Sign in'],
       ]
 
@@ -208,6 +211,15 @@ export function App() {
                   backLabel="New sentence"
                 />
               </>
+            )}
+            {!resetting && tab === 'today' && (
+              <Today
+                key={`${lang}:${homeKey}`}
+                lang={lang}
+                anonymous={!signedIn}
+                onSignUp={goSignUp}
+                onTryIt={() => setTab(signedIn ? 'practice' : 'try')}
+              />
             )}
             {!resetting && tab === 'history' && signedIn && (
               <History
