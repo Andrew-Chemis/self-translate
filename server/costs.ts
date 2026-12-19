@@ -50,7 +50,7 @@ export const TYPICAL_PROOF_TURN = {
   recordingSeconds: 6,
   modelInputTokens: 1000,
   /** The call's max_tokens ceiling, so the figure is an upper bound. */
-  modelOutputTokens: 600,
+  modelOutputTokens: 900,
   pollyChars: 40,
   pollyCalls: 1,
   /** The opening line plus one call per learner reply. */
