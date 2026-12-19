@@ -15,6 +15,15 @@ Every figure is an estimate from the constants in `server/costs.ts` (prices date
 
 A sentence is 6 s of recording, 40 characters sent to Polly in 2 calls, 400 input and 500 output tokens. A check is 6 s of recording and 600 input and at most 300 output tokens.
 
+### One weekly proof
+
+| Model            | One turn | One proof |
+| ---------------- | -------- | --------- |
+| Claude Haiku 5.5 | $0.0033  | $0.0133   |
+| Claude Haiku 4.5 | $0.0059  | $0.0238   |
+
+A proof is 4 calls: the partner's opening line and one reply to each of the learner's 3 turns. A turn is 6 s of recording, 900 input and at most 400 output tokens, and 40 characters to Polly. Proofs count on their own daily caps (CAP_PROOF_*) and are not in the monthly tables below; an anonymous visitor gets one proof a day per connection.
+
 ### Fixed scenarios, per month
 
 | Scenario | Use a day                                             | Claude Haiku 5.5 | Claude Haiku 4.5 |

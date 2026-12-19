@@ -45,6 +45,18 @@ export const TYPICAL_CHECK = {
   modelOutputTokens: 300,
 }
 
+/** One weekly-proof turn: the learner's recording, one small model call, one Polly line. */
+export const TYPICAL_PROOF_TURN = {
+  recordingSeconds: 6,
+  modelInputTokens: 900,
+  /** The call's max_tokens ceiling, so the figure is an upper bound. */
+  modelOutputTokens: 400,
+  pollyChars: 40,
+  pollyCalls: 1,
+  /** The opening line plus one call per learner reply. */
+  turnsPerProof: 4,
+}
+
 interface ModelPrice {
   /** Matched against the Bedrock model id, which may carry a region prefix and a version suffix. */
   pattern: RegExp
@@ -107,6 +119,19 @@ export function estimateCostPerCheck(modelId: string = DEFAULT_MODEL_ID): number
   const t = TYPICAL_CHECK
   return (
     t.recordingSeconds * TRANSCRIBE_STREAMING_USD_PER_SECOND +
+    t.modelInputTokens * price.inputPerToken +
+    t.modelOutputTokens * price.outputPerToken
+  )
+}
+
+/** Upper-bound cost of one weekly-proof turn on the given model; null for an unlisted model. */
+export function estimateCostPerProofTurn(modelId: string = DEFAULT_MODEL_ID): number | null {
+  const price = priceForModel(modelId)
+  if (!price) return null
+  const t = TYPICAL_PROOF_TURN
+  return (
+    t.recordingSeconds * TRANSCRIBE_STREAMING_USD_PER_SECOND +
+    t.pollyChars * t.pollyCalls * POLLY_NEURAL_USD_PER_CHAR +
     t.modelInputTokens * price.inputPerToken +
     t.modelOutputTokens * price.outputPerToken
   )

@@ -96,3 +96,14 @@ describe('Haiku 4.5 against Haiku 5.5', () => {
     }
   })
 })
+
+describe('proof estimate', () => {
+  it('prices one proof turn above a check and the proof as four turns', async () => {
+    const { estimateCostPerCheck, estimateCostPerProofTurn, TYPICAL_PROOF_TURN } =
+      await import('../server/costs.ts')
+    const id = 'anthropic.claude-haiku-5-5'
+    expect(estimateCostPerProofTurn(id)).toBeGreaterThan(estimateCostPerCheck(id) as number)
+    expect(estimateCostPerProofTurn('unlisted-model')).toBeNull()
+    expect(TYPICAL_PROOF_TURN.turnsPerProof).toBe(4)
+  })
+})

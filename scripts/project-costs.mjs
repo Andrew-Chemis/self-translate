@@ -11,8 +11,10 @@ import { loadConfig } from '../server/config.ts'
 import {
   PRICED_MODELS,
   TYPICAL_CHECK,
+  TYPICAL_PROOF_TURN,
   TYPICAL_SENTENCE,
   estimateCostPerCheck,
+  estimateCostPerProofTurn,
   estimateCostPerSentence,
 } from '../server/costs.ts'
 import { ROOT } from './lib/repo.mjs'
@@ -70,7 +72,17 @@ export function compute() {
         uncappedMonthly: day(demand.sentences, demand.checks) * DAYS,
       }
     })
-    return { label, modelId, perSentence, perCheck: check, lines: sentence.lines, scenarios, users }
+    const perProofTurn = estimateCostPerProofTurn(modelId) ?? 0
+    return {
+      label,
+      modelId,
+      perSentence,
+      perCheck: check,
+      perProofTurn,
+      lines: sentence.lines,
+      scenarios,
+      users,
+    }
   })
   return { caps, models }
 }
@@ -102,6 +114,17 @@ export function render() {
     ...models.map((m) => `| ${m.label} | ${usd(m.perSentence, 4)} | ${usd(m.perCheck, 4)} |`),
     '',
     `A sentence is ${TYPICAL_SENTENCE.recordingSeconds} s of recording, ${TYPICAL_SENTENCE.pollyChars} characters sent to Polly in ${TYPICAL_SENTENCE.pollyCalls} calls, ${TYPICAL_SENTENCE.modelInputTokens} input and ${TYPICAL_SENTENCE.modelOutputTokens} output tokens. A check is ${TYPICAL_CHECK.recordingSeconds} s of recording and ${TYPICAL_CHECK.modelInputTokens} input and at most ${TYPICAL_CHECK.modelOutputTokens} output tokens.`,
+    '',
+    '### One weekly proof',
+    '',
+    '| Model | One turn | One proof |',
+    '| --- | --- | --- |',
+    ...models.map(
+      (m) =>
+        `| ${m.label} | ${usd(m.perProofTurn, 4)} | ${usd(m.perProofTurn * TYPICAL_PROOF_TURN.turnsPerProof, 4)} |`,
+    ),
+    '',
+    `A proof is ${TYPICAL_PROOF_TURN.turnsPerProof} calls: the partner's opening line and one reply to each of the learner's ${TYPICAL_PROOF_TURN.turnsPerProof - 1} turns. A turn is ${TYPICAL_PROOF_TURN.recordingSeconds} s of recording, ${TYPICAL_PROOF_TURN.modelInputTokens} input and at most ${TYPICAL_PROOF_TURN.modelOutputTokens} output tokens, and ${TYPICAL_PROOF_TURN.pollyChars} characters to Polly. Proofs count on their own daily caps (CAP_PROOF_*) and are not in the monthly tables below; an anonymous visitor gets one proof a day per connection.`,
     '',
     '### Fixed scenarios, per month',
     '',
