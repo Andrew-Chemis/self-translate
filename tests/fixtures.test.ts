@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { SAMPLE_PHRASES } from '../shared/phrases.ts'
 import { alignTimings } from '../shared/align.ts'
 import { decodeTranscribeMessage } from '../src/lib/eventstream.ts'
 import { mp3DurationMs } from '../server/services/mp3.ts'
@@ -21,6 +22,12 @@ describe('fixtures', () => {
   it('makes a silent clip that is as long as the timings assume', () => {
     expect(Math.abs((mp3DurationMs(silentMp3(AUDIO_MS)) ?? 0) - AUDIO_MS)).toBeLessThan(30)
     expect(MP3).toBe(silentMp3(AUDIO_MS).toString('base64'))
+  })
+
+  it('has a matching Japanese and Spanish pair for every beginner sample phrase', () => {
+    for (const p of SAMPLE_PHRASES.filter((x) => x.level === 'beginner')) {
+      expect(LEX[p.english], p.english).toBeDefined()
+    }
   })
 
   it('builds phrases whose timings cover each gloss word and chunk, in order', () => {

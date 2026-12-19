@@ -232,6 +232,93 @@ export const LEX: Record<string, Record<LangCode, Lexed>> = {
       ['días', '', '', 'days', 0],
     ]),
   },
+  'This is an apple.': {
+    ja: L('これはりんごです。', 'This (topic) apple is.', [
+      ['これ', 'これ', 'kore', 'this', 0],
+      ['は', 'は', 'wa', '(topic)', 0],
+      ['りんご', 'りんご', 'ringo', 'apple', 1],
+      ['です', 'です', 'desu', 'is', 1],
+      ['。', '', '', '', 1],
+    ]),
+    es: L('Esto es una manzana.', 'This is an apple.', [
+      ['Esto', '', '', 'this', 0],
+      ['es', '', '', 'is', 0],
+      ['una', '', '', 'an', 1],
+      ['manzana', '', '', 'apple', 1],
+    ]),
+  },
+  'I like cats and dogs.': {
+    ja: L('私は猫と犬が好きです。', 'I (topic) cat and dog (subject) like is.', [
+      ['私', 'わたし', 'watashi', 'I', 0],
+      ['は', 'は', 'wa', '(topic)', 0],
+      ['猫', 'ねこ', 'neko', 'cat', 1],
+      ['と', 'と', 'to', 'and', 1],
+      ['犬', 'いぬ', 'inu', 'dog', 1],
+      ['が', 'が', 'ga', '(subject)', 2],
+      ['好き', 'すき', 'suki', 'like', 2],
+      ['です', 'です', 'desu', 'is', 2],
+    ]),
+    es: L('Me gustan los gatos y los perros.', 'To-me please the cats and the dogs.', [
+      ['Me', '', '', 'to me', 0],
+      ['gustan', '', '', 'are pleasing', 0],
+      ['los', '', '', 'the', 1],
+      ['gatos', '', '', 'cats', 1],
+      ['y', '', '', 'and', 2],
+      ['los', '', '', 'the', 2],
+      ['perros', '', '', 'dogs', 2],
+    ]),
+  },
+  'Water, please.': {
+    ja: L('水をください。', 'Water (object) please.', [
+      ['水', 'みず', 'mizu', 'water', 0],
+      ['を', 'を', 'o', '(object)', 0],
+      ['ください', 'ください', 'kudasai', 'please give', 1],
+      ['。', '', '', '', 1],
+    ]),
+    es: L('Agua, por favor.', 'Water, please.', [
+      ['Agua', '', '', 'water', 0],
+      ['por', '', '', 'for', 1],
+      ['favor', '', '', 'favor', 1],
+    ]),
+  },
+  'How much is this?': {
+    ja: L('これはいくらですか。', 'This (topic) how-much is?', [
+      ['これ', 'これ', 'kore', 'this', 0],
+      ['は', 'は', 'wa', '(topic)', 0],
+      ['いくら', 'いくら', 'ikura', 'how much', 1],
+      ['です', 'です', 'desu', 'is', 1],
+      ['か', 'か', 'ka', '(question)', 1],
+    ]),
+    es: L('¿Cuánto cuesta esto?', 'How-much costs this?', [
+      ['¿Cuánto', '', '', 'how much', 0],
+      ['cuesta', '', '', 'costs', 0],
+      ['esto', '', '', 'this', 1],
+    ]),
+  },
+  'See you tomorrow.': {
+    ja: L('また明日。', 'Again tomorrow.', [
+      ['また', 'また', 'mata', 'again', 0],
+      ['明日', 'あした', 'ashita', 'tomorrow', 1],
+      ['。', '', '', '', 1],
+    ]),
+    es: L('Hasta mañana.', 'Until tomorrow.', [
+      ['Hasta', '', '', 'until', 0],
+      ['mañana', '', '', 'tomorrow', 1],
+    ]),
+  },
+  'I am happy today.': {
+    ja: L('今日は嬉しいです。', 'Today (topic) happy is.', [
+      ['今日', 'きょう', 'kyou', 'today', 0],
+      ['は', 'は', 'wa', '(topic)', 0],
+      ['嬉しい', 'うれしい', 'ureshii', 'happy', 1],
+      ['です', 'です', 'desu', 'is', 1],
+    ]),
+    es: L('Hoy estoy feliz.', 'Today I-am happy.', [
+      ['Hoy', '', '', 'today', 0],
+      ['estoy', '', '', 'I am', 1],
+      ['feliz', '', '', 'happy', 1],
+    ]),
+  },
   "I'd like a table by the window.": {
     ja: L('窓際の席をお願いします。', 'Window-side seat please.', [
       ['窓際', 'まどぎわ', 'madogiwa', 'by the window', 0],
