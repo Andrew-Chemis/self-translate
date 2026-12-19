@@ -54,4 +54,16 @@ describe('the signed-in store', () => {
     expect(body.p_parts[0]).not.toHaveProperty('reading')
     expect(body.p_parts[0]).not.toHaveProperty('meaning')
   })
+
+  it('counts due parts with a head query that needs a phrase', async () => {
+    const lte = vi.fn(async () => ({ count: 3, error: null }))
+    const eq = vi.fn(() => ({ lte }))
+    const select = vi.fn(() => ({ eq }))
+    mocks.from.mockReturnValue({ select })
+    expect(await createRemoteStore().dueCount('ja', new Date('2026-12-19T10:00:00Z'))).toBe(3)
+    expect(select).toHaveBeenCalledWith(expect.stringContaining('phrase_parts!inner'), {
+      count: 'exact',
+      head: true,
+    })
+  })
 })

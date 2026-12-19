@@ -2,6 +2,7 @@ import { partsOfPhrase, type Part } from '../../shared/parts.ts'
 import type { LangCode } from '../../shared/languages.ts'
 import type { Timings, Translation } from '../../shared/types.ts'
 import { getExample } from './api.ts'
+import { LEARN_KEY } from './learnKey.ts'
 import { byUrgency, type PartState } from './fsrs.ts'
 import type {
   AttemptRecord,
@@ -11,7 +12,6 @@ import type {
   SessionRecord,
 } from './learnTypes.ts'
 
-export const LEARN_KEY = 'self-translate.learn.v1'
 const MAX_ATTEMPTS = 400
 const MAX_DECK = 40
 const MAX_PROOFS = 20
@@ -99,6 +99,21 @@ export function createLocalStore(storage: Storage2 | null = defaultStorage()): L
       return byUrgency(due)
         .slice(0, limit)
         .map((state) => ({ part: parts[state.part_id] as Part, state }))
+    },
+    async dueCount(lang, now) {
+      const { states, parts, deck } = read()
+      const held = new Set(
+        deck
+          .filter((p) => p.lang === lang)
+          .flatMap((p) => partsOfPhrase(lang, p.translation))
+          .map((p) => p.id),
+      )
+      return Object.values(states).filter(
+        (s) =>
+          parts[s.part_id]?.lang === lang &&
+          held.has(s.part_id) &&
+          Date.parse(s.due_at) <= now.getTime(),
+      ).length
     },
     async saveReviews(parts, states) {
       change((d) => {

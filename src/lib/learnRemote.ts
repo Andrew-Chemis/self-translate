@@ -82,6 +82,18 @@ export function createRemoteStore(): LearnStore {
         state,
       }))
     },
+    async dueCount(lang, now) {
+      const res = await backend()
+        .from('learner_parts')
+        .select('part_id, parts!inner(lang, phrase_parts!inner(phrase_id))', {
+          count: 'exact',
+          head: true,
+        })
+        .eq('parts.lang', lang)
+        .lte('due_at', now.toISOString())
+      if (res.error) throw new Error(`Could not load your progress. ${friendlyMessage(res.error)}`)
+      return res.count ?? 0
+    },
     async saveReviews(_parts, states, phrase) {
       if (phrase) await register(phrase.key, phrase.parts)
       if (states.length === 0) return

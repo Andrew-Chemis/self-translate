@@ -9,7 +9,8 @@ import {
   startSession,
 } from '../src/lib/learn.ts'
 import type { LearnStore } from '../src/lib/learnTypes.ts'
-import { LEARN_KEY, createLocalStore } from '../src/lib/learnLocal.ts'
+import { LEARN_KEY } from '../src/lib/learnKey.ts'
+import { createLocalStore } from '../src/lib/learnLocal.ts'
 import { gloss } from './fixtures/phrases.ts'
 
 function memory() {
@@ -274,5 +275,24 @@ describe('phraseForParts', () => {
     const found = await store.phraseForParts('ja', ['ja:s:つ', 'ja:s:ぬ'])
     expect([...found.keys()]).toEqual(['ja:s:つ'])
     expect(found.get('ja:s:つ')?.key).toBe('b-when')
+  })
+})
+
+describe('the due count', () => {
+  it('counts only due parts that a remembered phrase holds', async () => {
+    const store = createLocalStore(memory())
+    await recordFullAttempt(store, {
+      lang: 'ja',
+      phraseKey: 'b-when',
+      translation: itsu,
+      transcript: 'い',
+      matchPercent: 40,
+      now: t0,
+    })
+    const later = new Date(t0.getTime() + 3_600_000)
+    expect(await store.dueCount('ja', later)).toBe(0)
+    await store.remember({ ...phrase, getAudio: async () => '' })
+    expect(await store.dueCount('ja', later)).toBeGreaterThan(0)
+    expect(await store.dueCount('es', later)).toBe(0)
   })
 })

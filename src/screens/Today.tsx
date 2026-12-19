@@ -20,7 +20,7 @@ import {
   type Feedback,
   type PartsTally,
 } from '../lib/companion.ts'
-import { loadDue, type DueCount } from '../lib/dueCount.ts'
+import type { DueCount } from '../lib/dueCount.ts'
 import {
   learnStore,
   planSession,
@@ -204,14 +204,20 @@ function RunningStep({
   )
 }
 
-function planSentence({ due, saved }: Loaded, plan: readonly PlanItem[]): string {
-  if (due.total === 0) return 'Nothing is due right now.'
+/** The count from the plan itself, for the moment before the app's count arrives. */
+function derivedDue(plan: readonly PlanItem[], saved: readonly PhraseRow[]): DueCount {
+  const parts = plan.filter((i) => i.kind === 'part').length
+  return { parts, phrases: saved.length, total: parts + saved.length }
+}
+
+function planSentence(count: DueCount, { saved }: Loaded, plan: readonly PlanItem[]): string {
+  if (count.total === 0) return 'Nothing is due right now.'
   const parts = [
-    due.parts > 0 && plural(due.parts, 'sound or word'),
-    due.phrases > 0 && plural(due.phrases, 'saved sentence'),
+    count.parts > 0 && plural(count.parts, 'sound or word'),
+    count.phrases > 0 && plural(count.phrases, 'saved sentence'),
   ].filter(Boolean)
   const minutes = plural(minutesFor(plan) + (saved.length > 0 ? 3 : 0), 'minute')
-  return `${due.total} due: ${parts.join(' and ')}. Today's session takes the most urgent, about ${minutes}.`
+  return `${count.total} due: ${parts.join(' and ')}. Today's session takes the most urgent, about ${minutes}.`
 }
 
 function tallyText(t: PartsTally): string {
@@ -249,14 +255,12 @@ function Summary({ feedback, onProof }: { feedback: Feedback; onProof: () => voi
 }
 
 interface Loaded {
-  due: DueCount
   saved: PhraseRow[]
   tally: PartsTally
   days: boolean[]
 }
 
 const EMPTY: Loaded = {
-  due: { parts: 0, phrases: 0, total: 0 },
   saved: [],
   tally: { total: 0, steady: 0, learning: 0, notHeard: 0 },
   days: [false, false, false, false, false, false, false],
@@ -268,11 +272,17 @@ export function Today({
   anonymous,
   onSignUp,
   onTryIt,
+  due,
+  onSessionEnd,
 }: {
   lang: LangCode
   anonymous: boolean
   onSignUp: () => void
   onTryIt: () => void
+  /** The count the app already read; null until it arrives. */
+  due: DueCount | null
+  /** A session finished, so the app reads the count again. */
+  onSessionEnd: () => void
 }) {
   const store = learnStore(anonymous)
   const [stage, setStage] = useState<Stage>('loading')
@@ -316,12 +326,11 @@ export function Today({
     void (async () => {
       try {
         const now = new Date()
-        const [days, today, latest, items, due, every, saved] = await Promise.all([
+        const [days, today, latest, items, every, saved] = await Promise.all([
           store.finishedDays(),
           store.session(localDay(now)),
           store.recentProofs(lang, 1).then((rows) => rows[0] ?? null),
           planSession(store, lang, now),
-          loadDue(lang, anonymous, now),
           store.due(lang, new Date(now.getTime() + TEN_YEARS_MS), 500),
           anonymous
             ? Promise.resolve([] as PhraseRow[])
@@ -338,7 +347,7 @@ export function Today({
         setProof(latest)
         setAsOf(now.getTime())
         setPlan(items)
-        setLoaded({ due, saved, tally: soundsTally(every), days: weekDots(days, now) })
+        setLoaded({ saved, tally: soundsTally(every), days: weekDots(days, now) })
         setStage(today?.finished ? 'finished' : 'ready')
         if (today?.finished) await summarise(latest)
       } catch {
@@ -393,10 +402,11 @@ export function Today({
     setLoaded((l) => ({ ...l, days: weekDots(days, now) }))
     await summarise(proof).catch(() => {})
     setStage('finished')
+    onSessionEnd()
   }
 
-  const rated = (due: NextDue) => {
-    if (due && (!nextDue.current || due.at < nextDue.current.at)) nextDue.current = due
+  const rated = (next: NextDue) => {
+    if (next && (!nextDue.current || next.at < nextDue.current.at)) nextDue.current = next
   }
 
   const openProof = () => {
@@ -419,7 +429,7 @@ export function Today({
       />
     )
   }
-  const planText = planSentence(loaded, plan)
+  const planText = planSentence(due ?? derivedDue(plan, loaded.saved), loaded, plan)
   const running = stage === 'running'
 
   return (

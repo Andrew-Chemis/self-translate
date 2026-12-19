@@ -3,7 +3,7 @@ import { learnStore } from './learn.ts'
 import { loadProgress } from './phrases.ts'
 
 export interface DueCount {
-  /** Sounds and words whose review time has come. */
+  /** Sounds and words whose review time has come and that a saved phrase can show. */
   parts: number
   /** Saved sentences flagged or past their review date; none for a visitor. */
   phrases: number
@@ -12,10 +12,11 @@ export interface DueCount {
 
 /** The one due count: the parts from the learning store plus the saved sentences from the account. */
 export async function loadDue(lang: LangCode, anonymous: boolean, now: Date): Promise<DueCount> {
-  const [due, progress] = await Promise.all([
-    learnStore(anonymous).due(lang, now, 200),
+  const store = learnStore(anonymous)
+  const [parts, progress] = await Promise.all([
+    store.dueCount(lang, now),
     anonymous ? null : loadProgress(lang, now),
   ])
   const phrases = progress?.due ?? 0
-  return { parts: due.length, phrases, total: due.length + phrases }
+  return { parts, phrases, total: parts + phrases }
 }

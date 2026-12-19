@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { LANGUAGES, LANG_CODES, isLangCode, type LangCode } from '../shared/languages.ts'
 import { Segmented } from './components/Segmented.tsx'
 import { Skeleton } from './components/Skeleton.tsx'
@@ -8,7 +8,9 @@ import { Notice } from './components/Notice.tsx'
 import { PracticePanel } from './components/PracticePanel.tsx'
 import { backend, initBackend } from './lib/backend.ts'
 import { isResetPath } from './lib/account.ts'
+import { LEARN_KEY } from './lib/learnKey.ts'
 import { loadEnum, saveItem } from './lib/storage.ts'
+import type { DueCount } from './lib/dueCount.ts'
 import type { AuthMode } from './screens/Auth.tsx'
 import { TryIt } from './screens/TryIt.tsx'
 
@@ -26,14 +28,82 @@ const ResetPassword = lazy(() =>
   import('./screens/ResetPassword.tsx').then((m) => ({ default: m.ResetPassword })),
 )
 
-/** The due count, from the learning code that loads on demand; zero when it cannot be read. */
-async function dueNow(lang: LangCode, anonymous: boolean): Promise<number> {
+const NONE_DUE: DueCount = { parts: 0, phrases: 0, total: 0 }
+
+/** Whether a visitor has progress on this device; without any, the learning code is not loaded. */
+function hasLocalLearning(): boolean {
+  try {
+    return localStorage.getItem(LEARN_KEY) !== null
+  } catch {
+    return false
+  }
+}
+
+/** The due count, from the learning code that loads on demand; none when it cannot be read. */
+async function dueNow(lang: LangCode, anonymous: boolean): Promise<DueCount> {
+  if (anonymous && !hasLocalLearning()) return NONE_DUE
   try {
     const { loadDue } = await import('./lib/dueCount.ts')
-    return (await loadDue(lang, anonymous, new Date())).total
+    return await loadDue(lang, anonymous, new Date())
   } catch {
-    return 0
+    return NONE_DUE
   }
+}
+
+/**
+ * Reads the due count after boot, never before the first screen, and again when the page comes
+ * back into view. A signed-in learner is taken to Today when something is due.
+ */
+function useDueCount({
+  enabled,
+  signedIn,
+  lang,
+  setDue,
+  onFirstDue,
+}: {
+  enabled: boolean
+  signedIn: boolean
+  lang: LangCode
+  setDue: (count: DueCount) => void
+  onFirstDue: () => void
+}): () => void {
+  const latest = useRef(0)
+  const land = useRef(onFirstDue)
+  useEffect(() => {
+    land.current = onFirstDue
+  })
+  const refresh = useCallback(() => {
+    if (!enabled) return
+    const mine = ++latest.current
+    void dueNow(lang, !signedIn).then((count) => {
+      if (mine !== latest.current) return
+      setDue(count)
+      if (signedIn && count.total > 0) land.current()
+    })
+  }, [enabled, signedIn, lang, setDue])
+  useEffect(refresh, [refresh])
+  useEffect(() => {
+    const again = () => document.visibilityState !== 'hidden' && refresh()
+    document.addEventListener('visibilitychange', again)
+    return () => document.removeEventListener('visibilitychange', again)
+  }, [refresh])
+  return refresh
+}
+
+function tabsFor(signedIn: boolean): Array<[Tab, string]> {
+  return signedIn
+    ? [
+        ['today', 'Today'],
+        ['try', 'Try it'],
+        ['practice', 'Practice'],
+        ['history', 'History'],
+        ['account', 'Account'],
+      ]
+    : [
+        ['today', 'Today'],
+        ['try', 'Try it'],
+        ['account', 'Sign in'],
+      ]
 }
 
 const landingTab = (due: number): Tab => (due > 0 ? 'today' : 'practice')
@@ -47,27 +117,32 @@ export function App() {
   const [ready, setReady] = useState<'loading' | 'ready' | string>('loading')
   const [session, setSession] = useState<Session>({ status: 'loading' })
   const [tab, setTab] = useState<Tab>('try')
+  // Set by any move the learner makes, so a count that arrives late never takes them off their screen.
+  const navigated = useRef(false)
+  const navigate = useCallback((next: Tab) => {
+    navigated.current = true
+    setTab(next)
+  }, [])
   // Bumped by the title link so the home screen remounts at its start, even when already open.
   const [homeKey, setHomeKey] = useState(0)
   const [lang, setLang] = useState<LangCode>(() => loadEnum(LANG_KEY, isLangCode, 'ja'))
   const [authMode, setAuthMode] = useState<AuthMode>('sign-in')
   const [resetting, setResetting] = useState(() => isResetPath(window.location.pathname))
   const [infoFrom, setInfoFrom] = useState<Tab>('try')
-  const [dueTotal, setDueTotal] = useState(0)
+  const [due, setDue] = useState<DueCount | null>(null)
+  const dueTotal = due?.total ?? 0
   const [online, setOnline] = useState(() => navigator.onLine !== false)
 
-  const refreshSession = useCallback(async (): Promise<number> => {
+  const refreshSession = useCallback(async () => {
     const { data } = await backend().auth.getSession()
     const email = data?.session?.user?.email
     if (data?.session) {
-      const due = await dueNow(loadEnum(LANG_KEY, isLangCode, 'ja'), false)
-      setDueTotal(due)
       setSession({ status: 'in', email: email ?? '' })
-      setTab((t) => (t === 'try' ? landingTab(due) : t))
-      return due
+      if (!navigated.current) setTab('practice')
+    } else {
+      setSession({ status: 'out' })
+      setDue(null)
     }
-    setSession({ status: 'out' })
-    return 0
   }, [])
 
   const boot = useCallback(() => {
@@ -100,16 +175,15 @@ export function App() {
   }, [])
 
   const sessionStatus = session.status
-  // Read again on each tab change, because a session elsewhere changes the count.
-  useEffect(() => {
-    if (ready !== 'ready' || sessionStatus === 'loading' || tab === 'privacy' || tab === 'costs')
-      return
-    let live = true
-    void dueNow(lang, sessionStatus !== 'in').then((n) => live && setDueTotal(n))
-    return () => {
-      live = false
-    }
-  }, [ready, sessionStatus, lang, tab])
+  const refreshDue = useDueCount({
+    enabled: ready === 'ready' && sessionStatus !== 'loading',
+    signedIn: sessionStatus === 'in',
+    lang,
+    setDue,
+    onFirstDue: () => {
+      if (!navigated.current) setTab('today')
+    },
+  })
 
   const changeLang = (next: LangCode) => {
     setLang(next)
@@ -136,45 +210,34 @@ export function App() {
   const signedIn = session.status === 'in'
   const goHome = () => {
     setResetting(false)
-    setTab(signedIn ? landingTab(dueTotal) : 'try')
+    navigate(signedIn ? landingTab(dueTotal) : 'try')
     setHomeKey((k) => k + 1)
     window.scrollTo?.(0, 0)
   }
 
   const openInfo = (next: 'privacy' | 'costs') => {
     setInfoFrom(tab === 'privacy' || tab === 'costs' ? infoFrom : tab)
-    setTab(next)
+    navigate(next)
   }
   const openPrivacy = () => openInfo('privacy')
   const goSignUp = () => {
     setAuthMode('sign-up')
-    setTab('account')
+    navigate('account')
   }
   const finishReset = () => {
     window.history.replaceState(null, '', '/')
     setResetting(false)
     setAuthMode('sign-in')
-    setTab('account')
+    navigate('account')
     void refreshSession()
   }
 
-  const tabs: Array<[Tab, string]> = signedIn
-    ? [
-        ['today', 'Today'],
-        ['try', 'Try it'],
-        ['practice', 'Practice'],
-        ['history', 'History'],
-        ['account', 'Account'],
-      ]
-    : [
-        ['today', 'Today'],
-        ['try', 'Try it'],
-        ['account', 'Sign in'],
-      ]
+  const tabs = tabsFor(signedIn)
+  const shown = resetting ? null : tab
 
   return (
     <PrefsProvider>
-      <TodayLinkProvider value={() => setTab('today')}>
+      <TodayLinkProvider value={() => navigate('today')}>
         <div className="shell">
           <a
             className="skip-link"
@@ -222,10 +285,10 @@ export function App() {
           <main id="main" tabIndex={-1}>
             <Suspense fallback={<Skeleton />}>
               {resetting && <ResetPassword onDone={finishReset} />}
-              {!resetting && tab === 'practice' && signedIn && (
+              {shown === 'practice' && signedIn && (
                 <>
                   <section className="card">
-                    <ProgressStrip key={lang} lang={lang} onToday={() => setTab('today')} />
+                    <ProgressStrip key={lang} lang={lang} onToday={() => navigate('today')} />
                   </section>
                   <PracticePanel
                     key={homeKey}
@@ -236,35 +299,36 @@ export function App() {
                   />
                 </>
               )}
-              {!resetting && tab === 'today' && (
+              {shown === 'today' && (
                 <Today
                   key={`${lang}:${homeKey}`}
                   lang={lang}
                   anonymous={!signedIn}
                   onSignUp={goSignUp}
-                  onTryIt={() => setTab(signedIn ? 'practice' : 'try')}
+                  onTryIt={() => navigate(signedIn ? 'practice' : 'try')}
+                  due={due}
+                  onSessionEnd={refreshDue}
                 />
               )}
-              {!resetting && tab === 'history' && signedIn && (
+              {shown === 'history' && signedIn && (
                 <History
                   defaultLang={lang}
-                  onToday={() => setTab('today')}
-                  onNewSentence={() => setTab('practice')}
+                  onToday={() => navigate('today')}
+                  onNewSentence={() => navigate('practice')}
                 />
               )}
-              {!resetting && tab === 'try' && (
+              {shown === 'try' && (
                 <TryIt
                   key={homeKey}
                   targetLang={lang}
                   dueTotal={dueTotal}
-                  onToday={() => setTab('today')}
+                  onToday={() => navigate('today')}
                   onSignUp={goSignUp}
                 />
               )}
-              {!resetting && tab === 'privacy' && <Privacy onBack={() => setTab(infoFrom)} />}
-              {!resetting && tab === 'costs' && <Costs onBack={() => setTab(infoFrom)} />}
-              {!resetting &&
-                tab === 'account' &&
+              {shown === 'privacy' && <Privacy onBack={() => navigate(infoFrom)} />}
+              {shown === 'costs' && <Costs onBack={() => navigate(infoFrom)} />}
+              {shown === 'account' &&
                 (signedIn ? (
                   <Account
                     email={session.email}
@@ -273,7 +337,7 @@ export function App() {
                       void backend()
                         .auth.signOut()
                         .then(refreshSession)
-                        .then(() => setTab('try'))
+                        .then(() => navigate('try'))
                     }}
                   />
                 ) : (
@@ -281,7 +345,8 @@ export function App() {
                     key={authMode}
                     initialMode={authMode}
                     onSignedIn={() => {
-                      void refreshSession().then((due) => setTab(landingTab(due)))
+                      navigated.current = false
+                      void refreshSession()
                     }}
                   />
                 ))}
@@ -312,7 +377,7 @@ export function App() {
                 aria-describedby={id === 'today' ? 'today-due' : undefined}
                 onClick={() => {
                   if (id === 'account' && !signedIn) setAuthMode('sign-in')
-                  setTab(id)
+                  navigate(id)
                 }}
               >
                 {label}

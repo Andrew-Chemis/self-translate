@@ -57,6 +57,8 @@ export interface LearnStore {
   states(ids: string[]): Promise<Map<string, PartState>>
   /** Parts due by `now` in a language, most urgent first (`byUrgency`). */
   due(lang: LangCode, now: Date, limit: number): Promise<PartRecord[]>
+  /** How many parts are due that a phrase of the learner holds, so each can be reviewed in a word. */
+  dueCount(lang: LangCode, now: Date): Promise<number>
   /** Saves the new states; `phrase` says which phrase's parts these are, so they can be registered. */
   saveReviews(
     parts: Part[],
