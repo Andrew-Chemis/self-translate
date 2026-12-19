@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { wordsInPlay } from '../src/components/ProofRun.tsx'
-import { countedProofs, pickScenario, wordsUsed } from '../shared/proof.ts'
+import {
+  countedProofs,
+  isTypedProof,
+  pickScenario,
+  proofScore,
+  repeatedReplies,
+  wordsUsed,
+} from '../shared/proof.ts'
 import { gloss } from './fixtures/phrases.ts'
 
 const phrase = (key: string, words: string[]) => ({
@@ -53,9 +60,30 @@ describe('proof setup', () => {
         { used: ['a'], missed: [] },
       ]),
     ).toEqual({
-      used: 3,
-      total: 4,
+      used: 2,
+      total: 3,
     })
     expect(wordsUsed([{ missed: ['c'] }])).toBeNull()
+  })
+
+  it('counts a word once across replies, ignores repeats and tapped replies, and labels a typed proof', () => {
+    const turn = (text: string, used: string[], source?: 'voice' | 'typed' | 'assembled') => ({
+      text,
+      used,
+      missed: [],
+      ...(source ? { source } : {}),
+    })
+    const repeated = [
+      turn('はじめまして', ['a']),
+      turn('はじめまして。', ['a']),
+      turn('こんにちは', ['b']),
+    ]
+    expect(wordsUsed(repeated)).toEqual({ used: 2, total: 2 })
+    expect(repeatedReplies(repeated)).toEqual([false, true, false])
+    const tapped = [turn('はじめまして', ['a'], 'assembled'), turn('こんにちは', ['b'], 'voice')]
+    expect(wordsUsed(tapped)).toEqual({ used: 1, total: 1 })
+    expect(isTypedProof(tapped)).toBe(true)
+    expect(isTypedProof([turn('x', [], 'voice'), turn('y', [])])).toBe(false)
+    expect(proofScore(tapped.map((t) => Object.assign({ match: 100 }, t)))).toBe(100)
   })
 })

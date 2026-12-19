@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { formatDay, localDay, startOfDay } from '../../shared/dates.ts'
 import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
 import { missedSounds } from '../../shared/sounds.ts'
-import { weekStart, wordsUsed } from '../../shared/proof.ts'
+import { isTypedProof, weekStart, wordsUsed } from '../../shared/proof.ts'
 import { EmptyState } from '../components/EmptyState.tsx'
 import { Notice } from '../components/Notice.tsx'
 import { PhraseSession } from '../components/PhraseSession.tsx'
@@ -41,7 +41,10 @@ type NextDue = { partId: string; at: string } | null
 
 function proofHeadline(proof: ProofRecord): string {
   const counts = wordsUsed(proof.turns)
-  return counts ? `${counts.used} of ${counts.total} words used` : `${proof.score}% of words used`
+  const text = counts
+    ? `${proof.score}%, ${counts.used} of ${counts.total} words used`
+    : `${proof.score}% of words used`
+  return isTypedProof(proof.turns) ? `typed proof, ${text}` : text
 }
 
 /** Saved sentences one session reviews. */

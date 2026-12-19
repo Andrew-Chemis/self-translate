@@ -60,10 +60,15 @@ export interface ProofTurnResult {
   final: boolean
 }
 
+/** How a reply was made: spoken, typed by hand, or tapped together from the learner's own phrases. */
+export type TurnSource = 'voice' | 'typed' | 'assembled'
+
 /** One scored learner turn, as stored. */
 export interface ScoredTurn {
   who: 'learner'
   text: string
+  /** Absent on a proof saved before it was kept; such a turn counts as spoken. */
+  source?: TurnSource
   /** Share of the parts it used, or null when none were in play for this turn. */
   match: number | null
   /** Ids of the words in play that this reply used; absent on a proof saved before they were kept. */
@@ -76,8 +81,37 @@ export function turnMatch(used: readonly string[], missed: readonly string[]): n
   return total === 0 ? null : Math.round((100 * used.length) / total)
 }
 
-/** The mean of the turns that had something to score; 0 when none did. */
-export function proofScore(turns: ReadonlyArray<Pick<ScoredTurn, 'match'>>): number {
+type Judgeable = Partial<Pick<ScoredTurn, 'used' | 'missed' | 'text' | 'source'>>
+
+const normReply = (t: string): string => t.toLowerCase().replace(/[\p{P}\p{S}\s]/gu, '')
+const sameReply = (a: string, b: string): boolean =>
+  normReply(a) !== '' && normReply(a) === normReply(b)
+
+/** Per turn: whether it repeats an earlier reply of the proof word for word. */
+export function repeatedReplies(turns: ReadonlyArray<Pick<ScoredTurn, 'text'>>): boolean[] {
+  return turns.map((t, i) => turns.slice(0, i).some((earlier) => sameReply(earlier.text, t.text)))
+}
+
+/** A turn adds to the score only when it was spoken or typed and says something new. */
+function countedTurns<T extends Judgeable>(turns: readonly T[]): T[] {
+  const repeated = repeatedReplies(turns.map((t) => ({ text: t.text ?? '' })))
+  return turns.filter((t, i) => t.source !== 'assembled' && !(t.text && repeated[i]))
+}
+
+/** Whether any reply was typed or tapped together, which makes the whole proof a typed proof. */
+export function isTypedProof(turns: ReadonlyArray<Pick<ScoredTurn, 'source'>>): boolean {
+  return turns.some((t) => t.source === 'typed' || t.source === 'assembled')
+}
+
+/**
+ * The share of the learner's words that the proof heard, as a whole percent. Each word counts
+ * once however many replies repeat it, and a reply that repeats an earlier one or was tapped
+ * together from the learner's phrases adds nothing. A proof saved before the words were kept is
+ * the mean of its turns.
+ */
+export function proofScore(turns: ReadonlyArray<Pick<ScoredTurn, 'match'> & Judgeable>): number {
+  const counts = wordsUsed(turns)
+  if (counts) return counts.total === 0 ? 0 : Math.round((100 * counts.used) / counts.total)
   const scored = turns.map((t) => t.match).filter((m): m is number => m !== null)
   if (scored.length === 0) return 0
   return Math.round(scored.reduce((a, b) => a + b, 0) / scored.length)
@@ -162,13 +196,15 @@ export function pickScenario(phrases: ReadonlyArray<string>, now: Date): Scenari
   return tied[week % tied.length] as Scenario
 }
 
-/** The words used out of the words judged, across a proof's replies; null for a proof saved before they were kept. */
+/** The distinct words used out of the distinct words judged, across a proof's replies; null for a proof saved before they were kept. */
 export function wordsUsed(
-  turns: ReadonlyArray<Pick<ScoredTurn, 'used' | 'missed'>>,
+  turns: ReadonlyArray<Judgeable & { match?: number | null }>,
 ): { used: number; total: number } | null {
   if (turns.length === 0 || turns.some((t) => t.used === undefined)) return null
-  const used = turns.reduce((n, t) => n + (t.used?.length ?? 0), 0)
-  return { used, total: used + turns.reduce((n, t) => n + t.missed.length, 0) }
+  const counted = countedTurns(turns)
+  const used = new Set(counted.flatMap((t) => t.used ?? []))
+  const judged = new Set([...used, ...counted.flatMap((t) => t.missed ?? [])])
+  return { used: used.size, total: judged.size }
 }
 
 /** The first proof of each week is the one that counts; later tries that week are practice. */

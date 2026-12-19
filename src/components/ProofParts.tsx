@@ -3,6 +3,8 @@ import { formatDay } from '../../shared/dates.ts'
 import type { Part } from '../../shared/parts.ts'
 import {
   countedProofs,
+  isTypedProof,
+  repeatedReplies,
   wordsUsed,
   type ProofLine,
   type ProofTurnResult,
@@ -128,15 +130,14 @@ export function ProofLog({
   scored,
   words,
   lang,
-  script,
 }: {
   lines: readonly ProofLine[]
   scored: readonly ScoredTurn[]
   words: readonly Part[]
   lang: LangCode
-  script: Script
 }) {
   const l = LANGUAGES[lang]
+  const repeated = repeatedReplies(scored)
   return (
     <ol className="proof-lines">
       {lines.map((line, i) => {
@@ -147,7 +148,7 @@ export function ProofLog({
           <li key={i} className={learner ? 'learner' : 'partner'}>
             <span className="lbl">{learner ? 'You' : 'Partner'}</span>
             <span lang={l.bcp47}>{line.text}</span>
-            {turn && <Judged turn={turn} words={words} script={script} />}
+            {turn && <Judged turn={turn} words={words} repeated={repeated[replyIndex] === true} />}
           </li>
         )
       })}
@@ -155,7 +156,21 @@ export function ProofLog({
   )
 }
 
-function Judged({ turn, words }: { turn: ScoredTurn; words: readonly Part[]; script: Script }) {
+function Judged({
+  turn,
+  words,
+  repeated,
+}: {
+  turn: ScoredTurn
+  words: readonly Part[]
+  repeated: boolean
+}) {
+  if (turn.source === 'assembled')
+    return (
+      <span className="judged muted small">Tapped from your phrases. Not counted as used.</span>
+    )
+  if (repeated)
+    return <span className="judged muted small">Same as an earlier reply. Not counted again.</span>
   const used = surfaceOf(words, turn.used ?? [])
   const missed = surfaceOf(words, turn.missed)
   if (used.length === 0 && missed.length === 0) return null
@@ -176,7 +191,6 @@ export function ProofResult({
   scored,
   words,
   lang,
-  script,
 }: {
   proof: ProofRecord
   /** The proof this one is compared with; null for a first proof. */
@@ -188,16 +202,22 @@ export function ProofResult({
   scored: readonly ScoredTurn[]
   words: readonly Part[]
   lang: LangCode
-  script: Script
 }) {
   const counts = wordsUsed(proof.turns)
+  const typedProof = isTypedProof(proof.turns)
   return (
     <div className="heard">
       <p className="proof-score">
+        {typedProof ? 'Typed proof: ' : ''}
         {counts
-          ? `You used ${counts.used} of ${counts.total} of your words.`
+          ? `${proof.score}%. You used ${counts.used} of ${counts.total} of your words.`
           : `${proof.score}% of your words were used.`}
       </p>
+      {typedProof && (
+        <p className="muted small">
+          Some replies were typed or tapped together, so this is not a spoken proof.
+        </p>
+      )}
       <p>{compareLine(proof, previous, practice)}</p>
       <p>
         {saveState === 'saved' &&
@@ -205,7 +225,7 @@ export function ProofResult({
         {saveState === 'saving' && 'Saving your proof.'}
         {saveState === 'failed' && 'Not saved. Your result is shown below.'}
       </p>
-      <ProofLog lines={lines} scored={scored} words={words} lang={lang} script={script} />
+      <ProofLog lines={lines} scored={scored} words={words} lang={lang} />
       <CheckNote />
     </div>
   )
@@ -259,6 +279,8 @@ export interface ProofControlsProps {
   onReply: () => void
   onToggleTyping: () => void
   onType: (text: string) => void
+  /** The text changed by tapping tiles or phrases, not by typing. */
+  onBuild: (text: string) => void
   onSend: () => void
 }
 
@@ -334,7 +356,7 @@ export function ProofControls(props: ProofControlsProps) {
             glue={props.glue}
             label="Build your reply from pieces"
             disabled={waiting || !props.canReply}
-            onChange={props.onType}
+            onChange={props.onBuild}
           />
         </>
       )}

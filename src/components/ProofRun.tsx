@@ -14,6 +14,7 @@ import {
   type ProofTurnResult,
   type Scenario,
   type ScoredTurn,
+  type TurnSource,
 } from '../../shared/proof.ts'
 import { phraseBank } from '../../shared/wordBank.ts'
 import { ApiRequestError, proofTurn } from '../lib/api.ts'
@@ -94,6 +95,8 @@ export function ProofRun({
   const [pending, setPending] = useState('')
   const [typing, setTyping] = useState(false)
   const [typed, setTyped] = useState('')
+  const built = useRef(false)
+  const pendingSource = useRef<TurnSource>('voice')
   const [sent, setSent] = useState(0)
   const [showEnglish, setShowEnglish] = useState(false)
   const [result, setResult] = useState<ProofRecord | null>(null)
@@ -189,7 +192,8 @@ export function ProofRun({
     }
   }
 
-  const callTurn = async (heard: string) => {
+  const callTurn = async (heard: string, source: TurnSource) => {
+    pendingSource.current = source
     const reply = heard.slice(0, PROOF_MAX_TEXT_CHARS)
     setBusy(true)
     setError(null)
@@ -220,11 +224,13 @@ export function ProofRun({
         const match = turnMatch(out.used, out.missed)
         turns = [
           ...scored,
-          { who: 'learner', text: reply, match, used: out.used, missed: out.missed },
+          { who: 'learner', text: reply, source, match, used: out.used, missed: out.missed },
         ]
         setScored(turns)
         // Saved at once, so a closed tab loses nothing.
-        void recordProofTurn(store, { lang, used, missed, matchPercent: match }).catch(() => {})
+        void recordProofTurn(store, { lang, used, missed, matchPercent: match, source }).catch(
+          () => {},
+        )
       }
       if (out.final) await finish(turns)
     } catch (err) {
@@ -247,7 +253,7 @@ export function ProofRun({
           setError({ message: heard.error || NO_SPEECH_MESSAGE, cap: false })
           return
         }
-        void callTurn(heard.text)
+        void callTurn(heard.text, 'voice')
       },
       onError: (err) => {
         setError({ message: errorMessage(err), cap: false })
@@ -261,7 +267,8 @@ export function ProofRun({
     if (!text || busy) return
     setTyped('')
     setSent((n) => n + 1)
-    void callTurn(text)
+    void callTurn(text, built.current ? 'assembled' : 'typed')
+    built.current = false
   }
 
   const recording = rec === 'recording'
@@ -314,12 +321,23 @@ export function ProofRun({
             bankKey={sent}
             error={error}
             anonymous={anonymous}
-            onRetry={pending && !error?.cap ? () => void callTurn(pending) : undefined}
+            onRetry={
+              pending && !error?.cap
+                ? () => void callTurn(pending, pendingSource.current)
+                : undefined
+            }
             onSignUp={onSignUp}
-            onStart={() => void callTurn('')}
+            onStart={() => void callTurn('', 'voice')}
             onReply={recording ? stop : reply}
             onToggleTyping={() => setTyping((t) => !t)}
-            onType={setTyped}
+            onType={(text) => {
+              built.current = false
+              setTyped(text)
+            }}
+            onBuild={(text) => {
+              built.current = true
+              setTyped(text)
+            }}
             onSend={sendTyped}
           />
           <PartnerLine
@@ -337,10 +355,11 @@ export function ProofRun({
             disabled={phase === 'ready' || waiting || scored.length >= PROOF_LEARNER_TURNS}
             onPick={(text) => {
               setTyping(true)
+              built.current = true
               setTyped(text)
             }}
           />
-          <ProofLog lines={lines} scored={scored} words={words} lang={lang} script={script} />
+          <ProofLog lines={lines} scored={scored} words={words} lang={lang} />
           <p className="muted small">
             {scored.length > 0 ? `${scored.length} of ${PROOF_LEARNER_TURNS} replies judged` : ''}
           </p>
@@ -357,7 +376,6 @@ export function ProofRun({
             scored={scored}
             words={words}
             lang={lang}
-            script={script}
           />
           {error && <p className="error">{error.message}</p>}
         </>

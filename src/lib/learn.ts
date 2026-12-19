@@ -2,6 +2,7 @@ import { localDay } from '../../shared/dates.ts'
 import type { LangCode } from '../../shared/languages.ts'
 import { attemptParts, partsOfPhrase, type Part } from '../../shared/parts.ts'
 import type { MatchTarget } from '../../shared/match.ts'
+import type { TurnSource } from '../../shared/proof.ts'
 import { reviewPart, type Outcome, type PartState } from './fsrs.ts'
 import { createLocalStore } from './learnLocal.ts'
 import { createRemoteStore } from './learnRemote.ts'
@@ -220,18 +221,30 @@ function soonest(states: readonly PartState[]): { partId: string; at: string } |
   return first ? { partId: first.part_id, at: first.due_at } : null
 }
 
-/** One scored proof turn: words used are Good, words missed are Again. */
+/**
+ * One scored proof turn: words missed are Again. Words used are Good when the reply was spoken,
+ * Hard when it was typed, and not rated when it was tapped together from the learner's phrases.
+ */
 export function recordProofTurn(
   store: LearnStore,
-  input: { lang: LangCode; used: Part[]; missed: Part[]; matchPercent: number | null; now?: Date },
+  input: {
+    lang: LangCode
+    used: Part[]
+    missed: Part[]
+    matchPercent: number | null
+    source?: TurnSource
+    now?: Date
+  },
 ): Promise<Recorded> {
+  const used: Part[] = input.source === 'assembled' ? [] : input.used
+  const outcome: Outcome = input.source === 'typed' ? 'hard' : 'good'
   return recordAttempt(store, {
     lang: input.lang,
     mode: 'proof',
     phraseKey: null,
     matchPercent: input.matchPercent,
     reviewed: [
-      ...input.used.map((part): Reviewed => ({ part, outcome: 'good' })),
+      ...used.map((part): Reviewed => ({ part, outcome })),
       ...input.missed.map((part): Reviewed => ({ part, outcome: 'again' })),
     ],
     now: input.now ?? new Date(),
