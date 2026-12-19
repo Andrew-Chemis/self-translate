@@ -183,17 +183,16 @@ export function createRemoteStore(): LearnStore {
     async addProof(p) {
       check('Could not save your proof', await backend().from('proofs').insert(p))
     },
-    async latestProof(lang) {
-      const rows = check<ProofRecord[]>(
+    async recentProofs(lang, limit) {
+      return check<ProofRecord[]>(
         'Could not load your proof',
         await backend()
           .from('proofs')
           .select('lang, week_start, scenario, turns, score, retest_at, created_at')
           .eq('lang', lang)
           .order('created_at', { ascending: false })
-          .limit(1),
+          .limit(limit),
       )
-      return rows[0] ?? null
     },
     async recentPhrases(lang, limit) {
       const rows = check<PhraseRow[]>(

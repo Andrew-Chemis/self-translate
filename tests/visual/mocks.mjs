@@ -102,6 +102,34 @@ const SESSION = () => ({
   user: USER,
 })
 
+/** What the proof partner says on each turn: the opening line, two replies and the close. */
+const PARTNER_LINES = [
+  {
+    line: 'いらっしゃいませ。',
+    reading: 'いらっしゃいませ。',
+    romaji: 'irasshaimase.',
+    english: 'Welcome.',
+  },
+  {
+    line: 'お名前は何ですか。',
+    reading: 'おなまえはなんですか。',
+    romaji: 'onamae wa nan desu ka.',
+    english: 'What is your name?',
+  },
+  {
+    line: 'どうぞ、こちらです。',
+    reading: 'どうぞ、こちらです。',
+    romaji: 'douzo, kochira desu.',
+    english: 'Please, this way.',
+  },
+  {
+    line: 'ありがとうございました。',
+    reading: 'ありがとうございました。',
+    romaji: 'arigatou gozaimashita.',
+    english: 'Thank you very much.',
+  },
+]
+
 export const apiError = (code, message) => ({ error: { code, message } })
 
 /**
@@ -312,8 +340,9 @@ export async function makeEnv({
       return json(r, apiError(c, m), s)
     }
     const learner = b.turns.filter((t) => t.who === 'learner').length + (b.reply ? 1 : 0)
+    const partner = PARTNER_LINES[Math.min(learner, PARTNER_LINES.length - 1)]
     json(r, {
-      line: learner >= 3 ? 'ありがとうございました。' : 'いらっしゃいませ。',
+      ...partner,
       audio_mp3: MP3,
       voice_id: 'Kazuha',
       timings: null,

@@ -1,6 +1,7 @@
 import { mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { partsOfPhrase } from '../../shared/parts.ts'
+import { weekStart as weekStartOf } from '../../shared/proof.ts'
 import { build } from '../fixtures/phrases.ts'
 import { launch, makeEnv, settle } from './mocks.mjs'
 
@@ -132,7 +133,7 @@ export async function watchButtons(page, { scope = 'body', skip = 'footer *' } =
 export const LEARN_KEY = 'self-translate.learn.v1'
 
 /** A visitor's saved progress: one sample phrase in the deck and every one of its parts due, two of them failing often. */
-export async function seedDue(page) {
+export async function seedDue(page, { proofs = [] } = {}) {
   const b = build('Nice to meet you.', 'ja')
   const past = new Date(Date.now() - 3_600_000).toISOString()
   const data = {
@@ -140,7 +141,15 @@ export async function seedDue(page) {
     states: {},
     attempts: [],
     sessions: {},
-    proofs: [],
+    proofs: proofs.map(({ score, daysAgo }) => ({
+      lang: 'ja',
+      week_start: weekStartOf(new Date(Date.now() - daysAgo * 86_400_000)),
+      scenario: 'Meeting someone for the first time',
+      turns: [],
+      score,
+      retest_at: new Date(Date.now() - (daysAgo - 7) * 86_400_000).toISOString(),
+      created_at: new Date(Date.now() - daysAgo * 86_400_000).toISOString(),
+    })),
     deck: [
       {
         key: 'b-nice-to-meet-you',

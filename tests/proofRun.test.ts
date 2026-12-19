@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { scenarioFor, wordsInPlay } from '../src/components/ProofRun.tsx'
+import { wordsInPlay } from '../src/components/ProofRun.tsx'
+import { countedProofs, pickScenario, wordsUsed } from '../shared/proof.ts'
 import { gloss } from './fixtures/phrases.ts'
 
 const phrase = (key: string, words: string[]) => ({
@@ -20,9 +21,41 @@ describe('proof setup', () => {
     expect(words.map((w) => w.id)).toEqual(['es:w:agua', 'es:w:por', 'es:w:favor', 'es:w:fría'])
   })
 
-  it('keeps one scenario through a week and changes it the next', () => {
-    const monday = scenarioFor(new Date(2026, 11, 14))
-    expect(scenarioFor(new Date(2026, 11, 20))).toBe(monday)
-    expect(scenarioFor(new Date(2026, 11, 21))).not.toBe(monday)
+  it('picks the scenario that overlaps the learner phrases most', () => {
+    const now = new Date(2026, 11, 14)
+    expect(
+      pickScenario(['Where is the nearest train station?', 'Where is the bathroom?'], now),
+    ).toBe('Asking where something is')
+    expect(pickScenario(['Water, please.', 'I would like the soup without onions.'], now)).toBe(
+      'Ordering a drink at a cafe',
+    )
+    expect(pickScenario(['How much is this?', 'Do you accept credit cards?'], now)).toBe(
+      'Shopping for a small gift',
+    )
+  })
+
+  it('rotates through the scenarios by week when nothing overlaps', () => {
+    const week = (day: number) => pickScenario(['xyz'], new Date(2026, 11, day))
+    expect(week(20)).toBe(week(14))
+    expect(week(21)).not.toBe(week(14))
+  })
+
+  it('counts the first proof of a week and the words used', () => {
+    const p = (week_start: string, created_at: string) => ({ week_start, created_at })
+    expect(
+      countedProofs([p('w2', '2026-12-16'), p('w2', '2026-12-15'), p('w1', '2026-12-08')]).map(
+        (x) => x.created_at,
+      ),
+    ).toEqual(['2026-12-15', '2026-12-08'])
+    expect(
+      wordsUsed([
+        { used: ['a', 'b'], missed: ['c'] },
+        { used: ['a'], missed: [] },
+      ]),
+    ).toEqual({
+      used: 3,
+      total: 4,
+    })
+    expect(wordsUsed([{ missed: ['c'] }])).toBeNull()
   })
 })

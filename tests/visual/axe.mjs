@@ -79,8 +79,8 @@ export const STATES = [
       await e.go('/')
       await seedDue(e.page)
       await e.page.getByRole('button', { name: 'Today', exact: true }).click()
-      await e.page.getByRole('button', { name: 'Try a proof now' }).click()
-      await e.page.getByRole('button', { name: 'Start the conversation' }).click()
+      await e.page.getByRole('button', { name: 'Take the proof' }).click()
+      await e.page.getByRole('button', { name: 'Take the proof' }).click()
       await e.page.getByRole('button', { name: 'Say your reply' }).waitFor()
     },
     true,

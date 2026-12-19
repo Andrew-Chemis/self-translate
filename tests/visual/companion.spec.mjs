@@ -106,6 +106,10 @@ describe('miss, drill, review and proof', () => {
     await e.page.getByRole('button', { name: 'Stop' }).click()
     await e.page.getByRole('button', { name: 'Check', exact: true }).click()
     await e.page.getByText('Before: 7 of 8 words. Now: 8 of 8.').waitFor()
+    await e.page.waitForFunction(
+      (key) => JSON.parse(localStorage.getItem(key) ?? '{}').attempts?.length === 3,
+      LEARN_KEY,
+    )
     const data = await learned(e.page)
     assert.deepEqual(
       data.attempts.map((a) => a.mode),
@@ -148,6 +152,10 @@ describe('miss, drill, review and proof', () => {
       await f.page.getByRole('button', { name: 'Not yet' }).click()
       await f.page.getByText('Marked not yet.').waitFor()
       await controlsFit(f)
+      await f.page.waitForFunction(
+        (key) => JSON.parse(localStorage.getItem(key) ?? '{}').attempts?.length === 2,
+        LEARN_KEY,
+      )
       const data = await learned(f.page)
       assert.deepEqual(
         data.attempts.map((a) => a.mode),
@@ -214,30 +222,74 @@ describe('miss, drill, review and proof', () => {
     assert.equal(Object.values(data.sessions).filter((s) => s.finished).length, 1)
   })
 
-  it('runs a proof, scores and saves each turn at once, and shows the retest date', async () => {
+  it('runs a proof in its own view, judges each reply and compares it with the last proof', async () => {
     await e.go('/')
-    await seedDue(e.page)
+    await seedDue(e.page, { proofs: [{ score: 50, daysAgo: 14 }] })
     await e.page.getByRole('button', { name: 'Today', exact: true }).click()
-    await e.page.getByRole('button', { name: 'Try a proof now' }).click()
-    await e.page.getByRole('button', { name: 'Start the conversation' }).click()
+    await e.page.getByRole('button', { name: 'Take the proof' }).click()
+    await e.page.getByRole('heading', { name: /^Proof: / }).waitFor()
+    assert.equal(
+      await e.page.getByRole('heading', { name: /^Today in/ }).count(),
+      0,
+      'Today is replaced',
+    )
+    assert.equal(await e.page.evaluate(() => scrollY), 0)
+    await e.page.getByRole('button', { name: 'Take the proof' }).click()
     await e.page.getByRole('button', { name: 'Say your reply' }).waitFor()
+    assert.match(await e.page.locator('.proof-turn').innerText(), /Turn 2 of 6/)
+    assert.equal(await e.page.getByRole('heading', { name: 'Your phrases' }).count(), 1)
+    await e.page.getByRole('button', { name: 'Show English' }).click()
+    await e.page.getByText('Welcome.').waitFor()
     await shot(e, 'companion-proof')
     await e.page.getByRole('button', { name: 'Type it instead' }).click()
+    const partner = () => e.page.locator('.partner-line .target').innerText()
+    const heard = new Set([await partner()])
     for (let i = 0; i < 3; i++) {
       await e.page.getByLabel(/Type your reply/).fill('はじめまして')
       await e.page.getByRole('button', { name: 'Send' }).click()
-      if (i < 2) await e.page.getByText(`${i + 1} of 3 replies scored`).waitFor()
+      if (i < 2) {
+        await e.page.getByText(`${i + 1} of 3 replies judged`).waitFor()
+        heard.add(await partner())
+      }
     }
-    await e.page.getByText(/Proof score/).waitFor()
-    await e.page.getByText(/set to retest on/).waitFor()
+    assert.equal(heard.size, 3, 'the partner does not repeat one line')
+    await e.page.getByText(/You used \d+ of \d+ of your words/).waitFor()
+    await e.page.getByText(/Up from 50% on /).waitFor()
+    await e.page.getByText(/set to retest on [A-Z][a-z]{2} \d+/).waitFor()
+    assert.equal(await e.page.getByText(/Proof score/).count(), 0)
+    assert.ok((await e.page.locator('.judged').count()) >= 1)
     await shot(e, 'companion-proof-done')
     assert.equal(e.state.proofCalls.length, 4)
     const data = await learned(e.page)
-    assert.equal(data.proofs.length, 1)
-    assert.ok(Date.parse(data.proofs[0].retest_at) - Date.now() > 6.9 * 86_400_000)
-    assert.equal(JSON.stringify(data.proofs[0]).match(/mp3|audio/i), null)
+    assert.equal(data.proofs.length, 2)
+    assert.ok(Date.parse(data.proofs[1].retest_at) - Date.now() > 6.9 * 86_400_000)
+    assert.equal(JSON.stringify(data.proofs[1]).match(/mp3|audio/i), null)
     assert.ok(data.attempts.some((a) => a.mode === 'proof'))
     await controlsFit(e)
+  })
+
+  it('reads the partner in the script the learner chose, and says a first proof is a baseline', async () => {
+    const f = await makeEnv({ browser, ...MOBILE })
+    try {
+      await f.go('/')
+      await f.page.evaluate(() => localStorage.setItem('self-translate.script', 'romaji'))
+      await f.page.reload()
+      await seedDue(f.page)
+      await f.page.getByRole('button', { name: 'Today', exact: true }).click()
+      await f.page.getByRole('button', { name: 'Take the proof' }).click()
+      await f.page.getByRole('button', { name: 'Take the proof' }).click()
+      await f.page.getByRole('button', { name: 'Say your reply' }).waitFor()
+      assert.equal(await f.page.locator('.partner-line .target').innerText(), 'irasshaimase.')
+      await f.page.getByRole('button', { name: 'Type it instead' }).click()
+      for (let i = 0; i < 3; i++) {
+        await f.page.getByLabel(/Type your reply/).fill('はじめまして')
+        await f.page.getByRole('button', { name: 'Send' }).click()
+        if (i < 2) await f.page.getByText(`${i + 1} of 3 replies judged`).waitFor()
+      }
+      await f.page.getByText('First proof: this is your baseline.').waitFor()
+    } finally {
+      await f.close()
+    }
   })
 
   it('shows a cap message on the proof and offers an account to an anonymous visitor', async () => {
@@ -247,9 +299,15 @@ describe('miss, drill, review and proof', () => {
       await seedDue(f.page)
       f.state.proofError = [429, 'The free try-it limit for today has been used up.', 'cap_ip']
       await f.page.getByRole('button', { name: 'Today', exact: true }).click()
-      await f.page.getByRole('button', { name: 'Try a proof now' }).click()
-      await f.page.getByRole('button', { name: 'Start the conversation' }).click()
+      await f.page.getByRole('button', { name: 'Take the proof' }).click()
+      await f.page.getByRole('button', { name: 'Take the proof' }).click()
       await f.page.getByText('free try-it limit').waitFor()
+      const button = await f.page.locator('.proof-actions').boundingBox()
+      const notice = await f.page.getByRole('alert').first().boundingBox()
+      assert.ok(
+        notice.y >= button.y + button.height - 1 && notice.y - (button.y + button.height) < 40,
+        'the error sits under the action button',
+      )
       await shot(f, 'companion-proof-cap')
     } finally {
       await f.close()

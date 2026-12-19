@@ -73,7 +73,8 @@ export interface LearnStore {
   saveSession(session: SessionRecord): Promise<void>
   finishedDays(): Promise<string[]>
   addProof(proof: ProofRecord): Promise<void>
-  latestProof(lang: LangCode): Promise<ProofRecord | null>
+  /** The learner's proofs in a language, newest first. */
+  recentProofs(lang: LangCode, limit: number): Promise<ProofRecord[]>
   /** The learner's own recent phrases in a language, for a proof. */
   recentPhrases(lang: LangCode, limit: number): Promise<DeckPhrase[]>
 }

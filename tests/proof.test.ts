@@ -47,6 +47,9 @@ function setup(overrides: Partial<AppDeps> = {}) {
     check: vi.fn(),
     proofTurn: vi.fn(async () => ({
       line: 'Muy bien. Algo mas?',
+      reading: '',
+      romaji: '',
+      english: 'Very good. Anything else?',
       used: ['es:w:agua'],
       missed: ['es:w:favor'],
     })),
@@ -82,6 +85,7 @@ describe('POST /api/proof/turn', () => {
     expect(res.status).toBe(200)
     expect(await res.json()).toMatchObject({
       line: 'Muy bien. Algo mas?',
+      english: 'Very good. Anything else?',
       audio_mp3: 'QUJD',
       voice_id: 'Lupe',
       used: ['es:w:agua'],
@@ -193,10 +197,19 @@ describe('proof model call', () => {
     })
     expect(parseProof(text, allowed)).toEqual({
       line: 'Hola',
+      reading: '',
+      romaji: '',
+      english: '',
       used: ['es:w:agua'],
       missed: ['es:w:favor'],
     })
     expect(() => parseProof('{"line":"","used":[],"missed":[]}', allowed)).toThrow()
+    expect(
+      parseProof(
+        '{"line":"水を","reading":"みずを","romaji":"mizu o","english":"Water.","used":[],"missed":[]}',
+        allowed,
+      ),
+    ).toMatchObject({ reading: 'みずを', romaji: 'mizu o', english: 'Water.' })
   })
 
   it('makes one call and maps a provider error to proof_failed', async () => {

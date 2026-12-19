@@ -52,7 +52,14 @@ function setup(overrides: Partial<AppDeps> = {}) {
       verdict: 'correct' as const,
       note: 'Well said.',
     })),
-    proofTurn: vi.fn(async () => ({ line: 'こんにちは', used: [], missed: [] })),
+    proofTurn: vi.fn(async () => ({
+      line: 'こんにちは',
+      reading: 'こんにちは',
+      romaji: 'konnichiwa',
+      english: 'Hello.',
+      used: [],
+      missed: [],
+    })),
     presignTranscribe: vi.fn(
       async () => 'wss://transcribestreaming.us-west-2.amazonaws.com:8443/x',
     ),

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { formatDay, localDay, startOfDay } from '../../shared/dates.ts'
 import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
 import { missedSounds } from '../../shared/sounds.ts'
-import { weekStart } from '../../shared/proof.ts'
+import { weekStart, wordsUsed } from '../../shared/proof.ts'
 import { EmptyState } from '../components/EmptyState.tsx'
 import { Notice } from '../components/Notice.tsx'
 import { PhraseSession } from '../components/PhraseSession.tsx'
@@ -24,6 +24,11 @@ import { playInMode } from '../lib/speed.ts'
 
 type Stage = 'loading' | 'ready' | 'running' | 'finished'
 type NextDue = { partId: string; at: string } | null
+
+function proofHeadline(proof: ProofRecord): string {
+  const counts = wordsUsed(proof.turns)
+  return counts ? `${counts.used} of ${counts.total} words used` : `${proof.score}% of words used`
+}
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
@@ -164,7 +169,7 @@ export function Today({
         const [days, today, latest, items] = await Promise.all([
           store.finishedDays(),
           store.session(localDay(now)),
-          store.latestProof(lang),
+          store.recentProofs(lang, 1).then((rows) => rows[0] ?? null),
           planSession(store, lang, now),
         ])
         if (!live) return
@@ -231,6 +236,20 @@ export function Today({
   }
 
   const item = plan[index]
+  if (proofOpen) {
+    return (
+      <ProofRun
+        lang={lang}
+        anonymous={anonymous}
+        onSignUp={onSignUp}
+        onClose={() => setProofOpen(false)}
+        onSaved={(saved) => {
+          setProof(saved)
+          setAsOf(Date.now())
+        }}
+      />
+    )
+  }
   let planText = `${plural(plan.length, 'item')}, about ${plural(minutesFor(plan), 'minute')}.`
   if (plan.length === 0) planText = 'Nothing is due right now.'
 
@@ -316,36 +335,29 @@ export function Today({
       <section className="card proof-card">
         <h2>Weekly proof</h2>
         <p className="muted">
-          A short conversation with an AI partner, using your own phrases. It is scored and saved so
-          you can see your progress.
+          A short conversation with an AI partner, using your own phrases. It counts how many of
+          your words you used and saves that, so you can see your progress. One counts each week;
+          extra tries are practice.
         </p>
         <p className="proof-last">
           {proof
-            ? `Last proof: ${proof.score}% on ${formatDay(proof.created_at)}. Retest ${
+            ? `Last proof: ${proofHeadline(proof)} on ${formatDay(proof.created_at)}. Retest ${
                 Date.parse(proof.retest_at) <= asOf
                   ? 'is due now'
                   : `on ${formatDay(proof.retest_at)}`
               }.`
             : 'No proof yet.'}
         </p>
-        {!proofOpen && (
-          <button className="btn" onClick={() => setProofOpen(true)}>
-            Try a proof now
-          </button>
-        )}
-      </section>
-      {proofOpen && (
-        <ProofRun
-          lang={lang}
-          anonymous={anonymous}
-          onSignUp={onSignUp}
-          onClose={() => setProofOpen(false)}
-          onSaved={(saved) => {
-            setProof(saved)
-            setAsOf(Date.now())
+        <button
+          className="btn"
+          onClick={() => {
+            setProofOpen(true)
+            window.scrollTo?.(0, 0)
           }}
-        />
-      )}
+        >
+          Take the proof
+        </button>
+      </section>
     </div>
   )
 }

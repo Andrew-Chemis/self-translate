@@ -1,37 +1,37 @@
-import { useEffect, useRef, useState } from 'react'
-import { LANGUAGES, MAX_ENGLISH_CHARS, type LangCode } from '../../shared/languages.ts'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
 import { partsOfPhrase, type Part } from '../../shared/parts.ts'
 import {
   PROOF_LEARNER_TURNS,
   PROOF_MAX_PARTS,
   PROOF_MAX_TEXT_CHARS,
+  pickScenario,
   proofScore,
   retestAt,
-  SCENARIOS,
   turnMatch,
   weekStart,
   type ProofLine,
-  type Scenario,
   type ProofTurnResult,
+  type Scenario,
   type ScoredTurn,
 } from '../../shared/proof.ts'
+import { phraseBank } from '../../shared/wordBank.ts'
 import { ApiRequestError, proofTurn } from '../lib/api.ts'
 import { PhraseAudio } from '../lib/audio.ts'
-import { formatDay } from '../../shared/dates.ts'
 import { errorMessage } from '../lib/errors.ts'
 import { learnStore, recordProofTurn, registerPhrases } from '../lib/learn.ts'
 import type { DeckPhrase, ProofRecord } from '../lib/learnTypes.ts'
 import { NO_SPEECH_MESSAGE, transcriptOutcome } from '../lib/phrases.ts'
+import { usePrefs } from '../lib/prefs.tsx'
 import { useTranscribe } from '../lib/useTranscribe.ts'
-import { Notice } from './Notice.tsx'
-import { SignUpPrompt } from './SignUpPrompt.tsx'
-import { StatusLine } from './StatusLine.tsx'
-
-/** The same scenario all week, a different one the next. */
-export function scenarioFor(now: Date): Scenario {
-  const week = Math.floor(Date.parse(`${weekStart(now)}T00:00:00Z`) / (7 * 24 * 3_600_000))
-  return SCENARIOS[week % SCENARIOS.length] as Scenario
-}
+import {
+  PartnerLine,
+  PhrasesStrip,
+  ProofControls,
+  ProofLog,
+  ProofResult,
+  comparison,
+} from './ProofParts.tsx'
 
 /** The words of the learner's own phrases, once each, as the parts a proof listens for. */
 export function wordsInPlay(phrases: readonly DeckPhrase[]): Part[] {
@@ -50,11 +50,20 @@ export function wordsInPlay(phrases: readonly DeckPhrase[]): Part[] {
 
 type Phase = 'loading' | 'empty' | 'ready' | 'running' | 'done'
 type SaveState = 'saving' | 'saved' | 'failed'
+type ProofError = { message: string; cap: boolean } | null
+
+/** Words judged in one reply, as the parts the model named. */
+function judged(words: readonly Part[], out: ProofTurnResult) {
+  const byId = new Map(words.map((w) => [w.id, w]))
+  const pick = (ids: string[]) => ids.flatMap((id) => byId.get(id) ?? [])
+  return { used: pick(out.used), missed: pick(out.missed) }
+}
 
 /**
  * The weekly proof: a short role-play with an AI partner who uses the learner's own phrases. Each
  * learner turn is scored and saved the moment it ends; the finished proof keeps scores and text,
- * never the recording, and sets a retest a week out.
+ * never the recording, and sets a retest a week out. One proof counts each week; later tries are
+ * practice.
  */
 export function ProofRun({
   lang,
@@ -70,21 +79,27 @@ export function ProofRun({
   onSaved: (proof: ProofRecord) => void
 }) {
   const l = LANGUAGES[lang]
+  const { script } = usePrefs()
   const store = learnStore(anonymous)
   const [phase, setPhase] = useState<Phase>('loading')
+  const [phrases, setPhrases] = useState<DeckPhrase[]>([])
   const [words, setWords] = useState<Part[]>([])
+  const [scenario, setScenario] = useState<Scenario | null>(null)
+  const [recent, setRecent] = useState<ProofRecord[]>([])
   const [lines, setLines] = useState<ProofLine[]>([])
   const [scored, setScored] = useState<ScoredTurn[]>([])
   const [current, setCurrent] = useState<ProofTurnResult | null>(null)
   const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<{ message: string; cap: boolean } | null>(null)
+  const [error, setError] = useState<ProofError>(null)
   const [pending, setPending] = useState('')
   const [typing, setTyping] = useState(false)
   const [typed, setTyped] = useState('')
+  const [sent, setSent] = useState(0)
+  const [showEnglish, setShowEnglish] = useState(false)
   const [result, setResult] = useState<ProofRecord | null>(null)
   const [saveState, setSaveState] = useState<SaveState>('saving')
   const audioRef = useRef<PhraseAudio | null>(null)
-  const [scenario] = useState(() => scenarioFor(new Date()))
+  const heading = useRef<HTMLHeadingElement | null>(null)
   const {
     phase: rec,
     setPhase: setRec,
@@ -100,12 +115,24 @@ export function ProofRun({
   useEffect(() => {
     let live = true
     void (async () => {
-      const phrases = await store.recentPhrases(lang, 6).catch(() => [])
+      const [found, proofs] = await Promise.all([
+        store.recentPhrases(lang, 6).catch(() => []),
+        store.recentProofs(lang, 16).catch(() => []),
+      ])
       if (!live) return
-      const inPlay = wordsInPlay(phrases)
+      const inPlay = wordsInPlay(found)
+      setPhrases(found)
       setWords(inPlay)
+      setRecent(proofs)
+      setScenario(
+        pickScenario(
+          found.map((p) => p.english),
+          new Date(),
+        ),
+      )
       setPhase(inPlay.length === 0 ? 'empty' : 'ready')
-      await registerPhrases(store, phrases).catch(() => {})
+      heading.current?.focus({ preventScroll: true })
+      await registerPhrases(store, found).catch(() => {})
     })()
     return () => {
       live = false
@@ -113,13 +140,28 @@ export function ProofRun({
     }
   }, [store, lang])
 
+  const bank = useMemo(
+    () =>
+      phraseBank(
+        lang,
+        phrases.map((p) => p.translation.gloss),
+        scenario ?? lang,
+      ),
+    [lang, phrases, scenario],
+  )
+  const [opened] = useState(() => new Date())
+  const { previous, practice } = useMemo(
+    () => comparison(recent, weekStart(opened)),
+    [recent, opened],
+  )
+
   const play = (line: ProofTurnResult) => {
     if (!line.audio_mp3) return
     audioRef.current?.dispose()
     const audio = new PhraseAudio(() => Promise.resolve(line.audio_mp3))
     audioRef.current = audio
     audio.unlock()
-    // Autoplay can be refused after a wait; the Hear it button then plays from a tap.
+    // Autoplay can be refused after a wait; the Hear it again button then plays from a tap.
     void audio.playSpan(null, 1).catch(() => {})
   }
 
@@ -128,7 +170,7 @@ export function ProofRun({
     const proof: ProofRecord = {
       lang,
       week_start: weekStart(now),
-      scenario,
+      scenario: scenario ?? '',
       turns,
       score: proofScore(turns),
       retest_at: retestAt(now),
@@ -143,7 +185,7 @@ export function ProofRun({
       onSaved(proof)
     } catch {
       setSaveState('failed')
-      setError({ message: 'The proof could not be saved. Your score is shown below.', cap: false })
+      setError({ message: 'The proof could not be saved. Your result is shown below.', cap: false })
     }
   }
 
@@ -155,7 +197,7 @@ export function ProofRun({
     try {
       const out = await proofTurn(
         {
-          scenario,
+          scenario: scenario as Scenario,
           lang,
           turns: lines,
           reply,
@@ -163,24 +205,23 @@ export function ProofRun({
         },
         { anonymous },
       )
-      const nextLines: ProofLine[] = [
+      setLines([
         ...lines,
         ...(reply ? [{ who: 'learner' as const, text: reply }] : []),
         { who: 'partner', text: out.line },
-      ]
-      setLines(nextLines)
+      ])
       setCurrent(out)
       setPending('')
       setPhase('running')
       play(out)
       let turns = scored
       if (reply) {
-        const byId = new Map(words.map((w) => [w.id, w]))
-        const pick = (ids: string[]) => ids.flatMap((id) => byId.get(id) ?? [])
-        const used = pick(out.used)
-        const missed = pick(out.missed)
+        const { used, missed } = judged(words, out)
         const match = turnMatch(out.used, out.missed)
-        turns = [...scored, { who: 'learner', text: reply, match, missed: out.missed }]
+        turns = [
+          ...scored,
+          { who: 'learner', text: reply, match, used: out.used, missed: out.missed },
+        ]
         setScored(turns)
         // Saved at once, so a closed tab loses nothing.
         void recordProofTurn(store, { lang, used, missed, matchPercent: match }).catch(() => {})
@@ -219,20 +260,28 @@ export function ProofRun({
     const text = typed.trim()
     if (!text || busy) return
     setTyped('')
+    setSent((n) => n + 1)
     void callTurn(text)
   }
 
-  const learnerTurns = scored.length
   const recording = rec === 'recording'
   const waiting = busy || (rec !== 'idle' && !recording)
   let status = ''
   if (recording) status = `Listening · ${secondsLeft}s left`
   else if (busy) status = 'Your partner is replying'
   else if (rec !== 'idle') status = 'Checking'
+  const total = PROOF_LEARNER_TURNS * 2
+  const turnText =
+    phase === 'running' ? `Turn ${Math.min(lines.length + 1, total)} of ${total}` : ''
 
   return (
     <section className="card proof" aria-label="Proof">
-      <h2>Proof: {scenario}</h2>
+      <div className="proof-head">
+        <h2 ref={heading} tabIndex={-1}>
+          Proof{scenario ? `: ${scenario}` : ''}
+        </h2>
+        <p className="proof-turn muted small">{turnText}</p>
+      </div>
       {phase === 'loading' && <p className="muted">Loading your phrases.</p>}
       {phase === 'empty' && (
         <p className="muted">
@@ -243,179 +292,79 @@ export function ProofRun({
       {(phase === 'ready' || phase === 'running') && (
         <>
           <p className="muted small">
-            A short conversation of {PROOF_LEARNER_TURNS * 2} turns in {l.label}, using words from
-            your phrases. Each of your replies is scored and saved as it ends; the recording is not
-            kept.
+            {total} turns in {l.label} with words from your phrases. Each reply is saved as it ends;
+            the recording is not kept. One proof counts each week; extra tries are practice.
           </p>
-          <ol className="proof-lines">
-            {lines.map((line, i) => (
-              <li key={i} className={line.who === 'partner' ? 'partner' : 'learner'}>
-                <span className="lbl">{line.who === 'partner' ? 'Partner' : 'You'}</span>
-                <span lang={l.bcp47}>{line.text}</span>
-              </li>
-            ))}
-          </ol>
           <ProofControls
             ready={phase === 'ready'}
             busy={busy}
             recording={recording}
             waiting={waiting}
             canReply={scored.length < PROOF_LEARNER_TURNS}
-            canHear={Boolean(current?.audio_mp3)}
             typing={typing}
             typed={typed}
             status={status}
             partial={partial}
             lang={l.bcp47}
             label={l.label}
+            script={script}
+            hasReadings={l.hasReadings}
+            bank={bank}
+            glue={lang === 'ja' ? '' : ' '}
+            bankKey={sent}
+            error={error}
+            anonymous={anonymous}
+            onRetry={pending && !error?.cap ? () => void callTurn(pending) : undefined}
+            onSignUp={onSignUp}
             onStart={() => void callTurn('')}
             onReply={recording ? stop : reply}
             onToggleTyping={() => setTyping((t) => !t)}
             onType={setTyped}
             onSend={sendTyped}
+          />
+          <PartnerLine
+            line={current}
+            lang={lang}
+            script={script}
+            showEnglish={showEnglish}
+            onToggleEnglish={() => setShowEnglish((s) => !s)}
             onHear={() => current && play(current)}
           />
+          <PhrasesStrip
+            phrases={phrases}
+            lang={lang}
+            script={script}
+            disabled={phase === 'ready' || waiting || scored.length >= PROOF_LEARNER_TURNS}
+            onPick={(text) => {
+              setTyping(true)
+              setTyped(text)
+            }}
+          />
+          <ProofLog lines={lines} scored={scored} words={words} lang={lang} script={script} />
           <p className="muted small">
-            Turn {Math.min(lines.length + 1, PROOF_LEARNER_TURNS * 2)} of {PROOF_LEARNER_TURNS * 2}
-            {learnerTurns > 0 ? ` · ${learnerTurns} of ${PROOF_LEARNER_TURNS} replies scored` : ''}
+            {scored.length > 0 ? `${scored.length} of ${PROOF_LEARNER_TURNS} replies judged` : ''}
           </p>
         </>
       )}
       {phase === 'done' && result && (
-        <ProofResult proof={result} lines={lines} lang={lang} saveState={saveState} />
+        <>
+          <ProofResult
+            proof={result}
+            previous={previous}
+            practice={practice}
+            saveState={saveState}
+            lines={lines}
+            scored={scored}
+            words={words}
+            lang={lang}
+            script={script}
+          />
+          {error && <p className="error">{error.message}</p>}
+        </>
       )}
-      {error && (
-        <Notice
-          kind="error"
-          onRetry={pending && !error.cap ? () => void callTurn(pending) : undefined}
-        >
-          {error.message}
-        </Notice>
-      )}
-      {error?.cap && anonymous && <SignUpPrompt onSignUp={onSignUp} />}
       <button className="btn" onClick={onClose}>
         {phase === 'done' ? 'Close' : 'Leave the proof'}
       </button>
     </section>
-  )
-}
-
-function ProofResult({
-  proof,
-  lines,
-  lang,
-  saveState,
-}: {
-  proof: ProofRecord
-  lines: ProofLine[]
-  lang: LangCode
-  saveState: SaveState
-}) {
-  return (
-    <div className="heard">
-      <p className="proof-score">
-        Proof score: <strong>{proof.score}%</strong>
-      </p>
-      <p>
-        {saveState === 'saved' &&
-          `Saved. These phrases are set to retest on ${formatDay(proof.retest_at)}, a week from now.`}
-        {saveState === 'saving' && 'Saving your proof.'}
-        {saveState === 'failed' && 'Not saved. Your score is shown below.'}
-      </p>
-      <ol className="proof-lines">
-        {lines.map((line, i) => (
-          <li key={i} className={line.who === 'partner' ? 'partner' : 'learner'}>
-            <span className="lbl">{line.who === 'partner' ? 'Partner' : 'You'}</span>
-            <span lang={LANGUAGES[lang].bcp47}>{line.text}</span>
-          </li>
-        ))}
-      </ol>
-      <p className="muted small">
-        The score is the share of your phrase words that your replies used, as judged from what the
-        speech engine heard. It is not a pronunciation grade.
-      </p>
-    </div>
-  )
-}
-
-function ProofControls(props: {
-  ready: boolean
-  busy: boolean
-  recording: boolean
-  waiting: boolean
-  canReply: boolean
-  canHear: boolean
-  typing: boolean
-  typed: string
-  status: string
-  partial: string
-  lang: string
-  label: string
-  onStart: () => void
-  onReply: () => void
-  onToggleTyping: () => void
-  onType: (text: string) => void
-  onSend: () => void
-  onHear: () => void
-}) {
-  const { ready, busy, recording, waiting, typing, typed } = props
-  return (
-    <>
-      <div className="row">
-        {ready ? (
-          <button className="btn primary" disabled={busy} onClick={props.onStart}>
-            Start the conversation
-          </button>
-        ) : (
-          <>
-            {!typing && (
-              <button
-                className="btn primary"
-                disabled={waiting || !props.canReply}
-                onClick={props.onReply}
-              >
-                {recording ? 'Stop' : 'Say your reply'}
-              </button>
-            )}
-            <button
-              className="btn small"
-              aria-pressed={typing}
-              disabled={waiting || recording}
-              onClick={props.onToggleTyping}
-            >
-              {typing ? 'Say it aloud' : 'Type it instead'}
-            </button>
-            <button className="btn small" disabled={!props.canHear} onClick={props.onHear}>
-              Hear it again
-            </button>
-          </>
-        )}
-      </div>
-      {typing && !ready && (
-        <div className="slot-row">
-          <div className="slot">
-            <textarea
-              aria-label={`Type your reply in ${props.label}`}
-              lang={props.lang}
-              value={typed}
-              maxLength={MAX_ENGLISH_CHARS}
-              placeholder={`Type it in ${props.label}`}
-              onChange={(e) => props.onType(e.target.value)}
-            />
-          </div>
-          <button
-            className="btn primary"
-            disabled={waiting || !props.canReply || !typed.trim()}
-            onClick={props.onSend}
-          >
-            Send
-          </button>
-        </div>
-      )}
-      <StatusLine>{props.status}</StatusLine>
-      <p className="muted small proof-heard" lang={props.lang}>
-        {recording ? props.partial : ''}
-      </p>
-    </>
   )
 }

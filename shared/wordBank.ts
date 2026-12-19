@@ -106,3 +106,20 @@ export function soundBank(lang: LangCode, entry: GlossEntry): BankToken[] {
 export function joinTokens(tokens: readonly BankToken[], glue: string): string {
   return tokens.map((t) => t.text).join(glue)
 }
+
+/** Tiles from the chunks of several phrases, each once, up to `max`, plus two decoys. */
+export function phraseBank(
+  lang: LangCode,
+  glosses: ReadonlyArray<readonly GlossEntry[]>,
+  seed: string,
+  max = 10,
+): BankToken[] {
+  const seen = new Set<string>()
+  const tiles = glosses
+    .flatMap((gloss, i) =>
+      chunkTokens(lang, gloss).map((t) => tile(`p${i}${t.id}`, t.text, t.reading, t.romaji)),
+    )
+    .filter((t) => !seen.has(t.text) && seen.add(t.text))
+    .slice(0, max)
+  return shuffled(tiles, CHUNK_DECOYS[lang], seed)
+}

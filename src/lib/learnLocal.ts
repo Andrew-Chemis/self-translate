@@ -150,8 +150,11 @@ export function createLocalStore(storage: Storage2 | null = defaultStorage()): L
         d.proofs = [...d.proofs, proof].slice(-MAX_PROOFS)
       })
     },
-    async latestProof(lang) {
-      return read().proofs.findLast((p) => p.lang === lang) ?? null
+    async recentProofs(lang, limit) {
+      return read()
+        .proofs.filter((p) => p.lang === lang)
+        .toReversed()
+        .slice(0, limit)
     },
     async recentPhrases(lang, limit) {
       return read()

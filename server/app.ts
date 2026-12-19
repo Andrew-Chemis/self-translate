@@ -329,6 +329,9 @@ export function createApp(deps: AppDeps): Hono {
     const fallbackVoice = LANGUAGES[input.lang].pollyVoiceId
     const base = {
       line: model.line,
+      reading: model.reading,
+      romaji: model.romaji,
+      english: model.english,
       used: model.used,
       missed: model.missed,
       final: isFinalCall(input),

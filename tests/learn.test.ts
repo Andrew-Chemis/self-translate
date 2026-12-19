@@ -151,7 +151,7 @@ describe('sessions and storage', () => {
       created_at: t0.toISOString(),
     })
     expect(mem.getItem(LEARN_KEY)).not.toMatch(/audio|mp3|blob/i)
-    expect((await store.latestProof('ja'))?.score).toBe(80)
+    expect((await store.recentProofs('ja', 1))[0]?.score).toBe(80)
     mem.setItem(LEARN_KEY, '{not json')
     expect(await createLocalStore(mem).finishedDays()).toEqual([])
     expect(await createLocalStore(null).states(['x'])).toEqual(new Map())

@@ -42,6 +42,11 @@ export interface ProofTurnInput {
 export interface ProofTurnResult {
   /** The partner's next line, in the target language. */
   line: string
+  /** The line in hiragana, and in Hepburn romaji, for Japanese; empty for Spanish. */
+  reading: string
+  romaji: string
+  /** The line in English. */
+  english: string
   /** Base64 MP3 of the line; empty when the speech failed. */
   audio_mp3: string
   voice_id: string
@@ -61,6 +66,8 @@ export interface ScoredTurn {
   text: string
   /** Share of the parts it used, or null when none were in play for this turn. */
   match: number | null
+  /** Ids of the words in play that this reply used; absent on a proof saved before they were kept. */
+  used?: string[]
   missed: string[]
 }
 
@@ -86,4 +93,92 @@ export function weekStart(now: Date): string {
 /** When the proof's phrases come back: one week after it was taken. */
 export function retestAt(now: Date): string {
   return new Date(now.getTime() + RETEST_DAYS * DAY_MS).toISOString()
+}
+
+/** Words each scenario tends to need, matched against the English of the learner's phrases. */
+const SCENARIO_WORDS: Record<Scenario, readonly string[]> = {
+  'Ordering a drink at a cafe': [
+    'water',
+    'coffee',
+    'tea',
+    'drink',
+    'soup',
+    'onions',
+    'table',
+    'check',
+    'hungry',
+    'menu',
+    'would like',
+    'please',
+  ],
+  'Asking where something is': [
+    'where',
+    'station',
+    'bathroom',
+    'bus',
+    'train',
+    'lost',
+    'museum',
+    'open',
+    'wifi',
+    'nearest',
+  ],
+  'Meeting someone for the first time': [
+    'nice to meet',
+    'name',
+    'morning',
+    'happy',
+    'learning',
+    'speak',
+    'slowly',
+    'tomorrow',
+    'cats',
+    'dogs',
+  ],
+  'Shopping for a small gift': [
+    'how much',
+    'this',
+    'credit',
+    'cards',
+    'looking',
+    'apple',
+    'shop',
+    'thank you',
+    'buy',
+  ],
+}
+
+/**
+ * The scenario whose words overlap the learner's phrases most. A tie, or no overlap, goes to the
+ * week's turn in the list, so a learner with no match still gets a different one each week.
+ */
+export function pickScenario(phrases: ReadonlyArray<string>, now: Date): Scenario {
+  const text = phrases.join(' ').toLowerCase()
+  const overlap = (scenario: Scenario) =>
+    SCENARIO_WORDS[scenario].filter((word) => text.includes(word)).length
+  const best = Math.max(...SCENARIOS.map(overlap))
+  const tied = SCENARIOS.filter((scenario) => overlap(scenario) === best)
+  const week = Math.floor(Date.parse(`${weekStart(now)}T00:00:00Z`) / (7 * DAY_MS))
+  return tied[week % tied.length] as Scenario
+}
+
+/** The words used out of the words judged, across a proof's replies; null for a proof saved before they were kept. */
+export function wordsUsed(
+  turns: ReadonlyArray<Pick<ScoredTurn, 'used' | 'missed'>>,
+): { used: number; total: number } | null {
+  if (turns.length === 0 || turns.some((t) => t.used === undefined)) return null
+  const used = turns.reduce((n, t) => n + (t.used?.length ?? 0), 0)
+  return { used, total: used + turns.reduce((n, t) => n + t.missed.length, 0) }
+}
+
+/** The first proof of each week is the one that counts; later tries that week are practice. */
+export function countedProofs<T extends { week_start: string; created_at: string }>(
+  proofs: readonly T[],
+): T[] {
+  const first = new Map<string, T>()
+  for (const p of proofs) {
+    const seen = first.get(p.week_start)
+    if (!seen || p.created_at < seen.created_at) first.set(p.week_start, p)
+  }
+  return [...first.values()].toSorted((a, b) => b.created_at.localeCompare(a.created_at))
 }

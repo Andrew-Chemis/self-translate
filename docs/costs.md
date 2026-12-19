@@ -19,10 +19,10 @@ A sentence is 6 s of recording, 40 characters sent to Polly in 2 calls, 400 inpu
 
 | Model            | One turn | One proof |
 | ---------------- | -------- | --------- |
-| Claude Haiku 5.5 | $0.0033  | $0.0133   |
-| Claude Haiku 4.5 | $0.0059  | $0.0238   |
+| Claude Haiku 5.5 | $0.0034  | $0.0138   |
+| Claude Haiku 4.5 | $0.0070  | $0.0282   |
 
-A proof is 4 calls: the partner's opening line and one reply to each of the learner's 3 turns. A turn is 6 s of recording, 900 input and at most 400 output tokens, and 40 characters to Polly. Proofs count on their own daily caps (CAP_PROOF_*) and are not in the monthly tables below; an anonymous visitor gets 10 proof calls, two full proofs, a day per connection.
+A proof is 4 calls: the partner's opening line and one reply to each of the learner's 3 turns. A turn is 6 s of recording, 1000 input and at most 600 output tokens, and 40 characters to Polly. Proofs count on their own daily caps (CAP_PROOF_*) and are not in the monthly tables below; an anonymous visitor gets 10 proof calls, two full proofs, a day per connection.
 
 ### Fixed scenarios, per month
 
