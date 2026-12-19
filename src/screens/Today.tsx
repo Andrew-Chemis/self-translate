@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { formatDay, localDay, startOfDay } from '../../shared/dates.ts'
 import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
 import { missedSounds } from '../../shared/sounds.ts'
-import { isTypedProof, weekStart, wordsUsed } from '../../shared/proof.ts'
+import { countedProofs, isTypedProof, weekStart, wordsUsed } from '../../shared/proof.ts'
 import { EmptyState } from '../components/EmptyState.tsx'
 import { Notice } from '../components/Notice.tsx'
 import { PhraseSession } from '../components/PhraseSession.tsx'
@@ -49,6 +49,8 @@ function proofHeadline(proof: ProofRecord): string {
 
 /** Saved sentences one session reviews. */
 const SAVED_PER_SESSION = 10
+/** Enough recent proofs to find the one that counted in each of the last weeks. */
+const PROOFS_LOADED = 16
 const TEN_YEARS_MS = 10 * 365 * 24 * 60 * 60 * 1000
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
@@ -330,7 +332,7 @@ export function Today({
         const [days, today, latest, items, every, saved] = await Promise.all([
           store.finishedDays(),
           store.session(localDay(now)),
-          store.recentProofs(lang, 1).then((rows) => rows[0] ?? null),
+          store.recentProofs(lang, PROOFS_LOADED).then((rows) => countedProofs(rows)[0] ?? null),
           planSession(store, lang, now),
           store.due(lang, new Date(now.getTime() + TEN_YEARS_MS), 500),
           anonymous
@@ -424,7 +426,7 @@ export function Today({
         onSignUp={onSignUp}
         onClose={() => setProofOpen(false)}
         onSaved={(saved) => {
-          setProof(saved)
+          setProof((last) => countedProofs(last ? [last, saved] : [saved])[0] ?? saved)
           setAsOf(Date.now())
         }}
       />
