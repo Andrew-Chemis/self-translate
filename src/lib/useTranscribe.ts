@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { MAX_RECORD_SECONDS } from '../../shared/languages.ts'
 import { getTranscribeUrl } from './api.ts'
-import { TranscribeRecorder } from './recorder.ts'
+import { TranscribeRecorder, warmRecorder } from './recorder.ts'
 
 /** `working` is the caller's own step after the recording (translating, checking). */
 export type TranscribePhase = 'idle' | 'connecting' | 'recording' | 'finishing' | 'working'
@@ -33,6 +33,9 @@ export function useTranscribe({ anonymous, bcp47 }: { anonymous: boolean; bcp47?
   const [secondsLeft, setSecondsLeft] = useState(MAX_RECORD_SECONDS)
   const recorder = useRef<TranscribeRecorder | null>(null)
 
+  // A screen with a record button fetches the capture worklet now, so a tap does not wait for it.
+  useEffect(warmRecorder, [])
+
   useEffect(() => {
     if (phase !== 'recording') return
     const id = setInterval(() => setSecondsLeft((s) => Math.max(0, s - 1)), 1000)
@@ -51,6 +54,7 @@ export function useTranscribe({ anonymous, bcp47 }: { anonymous: boolean; bcp47?
       maxSeconds: MAX_RECORD_SECONDS,
       onAutoStop: () => setPhase('finishing'),
     })
+      // Capture is already running here; the socket may still be connecting, and its failure rejects `done`.
       .then((rec) => {
         recorder.current = rec
         setSecondsLeft(MAX_RECORD_SECONDS)

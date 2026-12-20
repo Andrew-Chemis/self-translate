@@ -1,6 +1,7 @@
 import { decodeTranscribeMessage, encodeAudioEvent, TranscriptAccumulator } from './eventstream.ts'
 import { PcmChunker, PcmDownsampler, floatTo16BitPcm, TARGET_SAMPLE_RATE } from './pcm.ts'
 import { audioContextCtor } from './audioContext.ts'
+import { FrameQueue } from './frameQueue.ts'
 import { isTranscribeUrl } from './transcribeUrl.ts'
 
 type RecorderErrorCode =
@@ -30,6 +31,7 @@ interface RecorderOptions {
   onAutoStop?(): void
 }
 
+const WORKLET_URL = '/pcm-worklet.js'
 const SOCKET_OPEN_TIMEOUT_MS = 8000
 const FINAL_WAIT_MS = 3000
 
@@ -62,11 +64,14 @@ export class TranscribeRecorder {
   private cleanupAudio: () => void = () => {}
   private timer: ReturnType<typeof setTimeout> | undefined
 
-  private readonly socket: WebSocket
+  /** Frames captured before the socket opened, then the live stream. */
+  private readonly frames = new FrameQueue<Uint8Array>()
+  private readonly socketReady: Promise<WebSocket>
+  private socket: WebSocket | null = null
   private readonly opts: RecorderOptions
 
-  private constructor(socket: WebSocket, opts: RecorderOptions, sampleRate: number) {
-    this.socket = socket
+  private constructor(socketReady: Promise<WebSocket>, opts: RecorderOptions, sampleRate: number) {
+    this.socketReady = socketReady
     this.opts = opts
     this.downsampler = new PcmDownsampler(sampleRate, TARGET_SAMPLE_RATE)
     this.done = new Promise<string>((resolve, reject) => {
@@ -79,6 +84,10 @@ export class TranscribeRecorder {
   /**
    * Must be called directly from a user gesture: the AudioContext is created and
    * resumed before the first await, which iOS Safari requires.
+   *
+   * The microphone, the presigned address and the capture worklet start together. The
+   * promise resolves as soon as capture runs; audio taken while the socket is still
+   * connecting is held and sent first. A socket that never opens ends `done` with an error.
    */
   static async start(opts: RecorderOptions): Promise<TranscribeRecorder> {
     const AudioCtx = audioContextCtor()
@@ -91,61 +100,48 @@ export class TranscribeRecorder {
 
     const ctx = new AudioCtx()
     const resumed = ctx.resume().catch(() => {})
-    const urlPromise = opts.fetchUrl()
-    urlPromise.catch(() => {})
+    const streamPromise = navigator.mediaDevices.getUserMedia({
+      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
+    })
+    streamPromise.catch(() => {})
+    const workletPromise = loadWorklet(ctx)
+    const socketPromise = connect(opts.fetchUrl)
+    socketPromise.catch(() => {})
     let stream: MediaStream | undefined
-    const abort = () => {
-      stream?.getTracks().forEach((t) => t.stop())
-      void ctx.close().catch(() => {})
-    }
 
     try {
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
-        })
+        stream = await streamPromise
       } catch (err) {
         throw micError(err)
       }
       await resumed
-
-      let url: string
-      try {
-        url = await urlPromise
-      } catch (err) {
-        if (err instanceof RecorderError) throw err
-        throw new RecorderError(
-          'url_failed',
-          (err as Error).message || 'Could not start transcription.',
-        )
-      }
-      const socket = await openTranscribeSocket(url)
-      const recorder = new TranscribeRecorder(socket, opts, ctx.sampleRate)
-      await recorder.attach(ctx, stream)
+      const useWorklet = await workletPromise
+      const recorder = new TranscribeRecorder(socketPromise, opts, ctx.sampleRate)
+      recorder.attach(ctx, stream, useWorklet)
       return recorder
     } catch (err) {
-      abort()
+      stream?.getTracks().forEach((t) => t.stop())
+      void ctx.close().catch(() => {})
+      void socketPromise.then((s) => s.close()).catch(() => {})
       throw err
     }
   }
 
-  private async attach(ctx: AudioContext, stream: MediaStream): Promise<void> {
+  private attach(ctx: AudioContext, stream: MediaStream, useWorklet: boolean): void {
     const source = ctx.createMediaStreamSource(stream)
     const onSamples = (samples: Float32Array) => this.handleSamples(samples)
     let node: AudioNode
     let teardownNode: () => void
 
-    try {
-      if (typeof AudioWorkletNode === 'undefined' || !ctx.audioWorklet)
-        throw new Error('no worklet')
-      await ctx.audioWorklet.addModule('/pcm-worklet.js')
+    if (useWorklet) {
       const worklet = new AudioWorkletNode(ctx, 'pcm-capture')
       worklet.port.onmessage = (e: MessageEvent<Float32Array>) => onSamples(e.data)
       node = worklet
       teardownNode = () => {
         worklet.port.onmessage = null
       }
-    } catch {
+    } else {
       const processor = ctx.createScriptProcessor(4096, 1, 1)
       processor.onaudioprocess = (e) => onSamples(new Float32Array(e.inputBuffer.getChannelData(0)))
       node = processor
@@ -170,12 +166,34 @@ export class TranscribeRecorder {
       void ctx.close().catch(() => {})
     }
 
-    this.socket.onmessage = (e: MessageEvent<ArrayBuffer>) => this.handleFrame(e.data)
-    this.socket.onerror = () =>
+    this.socketReady.then(
+      (socket) => this.onSocketOpen(socket),
+      (err: unknown) =>
+        this.fail(
+          err instanceof Error
+            ? err
+            : new RecorderError('socket_failed', 'Could not connect to the transcription service.'),
+        ),
+    )
+
+    this.timer = setTimeout(() => {
+      this.opts.onAutoStop?.()
+      void this.stop()
+    }, this.opts.maxSeconds * 1000)
+  }
+
+  private onSocketOpen(socket: WebSocket): void {
+    if (this.finished) {
+      socket.close()
+      return
+    }
+    this.socket = socket
+    socket.onmessage = (e: MessageEvent<ArrayBuffer>) => this.handleFrame(e.data)
+    socket.onerror = () =>
       this.fail(
         new RecorderError('socket_failed', 'The connection to the transcription service failed.'),
       )
-    this.socket.onclose = (e) => {
+    socket.onclose = (e) => {
       if (!this.stopped) {
         this.fail(
           new RecorderError(
@@ -187,21 +205,18 @@ export class TranscribeRecorder {
         this.finish()
       }
     }
-
-    this.timer = setTimeout(() => {
-      this.opts.onAutoStop?.()
-      void this.stop()
-    }, this.opts.maxSeconds * 1000)
+    this.frames.open((frame) => this.transmit(frame))
+    if (this.stopped) this.endStream()
   }
 
   private handleSamples(samples: Float32Array): void {
-    if (this.stopped || this.socket.readyState !== WebSocket.OPEN) return
+    if (this.stopped) return
     const pcm = floatTo16BitPcm(this.downsampler.process(samples))
-    for (const chunk of this.chunker.push(pcm)) this.sendAudio(chunk)
+    for (const chunk of this.chunker.push(pcm)) this.frames.push(chunk)
   }
 
-  private sendAudio(pcm: Uint8Array): void {
-    if (this.socket.readyState === WebSocket.OPEN)
+  private transmit(pcm: Uint8Array): void {
+    if (this.socket?.readyState === WebSocket.OPEN)
       this.socket.send(new Uint8Array(encodeAudioEvent(pcm)))
   }
 
@@ -246,7 +261,7 @@ export class TranscribeRecorder {
     if (this.timer) clearTimeout(this.timer)
     this.cleanupAudio()
     try {
-      this.socket.close()
+      this.socket?.close()
     } catch {
       // already closed
     }
@@ -258,23 +273,68 @@ export class TranscribeRecorder {
     this.stopped = true
     if (this.timer) clearTimeout(this.timer)
     this.cleanupAudio()
+    // With the socket still connecting, the held audio goes out when it opens.
+    if (this.socket) this.endStream()
+    return this.done
+  }
+
+  /** Sends what is left of the audio and the empty frame that asks for the final result. */
+  private endStream(): void {
     try {
       const rest = this.chunker.flush()
-      if (rest) this.sendAudio(rest)
-      this.sendAudio(new Uint8Array(0))
+      if (rest) this.frames.push(rest)
+      this.frames.push(new Uint8Array(0))
     } catch {
       // fall through to the timeout below
     }
     setTimeout(() => {
       try {
-        this.socket.close()
+        this.socket?.close()
       } catch {
         // already closed
       }
       this.finish()
     }, FINAL_WAIT_MS)
-    return this.done
   }
+}
+
+/** True when the capture worklet loaded; false sends capture through the script processor. */
+async function loadWorklet(ctx: AudioContext): Promise<boolean> {
+  if (typeof AudioWorkletNode === 'undefined' || !ctx.audioWorklet) return false
+  try {
+    await ctx.audioWorklet.addModule(WORKLET_URL)
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function connect(fetchUrl: () => Promise<string>): Promise<WebSocket> {
+  let url: string
+  try {
+    url = await fetchUrl()
+  } catch (err) {
+    if (err instanceof RecorderError) throw err
+    throw new RecorderError(
+      'url_failed',
+      (err as Error).message || 'Could not start transcription.',
+    )
+  }
+  return openTranscribeSocket(url)
+}
+
+let workletWarmed = false
+
+/**
+ * Fetches the capture worklet so the first tap on Speak finds it in the cache. It makes no
+ * AudioContext and opens no microphone, so it is safe before any gesture.
+ */
+export function warmRecorder(): void {
+  if (workletWarmed || typeof fetch === 'undefined') return
+  workletWarmed = true
+  fetch(WORKLET_URL).catch(() => {
+    workletWarmed = false
+  })
 }
 
 /** Opens the Transcribe socket, after checking the server sent an address that belongs to it. */
