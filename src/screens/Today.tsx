@@ -1,15 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { formatDay, localDay, startOfDay } from '../../shared/dates.ts'
-import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
+import type { LangCode } from '../../shared/languages.ts'
 import { missedSounds } from '../../shared/sounds.ts'
 import { countedProofs, isTypedProof, weekStart, wordsUsed } from '../../shared/proof.ts'
-import { EmptyState } from '../components/EmptyState.tsx'
 import { Notice } from '../components/Notice.tsx'
 import { PhraseSession } from '../components/PhraseSession.tsx'
 import { WeekDots } from '../components/WeekDots.tsx'
 import { ProofRun } from '../components/ProofRun.tsx'
 import { SoundDrill } from '../components/SoundDrill.tsx'
-import { StatusLine } from '../components/StatusLine.tsx'
 import type { PhraseRow } from '../../shared/types.ts'
 import { PhraseAudio, audioErrorMessage } from '../lib/audio.ts'
 import {
@@ -18,7 +16,6 @@ import {
   soundsTally,
   streakOf,
   type Feedback,
-  type PartsTally,
 } from '../lib/companion.ts'
 import type { DueCount } from '../lib/dueCount.ts'
 import {
@@ -206,6 +203,14 @@ function RunningStep({
   )
 }
 
+/** The line under the session button: loading, what is due, or what to do when nothing is. */
+function todayNote(stage: Stage, steps: number, planText: string): string {
+  if (stage === 'loading') return 'Loading your session'
+  if (stage !== 'ready') return ''
+  if (steps > 0) return planText
+  return 'Nothing is due yet. Say a sentence and what you miss comes back here.'
+}
+
 /** The count from the plan itself, for the moment before the app's count arrives. */
 function derivedDue(plan: readonly PlanItem[], saved: readonly PhraseRow[]): DueCount {
   const parts = plan.filter((i) => i.kind === 'part').length
@@ -220,11 +225,6 @@ function planSentence(count: DueCount, { saved }: Loaded, plan: readonly PlanIte
   ].filter(Boolean)
   const minutes = plural(minutesFor(plan) + (saved.length > 0 ? 3 : 0), 'minute')
   return `${count.total} due: ${parts.join(' and ')}. Today's session takes the most urgent, about ${minutes}.`
-}
-
-function tallyText(t: PartsTally): string {
-  if (t.total === 0) return 'No sounds yet. Say a phrase and the sounds it holds are counted here.'
-  return `${plural(t.total, 'sound')}: ${t.steady} steady, ${t.learning} learning, ${t.notHeard} not heard yet.`
 }
 
 /** The summary of a finished session: one labelled line each, with the proof one tap away. */
@@ -258,13 +258,11 @@ function Summary({ feedback, onProof }: { feedback: Feedback; onProof: () => voi
 
 interface Loaded {
   saved: PhraseRow[]
-  tally: PartsTally
   days: boolean[]
 }
 
 const EMPTY: Loaded = {
   saved: [],
-  tally: { total: 0, steady: 0, learning: 0, notHeard: 0 },
   days: [false, false, false, false, false, false, false],
 }
 
@@ -273,14 +271,15 @@ export function Today({
   lang,
   anonymous,
   onSignUp,
-  onTryIt,
+  onSpeak,
   due,
   onSessionEnd,
 }: {
   lang: LangCode
   anonymous: boolean
   onSignUp: () => void
-  onTryIt: () => void
+  /** Opens the Speak screen, where a sentence is said. */
+  onSpeak: () => void
   /** The count the app already read; null until it arrives. */
   due: DueCount | null
   /** A session finished, so the app reads the count again. */
@@ -304,7 +303,6 @@ export function Today({
   const startedAt = useRef(0)
   const done = useRef(0)
   const nextDue = useRef<NextDue>(null)
-  const label = LANGUAGES[lang].label
   const steps = plan.length + (loaded.saved.length > 0 ? 1 : 0)
 
   const summarise = useCallback(
@@ -337,12 +335,11 @@ export function Today({
     void (async () => {
       try {
         const now = new Date()
-        const [days, today, latest, items, every, saved] = await Promise.all([
+        const [days, today, latest, items, saved] = await Promise.all([
           store.finishedDays(),
           store.session(localDay(now)),
           store.recentProofs(lang, PROOFS_LOADED).then((rows) => countedProofs(rows)[0] ?? null),
           planSession(store, lang, now),
-          store.due(lang, new Date(now.getTime() + TEN_YEARS_MS), 500),
           anonymous
             ? Promise.resolve([] as PhraseRow[])
             : listPhrases({
@@ -358,7 +355,7 @@ export function Today({
         setProof(latest)
         setAsOf(now.getTime())
         setPlan(items)
-        setLoaded({ saved, tally: soundsTally(every), days: weekDots(days, now) })
+        setLoaded({ saved, days: weekDots(days, now) })
         setAgain(Boolean(today?.finished) && items.length + saved.length > 0)
         setStage(today?.finished ? 'finished' : 'ready')
         if (today?.finished) await summarise(latest)
@@ -445,48 +442,34 @@ export function Today({
   const planText = planSentence(due ?? derivedDue(plan, loaded.saved), loaded, plan)
   const running = stage === 'running'
 
+  const total = (due ?? derivedDue(plan, loaded.saved)).total
+  const nothingDue = stage === 'ready' && steps === 0
+  const note = todayNote(stage, steps, planText)
+
   return (
     <div>
       <section className="card today">
-        <h2>Today in {label}</h2>
-        <p className="today-streak">
-          <strong>{streak > 0 ? `${streak}-day streak.` : 'Start your streak today.'}</strong>{' '}
-          <span className="muted small">
-            A day counts when you finish the session, however short.
-          </span>
-        </p>
+        <h2>Today</h2>
         <WeekDots days={loaded.days} today={pageDate} />
-        <p className="muted small today-tally">
-          {stage === 'loading' ? '' : tallyText(loaded.tally)}
+        <p className="today-streak">
+          <strong>{streak > 0 ? `${streak}-day streak.` : 'Start your streak today.'}</strong>
         </p>
-        <StatusLine>{stage === 'loading' ? 'Loading your session' : ''}</StatusLine>
-        {anonymous && (
-          <p className="muted small kept-note">
-            Kept on this device.{' '}
-            <button className="link" onClick={onSignUp}>
-              Sign up to keep it
-            </button>
-            .
-          </p>
-        )}
-        {stage === 'ready' && (
+        {(stage === 'loading' || stage === 'ready') && (
           <>
-            <p className="muted">{planText}</p>
-            {steps > 0 ? (
-              <button className="btn primary" onClick={() => void start()}>
-                Start today&apos;s session
+            <button
+              className="btn primary wide"
+              disabled={stage !== 'ready' || steps === 0}
+              onClick={() => void start()}
+            >
+              Start today&apos;s session
+            </button>
+            <output className="muted today-plan" aria-live="polite">
+              {note}
+            </output>
+            {nothingDue && (
+              <button className="btn" onClick={onSpeak}>
+                Say a sentence
               </button>
-            ) : (
-              <EmptyState
-                title="No sounds are due"
-                action={
-                  <button className="btn primary" onClick={onTryIt}>
-                    Practice a phrase
-                  </button>
-                }
-              >
-                Say a phrase and check it. The sounds you miss come back here for review.
-              </EmptyState>
             )}
           </>
         )}
@@ -510,7 +493,7 @@ export function Today({
         {stage === 'finished' && again && (
           <p>
             <button className="btn primary" onClick={() => void start()}>
-              Review {(due ?? derivedDue(plan, loaded.saved)).total} due now
+              Review {total} due now
             </button>
           </p>
         )}
@@ -519,25 +502,32 @@ export function Today({
 
       {!running && (
         <section className="card proof-card">
-          <h2>Weekly proof</h2>
-          <p className="muted">
-            A short conversation with an AI partner, using your own phrases. It counts how many of
-            your words you used and saves that, so you can see your progress. One counts each week;
-            extra tries are practice.
-          </p>
-          <p className="proof-last">
-            {proof
-              ? `Last proof: ${proofHeadline(proof)} on ${formatDay(proof.created_at)}. Retest ${
-                  Date.parse(proof.retest_at) <= asOf
-                    ? 'is due now'
-                    : `on ${formatDay(proof.retest_at)}`
-                }.`
-              : 'No proof yet.'}
-          </p>
+          <div>
+            <h2>Weekly proof</h2>
+            <p className="muted small proof-status">
+              {proof
+                ? `${proofHeadline(proof)} on ${formatDay(proof.created_at)}. Retest ${
+                    Date.parse(proof.retest_at) <= asOf
+                      ? 'is due now'
+                      : `on ${formatDay(proof.retest_at)}`
+                  }.`
+                : 'No proof yet'}
+            </p>
+          </div>
           <button className="btn" onClick={openProof}>
             Take the proof
           </button>
         </section>
+      )}
+
+      {anonymous && !running && (
+        <p className="muted small kept-note">
+          Kept on this device.{' '}
+          <button className="link" onClick={onSignUp}>
+            Sign up to keep it
+          </button>
+          .
+        </p>
       )}
     </div>
   )

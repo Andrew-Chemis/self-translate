@@ -5,24 +5,20 @@ import { Skeleton } from './components/Skeleton.tsx'
 import { PrefsProvider } from './lib/prefs.tsx'
 import { TodayLinkProvider } from './lib/nav.tsx'
 import { Notice } from './components/Notice.tsx'
-import { PracticePanel } from './components/PracticePanel.tsx'
 import { backend, initBackend } from './lib/backend.ts'
 import { isResetPath } from './lib/account.ts'
 import { LEARN_KEY } from './lib/learnKey.ts'
 import { loadEnum, saveItem } from './lib/storage.ts'
 import type { DueCount } from './lib/dueCount.ts'
 import type { AuthMode } from './screens/Auth.tsx'
-import { TryIt } from './screens/TryIt.tsx'
+import { Speak } from './screens/Speak.tsx'
 
-// Signed-in and secondary screens load on first visit; Try it is the first paint.
+// Signed-in and secondary screens load on first visit; Speak is the first paint.
 const Account = lazy(() => import('./screens/Account.tsx').then((m) => ({ default: m.Account })))
 const Auth = lazy(() => import('./screens/Auth.tsx').then((m) => ({ default: m.Auth })))
 const Costs = lazy(() => import('./screens/Costs.tsx').then((m) => ({ default: m.Costs })))
 const History = lazy(() => import('./screens/History.tsx').then((m) => ({ default: m.History })))
 const Today = lazy(() => import('./screens/Today.tsx').then((m) => ({ default: m.Today })))
-const ProgressStrip = lazy(() =>
-  import('./components/ProgressStrip.tsx').then((m) => ({ default: m.ProgressStrip })),
-)
 const Privacy = lazy(() => import('./screens/Privacy.tsx').then((m) => ({ default: m.Privacy })))
 const ResetPassword = lazy(() =>
   import('./screens/ResetPassword.tsx').then((m) => ({ default: m.ResetPassword })),
@@ -100,22 +96,21 @@ const Sep = () => (
 function tabsFor(signedIn: boolean): Array<[Tab, string]> {
   return signedIn
     ? [
+        ['speak', 'Speak'],
         ['today', 'Today'],
-        ['try', 'Try it'],
-        ['practice', 'Practice'],
         ['history', 'History'],
         ['account', 'Account'],
       ]
     : [
+        ['speak', 'Speak'],
         ['today', 'Today'],
-        ['try', 'Try it'],
         ['account', 'Sign in'],
       ]
 }
 
-const landingTab = (due: number): Tab => (due > 0 ? 'today' : 'practice')
+const landingTab = (due: number): Tab => (due > 0 ? 'today' : 'speak')
 
-type Tab = 'practice' | 'today' | 'history' | 'try' | 'account' | 'privacy' | 'costs'
+type Tab = 'speak' | 'today' | 'history' | 'account' | 'privacy' | 'costs'
 type Session = { status: 'loading' } | { status: 'out' } | { status: 'in'; email: string }
 
 const LANG_KEY = 'self-translate.lang'
@@ -123,7 +118,7 @@ const LANG_KEY = 'self-translate.lang'
 export function App() {
   const [ready, setReady] = useState<'loading' | 'ready' | string>('loading')
   const [session, setSession] = useState<Session>({ status: 'loading' })
-  const [tab, setTab] = useState<Tab>('try')
+  const [tab, setTab] = useState<Tab>('speak')
   // Set by any move the learner makes, so a count that arrives late never takes them off their screen.
   const navigated = useRef(false)
   const navigate = useCallback((next: Tab) => {
@@ -135,7 +130,7 @@ export function App() {
   const [lang, setLang] = useState<LangCode>(() => loadEnum(LANG_KEY, isLangCode, 'ja'))
   const [authMode, setAuthMode] = useState<AuthMode>('sign-in')
   const [resetting, setResetting] = useState(() => isResetPath(window.location.pathname))
-  const [infoFrom, setInfoFrom] = useState<Tab>('try')
+  const [infoFrom, setInfoFrom] = useState<Tab>('speak')
   const [due, setDue] = useState<DueCount | null>(null)
   const dueTotal = due?.total ?? 0
   const [online, setOnline] = useState(() => navigator.onLine !== false)
@@ -145,7 +140,7 @@ export function App() {
     const email = data?.session?.user?.email
     if (data?.session) {
       setSession({ status: 'in', email: email ?? '' })
-      if (!navigated.current) setTab('practice')
+      if (!navigated.current) setTab('speak')
     } else {
       setSession({ status: 'out' })
       setDue(null)
@@ -217,7 +212,7 @@ export function App() {
   const signedIn = session.status === 'in'
   const goHome = () => {
     setResetting(false)
-    navigate(signedIn ? landingTab(dueTotal) : 'try')
+    navigate(signedIn ? landingTab(dueTotal) : 'speak')
     setHomeKey((k) => k + 1)
     window.scrollTo?.(0, 0)
   }
@@ -292,27 +287,13 @@ export function App() {
           <main id="main" tabIndex={-1}>
             <Suspense fallback={<Skeleton />}>
               {resetting && <ResetPassword onDone={finishReset} />}
-              {shown === 'practice' && signedIn && (
-                <>
-                  <section className="card">
-                    <ProgressStrip key={lang} lang={lang} onToday={() => navigate('today')} />
-                  </section>
-                  <PracticePanel
-                    key={homeKey}
-                    targetLang={lang}
-                    anonymous={false}
-                    title="Say a new sentence"
-                    backLabel="New sentence"
-                  />
-                </>
-              )}
               {shown === 'today' && (
                 <Today
                   key={`${lang}:${homeKey}`}
                   lang={lang}
                   anonymous={!signedIn}
                   onSignUp={goSignUp}
-                  onTryIt={() => navigate(signedIn ? 'practice' : 'try')}
+                  onSpeak={() => navigate('speak')}
                   due={due}
                   onSessionEnd={refreshDue}
                 />
@@ -321,14 +302,14 @@ export function App() {
                 <History
                   defaultLang={lang}
                   onToday={() => navigate('today')}
-                  onNewSentence={() => navigate('practice')}
+                  onNewSentence={() => navigate('speak')}
                 />
               )}
-              {shown === 'try' && (
-                <TryIt
+              {shown === 'speak' && (
+                <Speak
                   key={homeKey}
                   targetLang={lang}
-                  dueTotal={dueTotal}
+                  anonymous={!signedIn}
                   onToday={() => navigate('today')}
                   onSignUp={goSignUp}
                 />
@@ -344,7 +325,7 @@ export function App() {
                       void backend()
                         .auth.signOut()
                         .then(refreshSession)
-                        .then(() => navigate('try'))
+                        .then(() => navigate('speak'))
                     }}
                   />
                 ) : (

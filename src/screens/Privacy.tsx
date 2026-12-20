@@ -25,7 +25,7 @@ export function Privacy({ onBack }: { onBack: () => void }) {
         your browser and are gone when you close the page.
       </p>
       <p>
-        The few built-in examples on the Try it tab are generated once and stored for everyone; they
+        The few built-in samples on the Speak tab are generated once and stored for everyone; they
         are not tied to any account.
       </p>
       <p>

@@ -264,6 +264,16 @@ h3,
   outline: 3px solid var(--text);
   outline-offset: 2px;
 }
+.btn.tone.tone-outline {
+  background: var(--surface);
+  color: var(--t);
+}
+.btn.tone.tone-outline:hover:not(:disabled, [aria-disabled='true']),
+.btn.tone.tone-outline:active:not(:disabled, [aria-disabled='true']) {
+  background: var(--surface-2);
+  border-color: var(--t);
+  color: var(--t);
+}
 .btn.tone:disabled,
 .record.tone:disabled {
   opacity: 0.45;
@@ -967,8 +977,10 @@ table.costs td {
   margin-top: 4px;
 }
 .phrase-english {
-  font-size: 1.15rem;
-  margin: 0 0 8px;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 28px;
+  margin: 8px 0;
 }
 .mode-row {
   display: flex;
@@ -977,6 +989,25 @@ table.costs td {
   justify-content: space-between;
   gap: 8px;
   min-height: 44px;
+}
+.mode-left {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.back-chevron {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  margin-left: -10px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-m);
+  background: none;
+  color: var(--text);
+  cursor: pointer;
 }
 .result-side .buildup {
   margin-top: 12px;
@@ -1003,7 +1034,7 @@ table.costs td {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 8px 4px;
+  padding: 7px 4px;
   border: 0;
   background: none;
   color: inherit;
@@ -1149,6 +1180,7 @@ table.costs td {
   margin: 12px 0 0;
 }
 .attempt-actions .btn {
+  min-height: 56px;
   padding: 0 6px;
   min-width: 0;
 }
@@ -1238,25 +1270,9 @@ table.costs tr.total td {
     justify-self: start;
     text-align: left;
   }
-  .tryit {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    column-gap: 72px;
-    align-items: start;
-    margin-top: 40px;
-  }
-  .tryit-pick {
-    padding-top: 8px;
-  }
-  .tryit-intro .hero {
+  .practice .hero {
     font-size: 48px;
     line-height: 1.06;
-  }
-  .pair .target {
-    font-size: 44px;
-  }
-  .pair rt {
-    font-size: 15px;
   }
   .result {
     display: grid;
@@ -1320,62 +1336,11 @@ table.costs tr.total td {
   letter-spacing: -0.02em;
   margin: 8px 0 12px;
 }
-.tryit-pick > .segmented {
-  margin-top: 24px;
-}
-.pair {
-  margin: 16px 0 0;
-}
-.lbl {
-  margin: 0;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--muted);
-}
-.pair-english {
-  margin: 0 0 8px;
-  font-size: 18px;
-  font-weight: 600;
-}
-.pair-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-.play-sq {
-  width: 44px;
-  height: 44px;
-  flex: none;
-  display: grid;
-  place-items: center;
-  border: 0;
-  border-radius: var(--radius-m);
-  background: var(--brand);
-  color: var(--brand-text);
-  cursor: pointer;
-}
-.tryit-actions {
-  flex-wrap: nowrap;
-  margin-top: 16px;
-}
-.tryit-actions .primary {
-  flex: 1;
-}
-.caveat {
-  margin: 24px 0 8px;
-}
 .signup {
   margin: 0;
 }
 
 @media (max-width: 360px) {
-  .tryit-actions {
-    flex-wrap: wrap;
-  }
-  .tryit-actions .primary {
-    flex: 1 1 auto;
-  }
   .hero {
     font-size: 26px;
   }
@@ -1586,15 +1551,6 @@ table.costs tr.total td {
   min-height: 1.5em;
 }
 
-.mode-hint {
-  margin: 6px 0 0;
-  white-space: nowrap;
-}
-.loop-line {
-  margin: 4px 0 8px;
-  font-weight: 500;
-}
-
 .proof-head {
   display: flex;
   align-items: baseline;
@@ -1666,11 +1622,126 @@ table.costs tr.total td {
   border-radius: 50%;
   background: var(--brand);
 }
-.due-line {
-  min-height: 1.5em;
-  margin: 4px 0;
-}
 .today-note {
   min-height: 1.5em;
   margin: 4px 0;
+}
+
+/* The Speak screen: hero, one line, the record button, the typed field, then the samples. */
+.practice {
+  margin-top: 8px;
+}
+.practice .hero {
+  font-size: 30px;
+  line-height: 34px;
+  margin: 0 0 8px;
+  text-wrap: balance;
+}
+.speak-line {
+  margin: 0 0 16px;
+}
+.practice .recorder-row {
+  margin-top: 0;
+}
+.practice .status-line {
+  margin: 4px 0 0;
+  min-height: 24px;
+  line-height: 24px;
+}
+.practice .recorder .field {
+  margin: 8px 0 0;
+}
+.practice .counter {
+  display: block;
+  margin: 0;
+  line-height: 16px;
+  text-align: right;
+}
+.status-line.start {
+  text-align: left;
+}
+.status-line.tall {
+  min-height: 44px;
+  line-height: 24px;
+  display: flex;
+  align-items: center;
+}
+.status-link {
+  text-decoration: none;
+  font-size: inherit;
+}
+.practice .btn.translate {
+  min-height: 48px;
+  margin-top: 4px;
+}
+.samples {
+  margin-top: 24px;
+}
+.plain-label {
+  margin: 0 0 8px;
+  line-height: 20px;
+}
+.samples .levels {
+  display: flex;
+  width: 100%;
+}
+.samples .levels .seg {
+  flex: 1;
+}
+.samples .examples {
+  margin-top: 6px;
+}
+/* Shuffle and the sign-up line sit below the first screen. */
+.samples .row {
+  margin-top: 64px;
+}
+.example-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  text-align: left;
+}
+.example-en {
+  font-weight: 600;
+  line-height: 22px;
+}
+.example-target {
+  min-height: 20px;
+  line-height: 20px;
+}
+.practice textarea {
+  display: block;
+}
+
+/* Today: dots, one streak line, the session button, one note, then the weekly proof as a row. */
+.today .week {
+  margin: 8px 0 0;
+}
+.today-streak {
+  margin: 12px 0 8px;
+}
+.today-plan {
+  margin: 12px 0;
+  min-height: 1.5em;
+}
+.proof-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 24px;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-l);
+  background: var(--surface-2);
+}
+.proof-card h2 {
+  margin: 0;
+  font-size: 1rem;
+}
+.proof-card .btn {
+  flex: none;
+}
+.proof-status {
+  margin: 0;
 }

@@ -16,6 +16,7 @@ export function Recorder({
   aside,
   dock = false,
   dockOff = false,
+  statusClass = 'center',
   children,
 }: {
   label: string
@@ -30,6 +31,8 @@ export function Recorder({
   dock?: boolean
   /** Takes the dock away, such as while a text field is open. */
   dockOff?: boolean
+  /** Classes of the status line; centered by default. */
+  statusClass?: string
   /** The transcript slot. */
   children: React.ReactNode
 }) {
@@ -49,7 +52,7 @@ export function Recorder({
         </button>
         {aside}
       </div>
-      <StatusLine className="center">{status}</StatusLine>
+      <StatusLine className={statusClass}>{status}</StatusLine>
     </>
   )
   return (

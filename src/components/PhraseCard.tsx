@@ -1,14 +1,16 @@
 import { useEffect, useRef } from 'react'
 import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
 import type { Script } from '../lib/script.ts'
+import { BackChevron } from './BackChevron.tsx'
 import { Segmented } from './Segmented.tsx'
 
 export type PhraseMode = 'learn' | 'say'
 
 /**
- * One phrase, one card: the English sentence, a Learn | Say it switch (and the writing switch
- * where the language has readings), then the body. The mode row keeps its height in every mode
- * and language, so switching never moves the sentence under it.
+ * One phrase, one card: one top row (a back control when the card has somewhere to go back to,
+ * a Learn | Say it switch, and the writing switch where the language has readings), the English
+ * sentence, then the body. The row keeps its height in every mode and language, so switching
+ * never moves the sentence under it.
  */
 export function PhraseCard({
   english,
@@ -18,6 +20,7 @@ export function PhraseCard({
   script,
   onScript,
   scrollOnMount,
+  onBack,
   children,
 }: {
   english: string
@@ -28,6 +31,8 @@ export function PhraseCard({
   onScript: (script: Script) => void
   /** Bring the top of the card into view when it appears. */
   scrollOnMount?: boolean | undefined
+  /** Where the back chevron goes; without it the card has no back control. */
+  onBack?: (() => void) | undefined
   children: React.ReactNode
 }) {
   const card = useRef<HTMLElement | null>(null)
@@ -41,20 +46,20 @@ export function PhraseCard({
 
   return (
     <section className="card phrase" aria-label="Phrase" ref={card}>
-      <p className="phrase-english" lang="en">
-        {english}
-      </p>
       <div className="mode-row">
-        <Segmented
-          label="Mode"
-          className="compact"
-          value={mode}
-          onSelect={onMode}
-          options={[
-            { value: 'learn', label: 'Learn' },
-            { value: 'say', label: 'Say it', name: `Say it in ${lang.label}` },
-          ]}
-        />
+        <div className="mode-left">
+          {onBack && <BackChevron onBack={onBack} />}
+          <Segmented
+            label="Mode"
+            className="compact"
+            value={mode}
+            onSelect={onMode}
+            options={[
+              { value: 'learn', label: 'Learn' },
+              { value: 'say', label: 'Say it', name: `Say it in ${lang.label}` },
+            ]}
+          />
+        </div>
         {mode === 'learn' && lang.hasReadings && (
           <Segmented
             label="Writing"
@@ -69,10 +74,8 @@ export function PhraseCard({
           />
         )}
       </div>
-      <p className="muted small mode-hint">
-        {mode === 'learn'
-          ? 'Say it tests you from the English.'
-          : 'Learn plays it and shows the words.'}
+      <p className="phrase-english" lang="en">
+        {english}
       </p>
       {children}
     </section>

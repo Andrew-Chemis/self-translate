@@ -1,10 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import {
-  LANGUAGES,
-  MAX_ENGLISH_CHARS,
-  MAX_RECORD_SECONDS,
-  type LangCode,
-} from '../../shared/languages.ts'
+import { LANGUAGES, MAX_ENGLISH_CHARS, type LangCode } from '../../shared/languages.ts'
 import type { PhraseResult } from '../../shared/types.ts'
 import { createPhrase, retryAudio } from '../lib/api.ts'
 import {
@@ -61,10 +56,12 @@ function ResultView({
   result,
   anonymous,
   onResult,
+  onBack,
 }: {
   result: PhraseResult
   anonymous: boolean
   onResult: (next: PhraseResult) => void
+  onBack: () => void
 }) {
   const [retrying, setRetrying] = useState(false)
   const [retryError, setRetryError] = useState('')
@@ -96,6 +93,7 @@ function ResultView({
         }
         getAudio={() => Promise.resolve(result.audio_mp3)}
         focusOnMount
+        onBack={onBack}
         anonymous={anonymous}
         practiceId={result.saved && result.id ? result.id : undefined}
         footer={result.saved && result.id ? <SavedControls id={result.id} /> : null}
@@ -110,24 +108,34 @@ function recordAriaLabel(phase: TranscribePhase, targetLang: LangCode): string |
   return `Speak: record a sentence to translate into ${LANGUAGES[targetLang].label}`
 }
 
-function recordStatus(phase: TranscribePhase, secondsLeft: number): string {
+function recordStatus(
+  phase: TranscribePhase,
+  secondsLeft: number,
+  idle: React.ReactNode,
+): React.ReactNode {
   if (phase === 'recording') return `Listening · ${secondsLeft}s left`
-  return phase === 'idle' ? `Up to ${MAX_RECORD_SECONDS} seconds, or type below.` : ''
+  return phase === 'idle' ? idle : ''
 }
 
 export function PracticePanel({
   targetLang,
   anonymous,
   onSignUp,
-  title,
-  backLabel,
+  intro,
+  idleStatus,
+  statusClass,
+  below,
 }: {
   targetLang: LangCode
   anonymous: boolean
   onSignUp?: () => void
-  title?: string
-  /** With a label, a finished translation replaces the composer and this button brings it back. */
-  backLabel?: string
+  /** The heading and one line above the record button. */
+  intro?: React.ReactNode
+  /** The status line while nothing is recording; it is always mounted. */
+  idleStatus: React.ReactNode
+  statusClass?: string
+  /** Under the composer, such as the samples; hidden while a translation is open. */
+  below?: React.ReactNode
 }) {
   const [text, setText] = useState('')
   const {
@@ -223,18 +231,20 @@ export function PracticePanel({
   const busy = phase !== 'idle'
   const label = LABEL[phase] ?? 'Speak'
 
-  const collapsed = backLabel !== undefined && result !== null && !busy
+  // A finished translation replaces the composer; the back chevron on its card brings it back.
+  const collapsed = result !== null && !busy
 
   const composer = (
     <section className="card practice">
-      {title && <h2>{title}</h2>}
+      {intro}
       <Recorder
         recording={phase === 'recording'}
         disabled={phase !== 'idle' && phase !== 'recording'}
         onClick={phase === 'recording' ? stopRecording : startRecording}
         ariaLabel={recordAriaLabel(phase, targetLang)}
         label={label}
-        status={recordStatus(phase, secondsLeft)}
+        status={recordStatus(phase, secondsLeft, idleStatus)}
+        statusClass={statusClass ?? 'center'}
       >
         <label className="field">
           <span>English</span>
@@ -257,7 +267,7 @@ export function PracticePanel({
       </Recorder>
       <button
         ref={translateButton}
-        className="btn primary wide"
+        className="btn primary wide translate"
         disabled={!canTranslate(text, targetLang, last, busy)}
         onClick={() => void submit(text)}
       >
@@ -279,15 +289,8 @@ export function PracticePanel({
 
   return (
     <div>
-      {collapsed ? (
-        <p>
-          <button className="btn small" onClick={() => setTranslated(null)}>
-            {`< ${backLabel}`}
-          </button>
-        </p>
-      ) : (
-        composer
-      )}
+      {collapsed ? null : composer}
+      {collapsed || phase === 'working' ? null : below}
       {phase === 'working' && <Skeleton lines={4} reserve="22rem" />}
 
       {result && (
@@ -295,6 +298,7 @@ export function PracticePanel({
           result={result}
           anonymous={anonymous}
           onResult={(next) => setTranslated((t) => replaceResult(t, next))}
+          onBack={() => setTranslated(null)}
         />
       )}
     </div>

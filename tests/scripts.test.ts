@@ -120,7 +120,7 @@ describe('hackathon rules', () => {
     expect(checkReadme('# Nothing').problems.length).toBeGreaterThanOrEqual(5)
   })
 
-  it('passes the real app: anonymous POSTs to every Try it route are not 401', async () => {
+  it('passes the real app: anonymous POSTs to every Speak route are not 401', async () => {
     expect(await checkAnonymousAccess()).toEqual([])
   })
 })

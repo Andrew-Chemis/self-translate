@@ -36,13 +36,15 @@ interface PhraseSessionProps {
   /** Scroll to the sentence and focus it when the result appears. */
   focusOnMount?: boolean | undefined
   footer?: React.ReactNode
-  /** True on Try it and for a signed-out visitor: the attempt check stores nothing. */
+  /** True on a sample and for a signed-out visitor: the attempt check stores nothing. */
   anonymous?: boolean
   /** Review opens each phrase on Say it. */
   initialMode?: PhraseMode
   /** In Review the docked bar grades the phrase, so Say it only suggests a grade. */
   reviewMode?: boolean
   onSayItGraded?: (grade: SayItGrade) => void
+  /** Shows the card's back chevron, which returns to the composer or the sample list. */
+  onBack?: () => void
 }
 
 /** One phrase: the result card plus the repeat-and-compare recorder, sharing one audio player. */
@@ -59,6 +61,7 @@ export function PhraseSession(props: PhraseSessionProps) {
     onSayItGraded,
     english,
     focusOnMount,
+    onBack,
     ...card
   } = props
   const { speed, script, setSpeed, setScript } = usePrefs()
@@ -214,6 +217,7 @@ export function PhraseSession(props: PhraseSessionProps) {
       script={script}
       onScript={setScript}
       scrollOnMount={focusOnMount}
+      onBack={onBack}
     >
       {mode === 'say' ? (
         <SayIt

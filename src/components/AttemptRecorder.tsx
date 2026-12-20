@@ -77,18 +77,21 @@ function playToEnd(el: HTMLAudioElement, src: string): Promise<void> {
   })
 }
 
-function statusText(
-  state: State,
-  comparing: 'off' | 'attempt' | 'target',
-  checking: boolean,
-  outcome: string,
-  buildCue: string,
-): string {
-  if (state === 'recording') return `Recording · up to ${MAX_RECORD_SECONDS} seconds`
-  if (comparing === 'attempt') return 'Playing your recording'
-  if (comparing === 'target') return 'Playing the target'
-  if (checking) return 'Checking what you said'
-  return buildCue || outcome
+function statusText(s: {
+  state: State
+  starting: boolean
+  comparing: 'off' | 'attempt' | 'target'
+  checking: boolean
+  outcome: string
+  buildCue: string
+}): string {
+  if (s.starting) return 'Starting the microphone'
+  if (s.state === 'recording') return `Recording · up to ${MAX_RECORD_SECONDS} seconds`
+  if (s.comparing === 'attempt') return 'Playing your recording'
+  if (s.comparing === 'target') return 'Playing the target'
+  if (s.checking) return 'Checking what you said'
+  if (s.buildCue || s.outcome) return s.buildCue || s.outcome
+  return s.state === 'recorded' ? 'Recorded. Compare it, or check it.' : 'Say it after the voice.'
 }
 
 /** The one-line result for the status line: how many words were heard and which were not. */
@@ -133,6 +136,7 @@ export function AttemptRecorder({
   }
 }) {
   const [state, setState] = useState<State>('idle')
+  const [starting, setStarting] = useState(false)
   const [error, setError] = useState('')
   const [url, setUrl] = useState<string | null>(null)
   const blobRef = useRef<Blob | null>(null)
@@ -184,6 +188,8 @@ export function AttemptRecorder({
       setError('This browser cannot record your attempt.')
       return
     }
+    // The tap shows at once; the microphone can take a moment, and the recording starts when it is ready.
+    setStarting(true)
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
       streamRef.current = stream
@@ -204,9 +210,11 @@ export function AttemptRecorder({
       recorderRef.current = recorder
       recorder.start()
       setState('recording')
+      setStarting(false)
       timerRef.current = setTimeout(stop, MAX_RECORD_SECONDS * 1000)
     } catch (err) {
       setError(micError(err).message)
+      setStarting(false)
       setState('idle')
     }
   }
@@ -286,32 +294,35 @@ export function AttemptRecorder({
   }, [heard, check?.target.natural])
 
   const outcome = heard.status === 'done' ? outcomeLine(heard.match) : ''
-  const status = statusText(
+  const status = statusText({
     state,
+    starting,
     comparing,
-    heard.status === 'checking',
+    checking: heard.status === 'checking',
     outcome,
-    state === 'idle' || state === 'recorded' ? buildCue : '',
-  )
+    buildCue: state === 'idle' || state === 'recorded' ? buildCue : '',
+  })
 
   return (
     <div className="attempt">
-      <h2>Your turn</h2>
-      <p className="muted small">Repeat it out loud, then listen back next to the target.</p>
+      <h2 className="sr-only">Your turn</h2>
       <Dock label="Record yourself" docked={dock}>
         <div className="attempt-actions">
-          {state !== 'recording' ? (
-            <button
-              className={
-                state === 'recorded' ? 'btn tone tone-record' : 'btn tone tone-record span-all'
-              }
-              onClick={() => void start()}
-            >
-              {state === 'recorded' ? 'Record again' : 'Record yourself'}
-            </button>
-          ) : (
+          {state === 'recording' ? (
             <button className="btn tone tone-record live span-all" onClick={stop}>
               Stop
+            </button>
+          ) : (
+            <button
+              className={
+                state === 'recorded'
+                  ? 'btn tone tone-record tone-outline'
+                  : 'btn tone tone-record span-all'
+              }
+              aria-disabled={starting}
+              onClick={() => !starting && void start()}
+            >
+              {state === 'recorded' ? 'Record again' : 'Record yourself'}
             </button>
           )}
           {state === 'recorded' && (
@@ -344,7 +355,7 @@ export function AttemptRecorder({
             </>
           )}
         </div>
-        <StatusLine>{status}</StatusLine>
+        <StatusLine className="center">{status}</StatusLine>
       </Dock>
       {error && <Notice kind="error">{error}</Notice>}
       <div aria-live="polite">

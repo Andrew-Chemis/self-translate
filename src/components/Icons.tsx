@@ -35,14 +35,6 @@ export function NearIcon() {
   )
 }
 
-export function PlayIcon() {
-  return (
-    <svg viewBox="0 0 14 14" width="16" height="16" focusable="false" aria-hidden="true">
-      <path d="M3 1.5v11l9-5.5z" fill="currentColor" />
-    </svg>
-  )
-}
-
 export function MicIcon() {
   return (
     <svg viewBox="0 0 20 20" width="20" height="20" focusable="false" aria-hidden="true">
@@ -67,5 +59,29 @@ export function PlayingBars() {
       <i />
       <i />
     </span>
+  )
+}
+
+const chevron = {
+  viewBox: '0 0 24 24',
+  width: 22,
+  height: 22,
+  focusable: false,
+  'aria-hidden': true,
+}
+
+export function ChevronLeft() {
+  return (
+    <svg {...chevron}>
+      <path d="M15 6l-6 6 6 6" {...stroke} />
+    </svg>
+  )
+}
+
+export function ChevronRight() {
+  return (
+    <svg {...chevron} width={20} height={20}>
+      <path d="M9 6l6 6-6 6" {...stroke} />
+    </svg>
   )
 }

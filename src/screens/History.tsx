@@ -256,7 +256,7 @@ export function History({
   defaultLang: LangCode
   /** Opens Today, where due sentences and sounds are reviewed together. */
   onToday: () => void
-  /** Opens the Practice screen, where a new sentence is said. */
+  /** Opens the Speak screen, where a new sentence is said. */
   onNewSentence: () => void
 }) {
   const list = useHistoryList(defaultLang)
@@ -300,7 +300,7 @@ export function History({
         </div>
         {nothingSaved ? (
           <EmptyState title="Nothing saved yet." action={newSentence}>
-            Practice a phrase and it will show up here.
+            Say a sentence and it will show up here.
           </EmptyState>
         ) : (
           <HistoryFilters list={list} />

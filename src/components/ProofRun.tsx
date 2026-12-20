@@ -293,15 +293,17 @@ export function ProofRun({
       {phase === 'loading' && <p className="muted">Loading your phrases.</p>}
       {phase === 'empty' && (
         <p className="muted">
-          A proof uses your own phrases. Open a phrase on Try it or translate a sentence first, then
-          come back.
+          A proof uses your own phrases. Open a sample or say a sentence on Speak first, then come
+          back.
         </p>
       )}
       {(phase === 'ready' || phase === 'running') && (
         <>
           <p className="muted small">
-            {total} turns in {l.label} with words from your phrases. Each reply is saved as it ends;
-            the recording is not kept. One proof counts each week; extra tries are practice.
+            A short conversation with an AI partner, {total} turns in {l.label}, using words from
+            your own phrases. It counts how many of your words you used, so you can see your
+            progress. Each reply is saved as it ends; the recording is not kept. One proof counts
+            each week; extra tries are practice.
           </p>
           <ProofControls
             ready={phase === 'ready'}

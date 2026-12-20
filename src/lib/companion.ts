@@ -104,7 +104,7 @@ export function sessionFeedback(input: FeedbackInput): Feedback {
   const fails = worst
     ? `${capital(name(worst[0]))} was not heard ${worst[1]} ${worst[1] === 1 ? 'time' : 'times'} in this session.`
     : 'nothing.'
-  let next = 'practice a new phrase on Try it.'
+  let next = 'say a new sentence on Speak.'
   if (proofToDo) next = "this week's proof is waiting."
   else if (nextDue)
     next = `${capital(name(nextDue.partId))} comes back ${describeDue(nextDue.at, now)}.`

@@ -80,7 +80,7 @@ describe('sessionFeedback', () => {
 
   it('falls back to a new phrase when nothing is scheduled', () => {
     const f = sessionFeedback({ attempts: [], name, nextDue: null, proofToDo: false, now })
-    expect(f.next).toBe('practice a new phrase on Try it.')
+    expect(f.next).toBe('say a new sentence on Speak.')
   })
 })
 
