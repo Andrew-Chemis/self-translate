@@ -149,6 +149,10 @@ describe('Try it', () => {
       await e.page.locator('.sentence.target[lang^="ja"]').waitFor()
       assert.equal(await e.page.locator('.sentence.target').innerText(), japanese)
       assert.deepEqual(e.state.phrasesCalls, ['ja', 'es'], 'switching back makes no new call')
+
+      await e.page.getByRole('radio', { name: 'Italian' }).click()
+      await e.page.locator('.sentence.target[lang^="it"]').waitFor()
+      assert.deepEqual(e.state.phrasesCalls, ['ja', 'es', 'it'])
     } finally {
       await e.close()
     }

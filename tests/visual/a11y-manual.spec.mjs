@@ -7,7 +7,7 @@ import {
   noMotion,
   reflow,
   skipLink,
-  spanishTags,
+  latinTags,
   structure,
   targetSize,
   textSpacing,
@@ -56,17 +56,22 @@ describe('accessibility (criteria checked by hand, see docs/accessibility.md)', 
     })
   }
 
-  it('a Spanish card tags its target text lang="es"', async () => {
-    const e = await makeEnv({ browser, scheme: 'light', w: 390, h: 844 })
-    try {
-      await e.go('/')
-      await e.page.getByRole('radio', { name: 'Spanish' }).click()
-      await openExample(e)
-      assert.deepEqual(await spanishTags(e.page), [])
-      await e.page.getByRole('tab', { name: 'Words' }).click()
-      assert.deepEqual(await spanishTags(e.page), [])
-    } finally {
-      await e.close()
-    }
-  })
+  for (const [name, tag] of [
+    ['Spanish', 'es'],
+    ['Italian', 'it'],
+  ]) {
+    it(`a ${name} card tags its target text lang="${tag}"`, async () => {
+      const e = await makeEnv({ browser, scheme: 'light', w: 390, h: 844 })
+      try {
+        await e.go('/')
+        await e.page.getByRole('radio', { name }).click()
+        await openExample(e)
+        assert.deepEqual(await latinTags(e.page, tag), [])
+        await e.page.getByRole('tab', { name: 'Words' }).click()
+        assert.deepEqual(await latinTags(e.page, tag), [])
+      } finally {
+        await e.close()
+      }
+    })
+  }
 })

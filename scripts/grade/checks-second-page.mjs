@@ -93,25 +93,32 @@ async function langRecord(page) {
   )
 }
 
-/** H15, Spanish half: the sentence element carries lang="es". Mock layer only, since it opens a second example. */
-export async function spanishLang(ctx) {
+/** H15, Spanish and Italian half: the sentence element carries the language tag. Mock layer only, since it opens another example. */
+export async function latinLang(ctx) {
   if (!ctx.mocks) return []
   const e = await openEnv(ctx)
   try {
-    await e.go('/')
-    await e.page.getByRole('radio', { name: 'Spanish' }).click()
-    await e.page.locator('.example-btn').first().click()
-    await e.page.waitForSelector(RESULT)
-    const lang = await e.page.locator('.sentence.target').first().getAttribute('lang')
-    return [
-      rec(
-        'H15',
-        /^es/i.test(lang ?? '') ? 'PASS' : 'WARN',
-        `Spanish sentence lang="${lang ?? ''}"`,
-        'target-language text carries lang="es"',
-        'Spanish half',
-      ),
-    ]
+    const records = []
+    for (const [name, tag] of [
+      ['Spanish', 'es'],
+      ['Italian', 'it'],
+    ]) {
+      await e.go('/')
+      await e.page.getByRole('radio', { name }).click()
+      await e.page.locator('.example-btn').first().click()
+      await e.page.waitForSelector(RESULT)
+      const lang = await e.page.locator('.sentence.target').first().getAttribute('lang')
+      records.push(
+        rec(
+          'H15',
+          new RegExp(`^${tag}`, 'i').test(lang ?? '') ? 'PASS' : 'WARN',
+          `${name} sentence lang="${lang ?? ''}"`,
+          `target-language text carries lang="${tag}"`,
+          `${name} half`,
+        ),
+      )
+    }
+    return records
   } finally {
     await e.close()
   }

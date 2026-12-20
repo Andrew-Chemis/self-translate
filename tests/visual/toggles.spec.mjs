@@ -17,7 +17,7 @@ const PUNCTUATION = /^[\p{P}\p{S}\s]+$/u
 /** What the card must show for a result, written out here and not taken from the app. */
 function expected(result, lang, script) {
   const tag = LANGUAGES[lang].bcp47
-  if (lang === 'es' || script === 'kanji') return { lang: tag, text: result.natural }
+  if (!LANGUAGES[lang].hasReadings || script === 'kanji') return { lang: tag, text: result.natural }
   const word = (g) => (script === 'kana' ? g.reading || g.word : g.romaji || g.reading || g.word)
   let text = ''
   result.gloss.forEach((g, i) => {
@@ -62,7 +62,7 @@ function matrix(name, { open, calls, extra }) {
       await settle(e.page)
     }
     const setLang = async (lang) => {
-      await pick(lang === 'ja' ? 'Japanese' : 'Spanish')
+      await pick(LANGUAGES[lang].label)
       state.lang = lang
       await e.page.locator(`.sentence.target[lang^="${lang}"]`).waitFor()
     }
@@ -112,15 +112,20 @@ function matrix(name, { open, calls, extra }) {
       await pick('Slow')
       await assertCard('spanish slow')
       await pick('Normal')
+      await setLang('it')
+      await assertCard('italian')
+      assert.equal(await radio(e.page, 'Kana').count(), 0, 'no writing switch for Italian')
+      assert.deepEqual(calls(e), ['ja', 'es', 'it'])
       await setLang('ja')
       assert.equal(state.script, 'romaji')
       await assertCard('japanese again, in the script chosen before')
-      assert.deepEqual(calls(e), ['ja', 'es'], 'both languages are cached')
+      assert.deepEqual(calls(e), ['ja', 'es', 'it'], 'all languages are cached')
       await setScript('kana')
       await setLang('es')
+      await setLang('it')
       await setLang('ja')
       await assertCard('kana survives a round trip')
-      assert.deepEqual(calls(e), ['ja', 'es'])
+      assert.deepEqual(calls(e), ['ja', 'es', 'it'])
       extra?.(e)
     })
   })

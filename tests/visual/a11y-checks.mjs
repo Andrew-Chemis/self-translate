@@ -153,12 +153,12 @@ export const japaneseTags = (page) =>
     return bad
   })
 
-/** 3.1.2: the target-language text of a Spanish card is tagged es. */
-export const spanishTags = (page) =>
-  page.evaluate(() => {
+/** 3.1.2: the target-language text of a Spanish or Italian card is tagged with its language. */
+export const latinTags = (page, want) =>
+  page.evaluate((prefix) => {
     const els = document.querySelectorAll('.sentence, .chunk-target, .gloss-word')
     if (els.length === 0) return ['no target text found']
     return [...els]
-      .filter((el) => !(el.closest('[lang]')?.getAttribute('lang') ?? '').startsWith('es'))
-      .map((el) => `${el.className} is not lang="es"`)
-  })
+      .filter((el) => !(el.closest('[lang]')?.getAttribute('lang') ?? '').startsWith(prefix))
+      .map((el) => `${el.className} is not lang="${prefix}"`)
+  }, want)

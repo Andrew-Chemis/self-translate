@@ -755,8 +755,12 @@ table.costs td {
 .segmented.compact .seg {
   padding: 0 10px;
 }
+.lang-toggle {
+  flex: none;
+  flex-wrap: nowrap;
+}
 .lang-toggle .seg {
-  padding: 0 12px;
+  padding: 0 9px;
 }
 .script-toggle {
   margin: 8px 0 0;
@@ -1228,6 +1232,11 @@ table.costs tr.total td {
   .segmented.compact .seg,
   .lang-toggle .seg {
     padding: 0 8px;
+  }
+  /* Three languages share the header row with the title down to 320 px. */
+  .lang-toggle .seg {
+    padding: 0 5px;
+    font-size: 14px;
   }
 }
 

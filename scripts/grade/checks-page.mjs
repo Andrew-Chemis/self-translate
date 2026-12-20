@@ -11,7 +11,7 @@ import {
   gracefulFailure,
   hostileInput,
   secondFetchTier,
-  spanishLang,
+  latinLang,
   thumbReach,
 } from './checks-second-page.mjs'
 
@@ -571,7 +571,7 @@ export async function browserTier({ base, mocked, live, voice, deadline, playwri
       step(['H8'], deadline, () => hostileInput(ctx)),
       step(['H9'], deadline, () => thumbReach(ctx)),
       step(['H7'], deadline, () => emptyStates(ctx)),
-      step(['H15'], deadline, () => spanishLang(ctx)),
+      step(['H15'], deadline, () => latinLang(ctx)),
     ])
     out.push(...second.flat())
     out.push(...(await step(['E1', 'E4', 'E5'], deadline, () => accessibility(ctx))))

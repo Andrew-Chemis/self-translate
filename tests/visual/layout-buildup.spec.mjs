@@ -84,23 +84,28 @@ describe('Build up', () => {
   })
 })
 
-describe('Spanish card', () => {
-  it('keeps the mode row height when there is no script toggle', async () => {
-    const e = await makeEnv({ browser, ...MOBILE })
-    try {
-      await openExample(e)
-      const ja = await e.rect('.mode-row')
-      await e.page.getByRole('radio', { name: 'Spanish' }).click()
-      await e.page.waitForSelector('.phrase .result .playbar')
-      await settle(e.page)
-      const es = await e.rect('.mode-row')
-      assert.equal(es.h, ja.h)
-      await shot(e, 'card-spanish')
-    } finally {
-      await e.close()
-    }
+for (const [name, slug] of [
+  ['Spanish', 'spanish'],
+  ['Italian', 'italian'],
+]) {
+  describe(`${name} card`, () => {
+    it('keeps the mode row height when there is no script toggle', async () => {
+      const e = await makeEnv({ browser, ...MOBILE })
+      try {
+        await openExample(e)
+        const ja = await e.rect('.mode-row')
+        await e.page.getByRole('radio', { name }).click()
+        await e.page.waitForSelector('.phrase .result .playbar')
+        await settle(e.page)
+        const latin = await e.rect('.mode-row')
+        assert.equal(latin.h, ja.h)
+        await shot(e, `card-${slug}`)
+      } finally {
+        await e.close()
+      }
+    })
   })
-})
+}
 
 describe('layout helpers', () => {
   it('compares boxes by value', () => assert.ok(same({ a: 1 }, { a: 1 })))

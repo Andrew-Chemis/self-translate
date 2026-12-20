@@ -209,7 +209,7 @@ function BackToExamples({ onBack }: { onBack: () => void }) {
   )
 }
 
-/** One English sentence and its Japanese or Spanish, as static text; the button opens the cached example. */
+/** One English sentence and its Japanese, Spanish or Italian text, as static text; the button opens the cached example. */
 function WorkedPair({
   targetLang,
   onPlay,
