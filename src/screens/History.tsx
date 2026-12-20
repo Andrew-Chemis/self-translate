@@ -5,7 +5,6 @@ import { formatDay } from '../../shared/dates.ts'
 import { MachineNote } from '../components/MachineNote.tsx'
 import { PhraseSession } from '../components/PhraseSession.tsx'
 import { PracticeControls } from '../components/PracticeControls.tsx'
-import { Segmented } from '../components/Segmented.tsx'
 import { Skeleton } from '../components/Skeleton.tsx'
 import { PhraseAudio, audioErrorMessage } from '../lib/audio.ts'
 import { usePrefs } from '../lib/prefs.tsx'
@@ -18,7 +17,7 @@ import {
   searchPhrases,
 } from '../lib/phrases.ts'
 import { MASTERY_LABEL, isDue, masteryState } from '../lib/review.ts'
-import { buildSentence, scriptLang, sentenceParts, type Script } from '../lib/script.ts'
+import { buildSentence, scriptLang, sentenceParts } from '../lib/script.ts'
 import { playInMode } from '../lib/speed.ts'
 import { EmptyState } from '../components/EmptyState.tsx'
 import { Ruby } from '../components/Ruby.tsx'
@@ -177,20 +176,18 @@ function Detail({
 }
 
 /** The saved phrases, paged from the database under the language and practice-again filters. */
-function useHistoryList(defaultLang: LangCode) {
+function useHistoryList(lang: LangCode) {
   const [rows, setRows] = useState<PhraseRow[] | null>(null)
   const [hasMore, setHasMore] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
   const [error, setError] = useState('')
   const [query, setQuery] = useState('')
   const [practiceAgainOnly, setPracticeAgainOnlyState] = useState(false)
-  const [lang, setLangState] = useState<LangCode | 'all'>(defaultLang)
 
-  // The header language is the default filter, and follows it when it changes.
-  const [seenDefault, setSeenDefault] = useState(defaultLang)
-  if (seenDefault !== defaultLang) {
-    setSeenDefault(defaultLang)
-    setLangState(defaultLang)
+  // The header language is the filter; a change starts the list over.
+  const [seenLang, setSeenLang] = useState(lang)
+  if (seenLang !== lang) {
+    setSeenLang(lang)
     setRows(null)
   }
 
@@ -246,11 +243,6 @@ function useHistoryList(defaultLang: LangCode) {
       setRows(null)
       setPracticeAgainOnlyState(value)
     },
-    lang,
-    setLang: (value: LangCode | 'all') => {
-      setRows(null)
-      setLangState(value)
-    },
     replaceRow,
     removeRow,
   }
@@ -268,10 +260,9 @@ export function History({
   onNewSentence: () => void
 }) {
   const list = useHistoryList(defaultLang)
-  const { rows, shown, lang, setError, replaceRow } = list
+  const { rows, shown, setError, replaceRow } = list
   const [openId, setOpenId] = useState<string | null>(null)
   const [now] = useState(() => new Date())
-  const { script, setScript } = usePrefs()
 
   const opened = openId === null ? undefined : rows?.find((r) => r.id === openId)
   if (opened) {
@@ -312,7 +303,7 @@ export function History({
             Practice a phrase and it will show up here.
           </EmptyState>
         ) : (
-          <HistoryFilters list={list} lang={lang} script={script} setScript={setScript} />
+          <HistoryFilters list={list} />
         )}
       </section>
 
@@ -352,17 +343,7 @@ function emptyMessage(nothingLoaded: boolean): string {
   return nothingLoaded ? 'No phrases match these filters.' : 'No loaded phrases match your search.'
 }
 
-function HistoryFilters({
-  list,
-  lang,
-  script,
-  setScript,
-}: {
-  list: ReturnType<typeof useHistoryList>
-  lang: LangCode | 'all'
-  script: Script
-  setScript: (script: Script) => void
-}) {
+function HistoryFilters({ list }: { list: ReturnType<typeof useHistoryList> }) {
   return (
     <>
       <label className="field">
@@ -378,31 +359,7 @@ function HistoryFilters({
           />
           Practice again only
         </label>
-        <label className="field inline">
-          <span>Language</span>
-          <select value={lang} onChange={(e) => list.setLang(e.target.value as LangCode | 'all')}>
-            <option value="all">All</option>
-            {Object.values(LANGUAGES).map((l) => (
-              <option key={l.code} value={l.code}>
-                {l.label}
-              </option>
-            ))}
-          </select>
-        </label>
       </div>
-      {(lang === 'all' || LANGUAGES[lang].hasReadings) && (
-        <Segmented
-          label="Writing"
-          className="script-toggle"
-          value={script}
-          onSelect={setScript}
-          options={[
-            { value: 'kanji', label: '漢字', lang: 'ja', name: 'Kanji' },
-            { value: 'kana', label: 'かな', lang: 'ja', name: 'Kana' },
-            { value: 'romaji', label: 'abc', name: 'Romaji' },
-          ]}
-        />
-      )}
     </>
   )
 }
