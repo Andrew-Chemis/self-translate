@@ -48,16 +48,43 @@ export function normalizeKana(text: string): string {
   return stripPunctuation(katakanaToHiragana(text.normalize('NFKC'))).toLowerCase()
 }
 
-/** Spanish and Italian words: lowercase, accents and punctuation removed, split on spaces; an apostrophe joins (dov'è is dove). */
-export function latinWords(text: string): string[] {
+/**
+ * Spanish and Italian words with their accents: lowercase, punctuation removed, split on spaces and
+ * at an apostrophe, so the elided dov'è is the two words dov and è. Target and heard text go through
+ * this one function.
+ */
+export function latinTokens(text: string): string[] {
   return text
-    .normalize('NFD')
-    .replace(/\p{M}/gu, '')
+    .normalize('NFC')
     .toLowerCase()
-    .replace(/['\u2019]/g, '')
-    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .replace(/[^\p{L}\p{N}\p{M}\s]/gu, ' ')
     .split(/\s+/)
     .filter(Boolean)
+}
+
+/** Accents removed. */
+export const foldAccents = (text: string): string => text.normalize('NFD').replace(/\p{M}/gu, '')
+
+/** Spanish and Italian words: lowercase, accents and punctuation removed, split on spaces and at an apostrophe. */
+export function latinWords(text: string): string[] {
+  return latinTokens(text).map(foldAccents)
+}
+
+const FINAL_ACCENT = /[àèéìíòóùú]$/u
+const ANY_ACCENT = /[àèéìíîòóùú]/u
+
+/**
+ * Whether a transcript carries accents, so a word-final one (è against e, perché, più) is told
+ * apart. Typed Italian often has none, so it stays lenient. Spanish always folds.
+ */
+export function accentStrict(lang: LangCode, heardText: string): boolean {
+  return lang === 'it' && ANY_ACCENT.test(heardText.normalize('NFC').toLowerCase())
+}
+
+/** The comparison form of a token: accents folded, except a final accent when `strict`. */
+export function tokenKey(token: string, strict: boolean): string {
+  const t = token.normalize('NFC')
+  return strict && FINAL_ACCENT.test(t) ? foldAccents(t.slice(0, -1)) + t.slice(-1) : foldAccents(t)
 }
 
 /** Which elements of `a` belong to one longest common subsequence of `a` and `b`. */
@@ -217,20 +244,22 @@ function unanchored(
   return taken
 }
 
-/** Spanish and Italian: whole words, compared with accents and case removed. */
-function matchLatin(natural: string, transcript: string): MatchResult {
+/** Spanish and Italian: whole words, compared with case removed and, mostly, accents. */
+function matchLatin(lang: LangCode, natural: string, transcript: string): MatchResult {
+  const strict = accentStrict(lang, transcript)
   const shown = natural.split(/\s+/).filter(Boolean)
-  const target = shown.map((w) => latinWords(w).join(''))
-  const heard = latinWords(transcript)
-  const comparable = target.map((w, i) => ({ w, i })).filter((x) => x.w !== '')
+  const tokens = shown.flatMap((w, i) =>
+    latinTokens(w).map((t) => ({ key: tokenKey(t, strict), i })),
+  )
+  const heard = latinTokens(transcript).map((t) => tokenKey(t, strict))
   const marks = lcsMarks(
-    comparable.map((x) => x.w),
+    tokens.map((t) => t.key),
     heard,
   )
-  const matchedAt = new Map(comparable.map((x, k) => [x.i, marks[k] as boolean]))
-  const common = marks.filter(Boolean).length
+  const matchedAt = new Map<number, boolean>()
+  tokens.forEach((t, k) => matchedAt.set(t.i, (matchedAt.get(t.i) ?? true) && marks[k] === true))
   return {
-    percent: percentOf(common, comparable.length, heard.length),
+    percent: percentOf(marks.filter(Boolean).length, tokens.length, heard.length),
     words: shown.map((text, i) => ({ text, matched: matchedAt.get(i) ?? null })),
   }
 }
@@ -244,7 +273,7 @@ export interface MatchTarget {
 export function scoreMatch(lang: LangCode, target: MatchTarget, transcript: string): MatchResult {
   return lang === 'ja'
     ? matchJapanese(target.gloss, transcript)
-    : matchLatin(target.natural, transcript)
+    : matchLatin(lang, target.natural, transcript)
 }
 
 /** The target words the transcript did not cover, in order. */

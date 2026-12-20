@@ -79,6 +79,28 @@ describe('italian syllables', () => {
     expect(word.split(' ').flatMap((w) => latinSyllables('it', w))).toEqual(syllables)
   })
 
+  it("reports nothing missed for a correct dov'è", () => {
+    const target = {
+      natural: "Dov'è il bagno?",
+      gloss: [gloss("Dov'è"), gloss('il'), gloss('bagno')],
+    }
+    expect(soundsOfWord('it', gloss("Dov'è"))).toEqual(['dov', 'è'])
+    expect(missedSounds('it', target, "dov'è il bagno")).toEqual([])
+    expect(missedSounds('it', target, "Dov'è il bagno?")).toEqual([])
+    expect(missedSounds('it', target, 'dov\u2019è il bagno')).toEqual([])
+  })
+
+  it('misses the accented è when a spoken transcript says e', () => {
+    const target = {
+      natural: 'Questa è una mela',
+      gloss: [gloss('Questa'), gloss('è'), gloss('una'), gloss('mela')],
+    }
+    expect(missedSounds('it', target, 'questa e una mela città')).toEqual([
+      { unit: 'è', wordIndex: 1, position: 0 },
+    ])
+    expect(missedSounds('it', target, 'questa e una mela')).toEqual([])
+  })
+
   it('finds the syllable an Italian transcript cut short', () => {
     const target = { natural: 'Una famiglia', gloss: [gloss('Una'), gloss('famiglia')] }
     expect(missedSounds('it', target, 'una famiglia')).toEqual([])

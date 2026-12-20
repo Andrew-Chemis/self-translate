@@ -1,5 +1,14 @@
 import type { LangCode } from './languages.ts'
-import { lcsMarks, normalizeKana, scoreMatch, type MatchTarget } from './match.ts'
+import {
+  accentStrict,
+  foldAccents,
+  latinTokens,
+  lcsMarks,
+  normalizeKana,
+  scoreMatch,
+  tokenKey,
+  type MatchTarget,
+} from './match.ts'
 import { isRomajiInput } from './romaji.ts'
 import { latinSyllables } from './syllables.ts'
 import type { GlossEntry } from './types.ts'
@@ -28,21 +37,13 @@ export function japaneseMorae(text: string): string[] {
 }
 
 /** Accents removed, so a heard "gustaria" lines up with the target "gustaría". */
-const fold = (unit: string): string => unit.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
-
-/** Lowercase words with their accents, which the syllable rules need. */
-const accentedWords = (text: string): string[] =>
-  text
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
-    .split(/\s+/)
-    .filter(Boolean)
+const fold = (unit: string): string => foldAccents(unit.normalize('NFC')).toLowerCase()
 
 /** The sounds of one gloss entry: morae of its reading (Japanese), or syllables of the word (Spanish, Italian). */
 export function soundsOfWord(lang: LangCode, entry: GlossEntry): string[] {
   return lang === 'ja'
     ? japaneseMorae(entry.reading || entry.word)
-    : accentedWords(entry.word).flatMap((w) => latinSyllables(lang, w))
+    : latinTokens(entry.word).flatMap((w) => latinSyllables(lang, w))
 }
 
 /**
@@ -85,27 +86,41 @@ function japaneseMarks(target: MatchTarget, units: string[][], transcript: strin
   })
 }
 
-/** Spanish and Italian: each word that was not heard whole is aligned, syllable by syllable, with its best-sharing heard word. */
+/**
+ * Spanish and Italian: each word that was not heard whole is aligned, syllable by syllable, with its
+ * best-sharing heard word. Target and transcript use the same tokens and the same accent rule as the
+ * word match, so a correct "dov'è" misses nothing and "e" does not stand in for "è" in a spoken answer.
+ */
 function latinMarks(
   lang: LangCode,
   target: MatchTarget,
   units: string[][],
   transcript: string,
 ): boolean[][] {
-  const heardWords = accentedWords(transcript)
-  const heard = heardWords.map((w) => latinSyllables(lang, w).map(fold))
-  const whole = new Set(heardWords.map(fold))
-  const heardCount = (word: string) => whole.has(fold(word))
-  return units.map((list, wordIndex) => {
-    const word = accentedWords(target.gloss[wordIndex]?.word ?? '').join('')
-    if (heardCount(word)) return list.map(() => true)
-    let best: boolean[] = list.map(() => false)
-    for (const candidate of heard) {
-      const marks = lcsMarks(list.map(fold), candidate)
-      if (marks.filter(Boolean).length > best.filter(Boolean).length) best = marks
-    }
-    return best
-  })
+  const strict = accentStrict(lang, transcript)
+  const unitKeys = (token: string): string[] => {
+    const syllables = latinSyllables(lang, token)
+    const keys = syllables.map(fold)
+    const last = syllables.at(-1)
+    if (strict && last && tokenKey(last, true) !== fold(last))
+      keys[keys.length - 1] = tokenKey(last, true)
+    return keys
+  }
+  const heardTokens = latinTokens(transcript)
+  const heard = heardTokens.map(unitKeys)
+  const whole = new Set(heardTokens.map((t) => tokenKey(t, strict)))
+  return units.map((_, wordIndex) =>
+    latinTokens(target.gloss[wordIndex]?.word ?? '').flatMap((token) => {
+      const own = unitKeys(token)
+      if (whole.has(tokenKey(token, strict))) return own.map(() => true)
+      let best: boolean[] = own.map(() => false)
+      for (const candidate of heard) {
+        const marks = lcsMarks(own, candidate)
+        if (marks.filter(Boolean).length > best.filter(Boolean).length) best = marks
+      }
+      return best
+    }),
+  )
 }
 
 /** Whether `unit` of one word was heard when the learner said that word alone. */

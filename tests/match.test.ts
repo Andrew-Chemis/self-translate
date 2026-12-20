@@ -164,10 +164,31 @@ describe('Italian match', () => {
     natural: "Dov'è la stazione più vicina?",
     gloss: [gloss("Dov'è"), gloss('la'), gloss('stazione'), gloss('più'), gloss('vicina')],
   }
-  it("folds accents and joins an apostrophe, so dove and dov'è agree", () => {
-    expect(latinWords("Dov'è la città?")).toEqual(['dove', 'la', 'citta'])
-    expect(scoreMatch('it', target, 'dove la stazione piu vicina').percent).toBe(100)
-    expect(scoreMatch('it', target, "dov'è la stazione").percent).toBe(60)
+  it('splits an elision into its two words on both sides', () => {
+    expect(latinWords("Dov'è la città?")).toEqual(['dov', 'e', 'la', 'citta'])
+    expect(latinWords('dov\u2019è')).toEqual(['dov', 'e'])
+    expect(scoreMatch('it', target, "dov'è la stazione più vicina").percent).toBe(100)
+    expect(scoreMatch('it', target, "dov'è la stazione").percent).toBe(67)
+  })
+  it("does not take dove for dov'è", () => {
+    const bath = {
+      natural: "Dov'è il bagno?",
+      gloss: [gloss("Dov'è"), gloss('il'), gloss('bagno')],
+    }
+    const r = scoreMatch('it', bath, 'dove il bagno')
+    expect(r.percent).toBeLessThan(100)
+    expect(r.words[0]).toEqual({ text: "Dov'è", matched: false })
+  })
+  it('tells è from e when the transcript has accents, and stays lenient when it has none', () => {
+    const apple = { natural: 'Questa è una mela.', gloss: [] }
+    expect(scoreMatch('it', apple, 'questa e una mela').percent).toBe(100)
+    expect(scoreMatch('it', apple, 'Questa è una mela').percent).toBe(100)
+    const sentence = { natural: 'Questa è una città.', gloss: [] }
+    const strict = scoreMatch('it', sentence, 'questa e una città')
+    expect(strict.words.map((w) => w.matched)).toEqual([true, false, true, true])
+    expect(scoreMatch('it', sentence, 'questa e una citta').percent).toBe(100)
+    const why = scoreMatch('it', { natural: 'Perché no?', gloss: [] }, 'perche no più')
+    expect(why.words[0]?.matched).toBe(false)
   })
 })
 
