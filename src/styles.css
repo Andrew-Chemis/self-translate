@@ -1745,3 +1745,21 @@ table.costs tr.total td {
 .proof-status {
   margin: 0;
 }
+
+/* Under the 1.4.12 text-spacing override the line wraps instead of clipping; two lines are held at 320 px. */
+.practice .status-line {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+}
+@media (max-width: 360px) {
+  .practice .status-line {
+    min-height: 3em;
+  }
+}
+.practice .field > span {
+  line-height: 20px;
+}
+.practice .field > span.counter {
+  line-height: 16px;
+}

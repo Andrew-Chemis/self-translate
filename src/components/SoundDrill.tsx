@@ -56,6 +56,9 @@ function drillStatus(s: {
  * aloud and rates themself, because typed text cannot show a sound was said. Every control stays
  * mounted and in place when the mode changes.
  */
+/** The back button is the brand action when it moves on to the next item. */
+const backClass = (advancing: boolean) => (advancing ? 'btn primary' : 'btn')
+
 export function SoundDrill({
   lang,
   entry,
@@ -68,6 +71,7 @@ export function SoundDrill({
   onResult,
   onBack,
   backLabel = 'Back to the full phrase',
+  advancing = false,
 }: {
   lang: LangCode
   entry: GlossEntry
@@ -87,6 +91,8 @@ export function SoundDrill({
   onResult?: ((heard: boolean, attempt: number, last: boolean, typed: boolean) => void) | undefined
   onBack: () => void
   backLabel?: string
+  /** The button moves on to the next item, so it is the brand action. */
+  advancing?: boolean
 }) {
   const l = LANGUAGES[lang]
   const { script } = usePrefs()
@@ -250,7 +256,7 @@ export function SoundDrill({
         />
       )}
       {error && <Notice kind="error">{error}</Notice>}
-      <button className="btn" onClick={onBack}>
+      <button className={backClass(advancing)} onClick={onBack}>
         {backLabel}
       </button>
     </section>

@@ -121,6 +121,7 @@ function PartReview({
         anonymous={anonymous}
         tries={1}
         backLabel="Next item"
+        advancing
         onPlayWord={playWord}
         onResult={(heard, _n, last, typed) => {
           if (!last) return
@@ -185,7 +186,7 @@ function RunningStep({
             anonymous={anonymous}
             {...(anonymous ? { learnKey: item.phrase.key } : { practiceId: item.phrase.key })}
           />
-          <button className="btn" onClick={onNext}>
+          <button className="btn primary" onClick={onNext}>
             Next item
           </button>
         </>
