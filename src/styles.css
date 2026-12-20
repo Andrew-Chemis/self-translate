@@ -971,6 +971,9 @@ table.costs td {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+.dormant {
+  visibility: hidden;
+}
 .buildsteps {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -995,14 +998,20 @@ table.costs td {
   align-items: center;
   gap: 4px;
 }
+.back-row {
+  min-height: 44px;
+}
 .back-chevron {
-  width: 44px;
+  min-width: 44px;
   height: 44px;
   flex: none;
-  display: grid;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   margin-left: -10px;
-  padding: 0;
+  padding: 0 12px 0 0;
+  font: inherit;
+  font-weight: 600;
   border: 0;
   border-radius: var(--radius-m);
   background: none;
@@ -1131,9 +1140,6 @@ table.costs td {
 }
 
 /* The docked grading bar sits above the tab bar. */
-.actionbar-spacer {
-  height: 88px;
-}
 .actionbar {
   position: fixed;
   inset: auto 0 calc(var(--nav-h) + env(safe-area-inset-bottom)) 0;
@@ -1708,6 +1714,14 @@ table.costs tr.total td {
 .example-target {
   min-height: 20px;
   line-height: 20px;
+}
+/* One line each, so a row is the same height whatever its text and whether or not the preview has arrived. */
+.example-en,
+.example-target {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 .practice textarea {
   display: block;

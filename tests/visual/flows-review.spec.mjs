@@ -43,6 +43,29 @@ describe('Review', () => {
       const nav = await e.rect('.tabbar')
       assert.ok(bar.y + bar.h <= nav.y + 0.5)
       assert.deepEqual(await wrappedButtons(e.page), [])
+      // Scrolled to the end, the last controls clear the docked bar: the page keeps room under its content.
+      await e.page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
+      await settle(e.page)
+      const clear = await e.page.evaluate(() => {
+        const top = Math.min(
+          ...['.actionbar', '.dock', '.tabbar'].flatMap((q) => {
+            const el = document.querySelector(q)
+            return el && getComputedStyle(el).position === 'fixed'
+              ? [el.getBoundingClientRect().top]
+              : []
+          }),
+        )
+        return [...document.querySelectorAll('button, a')]
+          .filter(
+            (b) =>
+              getComputedStyle(b).visibility !== 'hidden' &&
+              !b.closest('.actionbar, .dock, .tabbar, .skip-link'),
+          )
+          .map((b) => ({ name: b.textContent, bottom: b.getBoundingClientRect().bottom }))
+          .filter((b) => b.bottom > top + 0.5)
+      })
+      assert.deepEqual(clear, [], 'nothing sits under a fixed bar at the end of the page')
+      await shot(e, 'review-phrase-end')
     } finally {
       await e.close()
     }

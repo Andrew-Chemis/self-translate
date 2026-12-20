@@ -59,6 +59,14 @@ function drillStatus(s: {
 /** The back button is the brand action when it moves on to the next item. */
 const backClass = (advancing: boolean) => (advancing ? 'btn primary' : 'btn')
 
+/** The word with its meaning folded into the one parenthesis: と (to, meaning "and"). */
+function wordWithMeaning(name: string, meaning: string): string {
+  if (!meaning) return name
+  return name.endsWith(')')
+    ? `${name.slice(0, -1)}, meaning "${meaning}")`
+    : `${name} (meaning "${meaning}")`
+}
+
 export function SoundDrill({
   lang,
   entry,
@@ -208,8 +216,8 @@ export function SoundDrill({
         Drill <span lang={l.bcp47}>{unitName}</span>
       </h3>
       <p className="muted small">
-        The word is <strong lang={l.bcp47}>{wordName}</strong>
-        {entry.meaning ? ` (${entry.meaning})` : ''}. Hear it slowly, then say it alone.
+        The word is <strong lang={l.bcp47}>{wordWithMeaning(wordName, entry.meaning)}</strong>. Hear
+        it slowly, then say it alone.
       </p>
       <DrillActions
         busy={busy}

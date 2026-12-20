@@ -7,8 +7,8 @@ import { Segmented } from './Segmented.tsx'
 export type PhraseMode = 'learn' | 'say'
 
 /**
- * One phrase, one card: one top row (a back control when the card has somewhere to go back to,
- * a Learn | Say it switch, and the writing switch where the language has readings), the English
+ * One phrase, one card: a back row when the card has somewhere to go back to, then one row (a
+ * Learn | Say it switch, and the writing switch where the language has readings), the English
  * sentence, then the body. The row keeps its height in every mode and language, so switching
  * never moves the sentence under it.
  */
@@ -46,9 +46,13 @@ export function PhraseCard({
 
   return (
     <section className="card phrase" aria-label="Phrase" ref={card}>
+      {onBack && (
+        <div className="back-row">
+          <BackChevron onBack={onBack} />
+        </div>
+      )}
       <div className="mode-row">
         <div className="mode-left">
-          {onBack && <BackChevron onBack={onBack} />}
           <Segmented
             label="Mode"
             className="compact"

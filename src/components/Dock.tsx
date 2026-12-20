@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useRef } from 'react'
+import { useDockHeight } from '../lib/useDockHeight.ts'
 
 /**
  * Below the desktop breakpoint the children sit in a bar fixed above the tab bar, and its
@@ -19,24 +20,7 @@ export function Dock({
 }) {
   const ref = useRef<HTMLDivElement>(null)
 
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const root = document.documentElement.style
-    const measure = () =>
-      root.setProperty(
-        '--dock-h',
-        getComputedStyle(el).position === 'fixed' ? `${el.offsetHeight}px` : '0px',
-      )
-    measure()
-    if (typeof ResizeObserver === 'undefined') return
-    const observer = new ResizeObserver(measure)
-    observer.observe(el)
-    return () => {
-      observer.disconnect()
-      root.removeProperty('--dock-h')
-    }
-  }, [])
+  useDockHeight(ref)
 
   if (!docked) return <>{children}</>
   return (

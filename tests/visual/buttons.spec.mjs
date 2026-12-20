@@ -38,9 +38,8 @@ describe('every control keeps its box through its own state changes', { concurre
           await e.page.getByRole('button', { name: 'Shuffle' }).click()
           await idle(e)
         },
-        // A sample row is content: its text, and so its height, is a different phrase after a level change,
-        // and Shuffle and the sign-up line sit under the rows.
-        { skip: 'footer *, .example-btn, .samples .row *, .signup *' },
+        // A sample row keeps its box (one clamped line each); only the words in it change.
+        { skip: 'footer *' },
       )
     } finally {
       await e.close()

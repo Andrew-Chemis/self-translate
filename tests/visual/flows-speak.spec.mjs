@@ -152,7 +152,12 @@ describe('Speak', () => {
       await e.page.getByRole('alert').waitFor()
       await shot(e, 'example-error')
       assert.equal(await e.page.locator('.skeleton').count(), 0)
-      assert.equal(await e.page.getByRole('button', { name: 'Try again' }).count(), 1)
+      assert.equal(
+        await e.page.getByRole('button', { name: 'Try again' }).count(),
+        0,
+        'a cap is not cleared by trying again',
+      )
+      assert.equal(await e.page.getByRole('button', { name: 'Sign up' }).count(), 1)
     } finally {
       await e.close()
     }
@@ -276,6 +281,60 @@ describe('desktop', () => {
       const yourTurn = await e.rect('.attempt h2')
       assert.ok(yourTurn.y < 800, 'Your turn is above the fold too')
       assert.ok((await cls(e.page)) < 0.01)
+    } finally {
+      await e.close()
+    }
+  })
+})
+
+describe('Empty states lead to Speak', () => {
+  it('Today with nothing due offers Say a sentence in the place of the session button', async () => {
+    const e = await makeEnv({ browser, ...MOBILE })
+    try {
+      await e.go('/')
+      await e.page.getByRole('button', { name: 'Today', exact: true }).click()
+      const say = e.page.getByRole('button', { name: 'Say a sentence' })
+      await say.waitFor()
+      assert.equal(await e.page.getByRole('button', { name: "Start today's session" }).count(), 0)
+      assert.equal(await e.page.locator('.today-plan').count(), 1, 'the status line is mounted')
+      await say.click()
+      await e.page.locator('.practice .record').waitFor()
+      assert.equal(await e.page.locator('.example-btn').count(), 3)
+    } finally {
+      await e.close()
+    }
+  })
+
+  it('History with nothing saved offers a new sentence, which opens Speak', async () => {
+    const e = await makeEnv({ browser, ...MOBILE, signedIn: true })
+    try {
+      e.state.rows = []
+      await e.go('/')
+      await e.page.getByRole('button', { name: 'History', exact: true }).click()
+      await e.page.getByText('Nothing saved yet.').waitFor()
+      await e.page.getByRole('button', { name: 'Say a new sentence' }).click()
+      await e.page.locator('.practice .record').waitFor()
+    } finally {
+      await e.close()
+    }
+  })
+})
+
+describe('Phrase tabs and playback', () => {
+  it('shows the Literal and Words tabs and the word that sounds during playback', async () => {
+    const e = await makeEnv({ browser, ...MOBILE })
+    try {
+      await openExample(e)
+      await e.page.getByRole('tab', { name: 'Literal' }).click()
+      await e.page.locator('.literal').waitFor()
+      await shot(e, 'example-literal')
+      await e.page.getByRole('tab', { name: 'Words' }).click()
+      await e.page.locator('.gloss').waitFor()
+      await shot(e, 'example-words')
+      await e.page.getByRole('tab', { name: 'Natural' }).click()
+      await e.page.getByRole('radio', { name: 'Slow' }).click()
+      await e.page.locator('.sentence-word.now').first().waitFor({ timeout: 8000 })
+      await shot(e, 'example-highlight')
     } finally {
       await e.close()
     }

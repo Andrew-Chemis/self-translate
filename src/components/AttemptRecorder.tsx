@@ -146,6 +146,7 @@ export function AttemptRecorder({
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const attemptRef = useRef<HTMLAudioElement | null>(null)
   const compareRef = useRef(0)
+  const mounted = useRef(true)
   const [comparing, setComparing] = useState<'off' | 'attempt' | 'target'>('off')
   const [afterDrill, setAfterDrill] = useState(false)
   const [saved, setSaved] = useState('')
@@ -165,6 +166,13 @@ export function AttemptRecorder({
     },
     [url],
   )
+
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
 
   useEffect(
     () => () => {
@@ -192,6 +200,10 @@ export function AttemptRecorder({
     setStarting(true)
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      if (!mounted.current) {
+        stream.getTracks().forEach((t) => t.stop())
+        return
+      }
       streamRef.current = stream
       const mimeType = pickMimeType()
       const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined)
@@ -213,6 +225,7 @@ export function AttemptRecorder({
       setStarting(false)
       timerRef.current = setTimeout(stop, MAX_RECORD_SECONDS * 1000)
     } catch (err) {
+      if (!mounted.current) return
       setError(micError(err).message)
       setStarting(false)
       setState('idle')
@@ -322,7 +335,9 @@ export function AttemptRecorder({
               aria-disabled={starting}
               onClick={() => !starting && void start()}
             >
-              {state === 'recorded' ? 'Record again' : 'Record yourself'}
+              {state === 'recorded'
+                ? 'Record again'
+                : `Record yourself${check ? ` in ${LANGUAGES[check.lang].label}` : ''}`}
             </button>
           )}
           {state === 'recorded' && (
@@ -330,6 +345,7 @@ export function AttemptRecorder({
               <button
                 className="btn iconed tone tone-compare"
                 aria-pressed={comparing !== 'off'}
+                aria-describedby="compare-order"
                 onClick={compare}
               >
                 <span className="seg-icon" aria-hidden="true">
@@ -337,6 +353,9 @@ export function AttemptRecorder({
                 </span>
                 Compare
               </button>
+              <span id="compare-order" className="sr-only">
+                Plays your recording, then the voice.
+              </span>
               {check && (
                 <button
                   className="btn iconed tone tone-check"

@@ -159,7 +159,10 @@ export function Speak({
           </div>
         )}
         {failed && (
-          <Notice kind="error" onRetry={() => setFailure(null)}>
+          <Notice
+            kind="error"
+            {...(failed.code.startsWith('cap_') ? {} : { onRetry: () => setFailure(null) })}
+          >
             {failed.message}
           </Notice>
         )}
@@ -183,7 +186,7 @@ export function Speak({
     )
   }
 
-  const samples = (
+  const samples = ({ capped }: { capped: boolean }) => (
     <section className="card samples">
       <p className="plain-label">Or start with a sample</p>
       <Segmented
@@ -234,7 +237,7 @@ export function Speak({
           Shuffle
         </button>
       </div>
-      {anonymous && <SignUpPrompt onSignUp={onSignUp} />}
+      {anonymous && !capped && <SignUpPrompt onSignUp={onSignUp} />}
     </section>
   )
 

@@ -91,6 +91,8 @@ export function ResultCard(props: ResultCardProps) {
   const timed = timings !== null && !audioFailed
   const tagFor = (s: Script) => (lang.hasReadings ? scriptLang(s, lang.bcp47) : lang.bcp47)
   const shownScript: Script = lang.hasReadings ? script : 'kanji'
+  // The step controls have nothing to act on until Build up has been tapped; their room stays.
+  const buildStarted = build.state !== null || build.done
 
   useEffect(() => {
     if (focusOnMount) sentence.current?.focus({ preventScroll: true })
@@ -156,7 +158,7 @@ export function ResultCard(props: ResultCardProps) {
               tag={tagFor(shownScript)}
               onPlayChunk={onPlayChunk}
             />
-            <label className="check">
+            <label className={buildStarted ? 'check' : 'check dormant'}>
               <input
                 type="checkbox"
                 checked={build.manual}
@@ -165,7 +167,7 @@ export function ResultCard(props: ResultCardProps) {
               Wait for my tap before the next step
             </label>
             <StatusLine>{buildStatus(build.state, build.done)}</StatusLine>
-            <div className="row buildsteps">
+            <div className={buildStarted ? 'row buildsteps' : 'row buildsteps dormant'}>
               <button
                 className="btn"
                 disabled={build.state?.phase !== 'repeat'}

@@ -102,6 +102,10 @@ function ResultView({
   )
 }
 
+/** A cap is not cleared by trying again, so only other failures offer it. */
+const retryable = (code: string, text: string, busy: boolean): boolean =>
+  Boolean(text.trim()) && !busy && !code.startsWith('cap_')
+
 function recordAriaLabel(phase: TranscribePhase, targetLang: LangCode): string | undefined {
   if (phase === 'recording') return 'Stop recording'
   if (phase !== 'idle') return undefined
@@ -134,8 +138,8 @@ export function PracticePanel({
   /** The status line while nothing is recording; it is always mounted. */
   idleStatus: React.ReactNode
   statusClass?: string
-  /** Under the composer, such as the samples; hidden while a translation is open. */
-  below?: React.ReactNode
+  /** Under the composer, such as the samples; hidden while a translation is open. `capped` is true while the cap's own sign-up prompt shows. */
+  below?: (state: { capped: boolean }) => React.ReactNode
 }) {
   const [text, setText] = useState('')
   const {
@@ -229,6 +233,7 @@ export function PracticePanel({
   }
 
   const busy = phase !== 'idle'
+  const capped = anonymous && failure?.code === 'cap_anonymous'
   const label = LABEL[phase] ?? 'Speak'
 
   // A finished translation replaces the composer; the back chevron on its card brings it back.
@@ -277,20 +282,21 @@ export function PracticePanel({
         <output className="muted small">{SAME_TEXT_HINT}</output>
       )}
       {failure && (
-        <Notice kind="error" onRetry={text.trim() && !busy ? () => void submit(text) : undefined}>
+        <Notice
+          kind="error"
+          onRetry={retryable(failure.code, text, busy) ? () => void submit(text) : undefined}
+        >
           {failure.message}
         </Notice>
       )}
-      {anonymous && failure?.code === 'cap_anonymous' && onSignUp && (
-        <SignUpPrompt onSignUp={onSignUp} />
-      )}
+      {capped && onSignUp && <SignUpPrompt onSignUp={onSignUp} />}
     </section>
   )
 
   return (
     <div>
       {collapsed ? null : composer}
-      {collapsed || phase === 'working' ? null : below}
+      {collapsed || phase === 'working' ? null : below?.({ capped })}
       {phase === 'working' && <Skeleton lines={4} reserve="22rem" />}
 
       {result && (
