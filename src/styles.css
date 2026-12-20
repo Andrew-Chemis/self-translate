@@ -1487,7 +1487,8 @@ table.costs tr.total td {
   min-width: 44px;
 }
 
-.check-result {
+.check-result,
+.grade-row {
   scroll-margin-top: 12px;
 }
 .check-result h3 {

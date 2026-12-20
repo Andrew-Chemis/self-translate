@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { firstChunkHint, reviewGradeFor, type SayItGrade } from '../../shared/grade.ts'
 import { LANGUAGES, MAX_ENGLISH_CHARS, type LangCode } from '../../shared/languages.ts'
 import { missedSounds } from '../../shared/sounds.ts'
@@ -198,6 +198,14 @@ export function SayIt({
     void grade(text, fromBank ? 'bank' : 'typed')
   }
 
+  // The grade opens in view: the words not heard sit below it and would otherwise be past the docked bar.
+  const gradeRow = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (!outcome) return
+    const quiet = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
+    gradeRow.current?.scrollIntoView?.({ behavior: quiet ? 'auto' : 'smooth', block: 'start' })
+  }, [outcome])
+
   const busy = phase !== 'idle' && phase !== 'recording'
   const status = recorderStatus(phase, secondsLeft)
   const hintText = `Starts with: ${firstChunkHint(targetLang, translation.natural, translation.gloss)}`
@@ -242,7 +250,7 @@ export function SayIt({
         )}
       </Recorder>
 
-      <div className="grade-row">
+      <div className="grade-row" ref={gradeRow}>
         <GradeIcon grade={outcome?.grade} />
         <p className={`grade ${outcome ? `grade-${outcome.grade}` : ''}`} aria-live="polite">
           {outcome ? gradeText(outcome.grade, source) : ''}

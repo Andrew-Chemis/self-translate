@@ -295,6 +295,8 @@ export function Today({
   const [feedback, setFeedback] = useState<Feedback | null>(null)
   const [proof, setProof] = useState<ProofRecord | null>(null)
   const [asOf, setAsOf] = useState(0)
+  // A session was already finished when this screen opened, and more is due now: offered as one more round.
+  const [again, setAgain] = useState(false)
   const [pageDate] = useState(() => new Date())
   const [proofOpen, setProofOpen] = useState(false)
   const [error, setError] = useState('')
@@ -357,6 +359,7 @@ export function Today({
         setAsOf(now.getTime())
         setPlan(items)
         setLoaded({ saved, tally: soundsTally(every), days: weekDots(days, now) })
+        setAgain(Boolean(today?.finished) && items.length + saved.length > 0)
         setStage(today?.finished ? 'finished' : 'ready')
         if (today?.finished) await summarise(latest)
       } catch {
@@ -378,6 +381,7 @@ export function Today({
       startedAt.current = now.getTime()
       done.current = session.current.done
       nextDue.current = null
+      setAgain(false)
       setIndex(0)
       setStage('running')
     } catch {
@@ -501,6 +505,13 @@ export function Today({
         {stage === 'finished' && !feedback && (
           <p>
             <strong>Done for today.</strong> Come back tomorrow to keep the streak.
+          </p>
+        )}
+        {stage === 'finished' && again && (
+          <p>
+            <button className="btn primary" onClick={() => void start()}>
+              Review {(due ?? derivedDue(plan, loaded.saved)).total} due now
+            </button>
           </p>
         )}
         {error && <Notice kind="error">{error}</Notice>}
