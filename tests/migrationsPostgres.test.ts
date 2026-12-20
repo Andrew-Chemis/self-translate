@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { chmodSync, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -32,6 +32,30 @@ function run(cmd: string, args: string[], input?: string): string {
   })
 }
 
+/**
+ * A run that is killed (verify stops its other stages when one fails) never reaches `afterAll`,
+ * and the server would outlive it. A detached watcher stops the cluster once this process is gone.
+ */
+function stopWhenOrphaned(): void {
+  const pgCtl = join(bin ?? '', 'pg_ctl')
+  const stop = [
+    ...(root ? ['runuser', '-u', 'postgres', '--'] : []),
+    pgCtl,
+    '-D',
+    join(dir, 'data'),
+  ]
+  spawn(
+    'sh',
+    [
+      '-c',
+      'while kill -0 "$0" 2>/dev/null; do sleep 1; done; "$@" -m immediate stop >/dev/null 2>&1; rm -rf "$DIR"',
+      String(process.pid),
+      ...stop,
+    ],
+    { detached: true, stdio: 'ignore', env: { ...process.env, DIR: dir } },
+  ).unref()
+}
+
 const psql = (input: string) =>
   run(
     join(bin ?? '', 'psql'),
@@ -61,6 +85,7 @@ describe.skipIf(!bin)('migrations on PostgreSQL', () => {
       join(dir, 'log'),
       'start',
     ])
+    stopWhenOrphaned()
     run(join(bin ?? '', 'psql'), [
       '-h',
       dir,
