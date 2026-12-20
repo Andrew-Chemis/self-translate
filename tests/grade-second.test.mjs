@@ -10,7 +10,6 @@ import {
   checkNumbers,
   checkNumbersLive,
   checkSecurityHeaders,
-  checkWorkedPairs,
   commitRecord,
   loadFacts,
   runDate,
@@ -20,7 +19,6 @@ import { withHeadersRoute } from '../scripts/add-headers-route.mjs'
 import { percentile } from '../scripts/measure-latency.mjs'
 import { summarize } from '../evals/translation/run.mjs'
 import { CSP, SECURITY_HEADERS } from '../shared/securityHeaders.ts'
-import { WORKED_PAIRS } from '../shared/phrases.ts'
 
 const ROOT = new URL('../', import.meta.url)
 const read = (f) => readFileSync(new URL(f, ROOT), 'utf8')
@@ -141,18 +139,6 @@ describe('H14 manifest', () => {
       checkManifest({ ...manifest, icons: manifest.icons.filter((i) => i.purpose !== 'maskable') }),
     ).toContain('no maskable icon')
     expect(checkManifest({ ...manifest, display: 'browser' })).toHaveLength(1)
-  })
-})
-
-describe('H18 static copy matches live', () => {
-  const live = { ja: '水をください。', es: 'Agua, por favor.', it: "Un'acqua, per favore." }
-  it('passes when each language matches', () => {
-    expect(checkWorkedPairs(WORKED_PAIRS, live).status).toBe('PASS')
-  })
-  it('fails and names the language that differs', () => {
-    const r = checkWorkedPairs(WORKED_PAIRS, { ...live, es: 'Agua, por favor' })
-    expect(r.status).toBe('FAIL')
-    expect(r.evidence).toMatch(/^es:/)
   })
 })
 

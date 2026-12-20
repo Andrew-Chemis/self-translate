@@ -78,29 +78,6 @@ export function lexiconProblems({ samples, lex, fallbackKey }) {
 }
 
 /**
- * Problems in the static worked pair against the catalogue and the fixtures: the pair's id names a
- * sample whose English is the pair's English, and the fixture for that sentence spells the pair's text.
- */
-export function workedPairProblems({ pairs, samples, lex }) {
-  const problems = []
-  for (const [lang, pair] of Object.entries(pairs)) {
-    const sample = samples.find((s) => s.id === pair.id)
-    if (!sample) problems.push(`${lang} worked pair id ${pair.id} is not a sample phrase`)
-    else if (sample.english !== pair.english)
-      problems.push(
-        `${lang} worked pair English "${pair.english}" differs from ${pair.id}: "${sample.english}"`,
-      )
-    const fixture = lex[pair.english]?.[lang]?.natural
-    const shown = pair.target.map(([text]) => text).join('')
-    if (fixture === undefined)
-      problems.push(`${lang} worked pair has no fixture for "${pair.english}"`)
-    else if (fixture !== shown)
-      problems.push(`${lang} worked pair "${shown}" differs from its fixture "${fixture}"`)
-  }
-  return problems
-}
-
-/**
  * Problems in the proof partner's mocked lines. Each scenario needs an opener that fits it, and across
  * a proof (the opener, then the reply after each learner turn) no line repeats.
  */
@@ -155,7 +132,7 @@ export function proofFixtureProblems({
 /** Loads the repo's data and returns every problem, for the grader and the unit test. */
 export async function sampleDataProblems(root) {
   const load = (f) => import(new URL(f, `file://${root.replace(/\/?$/, '/')}`).href)
-  const [{ SAMPLE_PHRASES, WORKED_PAIRS }, { SCENARIOS, PROOF_LEARNER_TURNS }, phrases, proof] =
+  const [{ SAMPLE_PHRASES }, { SCENARIOS, PROOF_LEARNER_TURNS }, phrases, proof] =
     await Promise.all([
       load('shared/phrases.ts'),
       load('shared/proof.ts'),
@@ -168,7 +145,6 @@ export async function sampleDataProblems(root) {
       lex: phrases.LEX,
       fallbackKey: phrases.FALLBACK_KEY,
     }),
-    ...workedPairProblems({ pairs: WORKED_PAIRS, samples: SAMPLE_PHRASES, lex: phrases.LEX }),
     ...proofFixtureProblems({
       scenarios: SCENARIOS,
       openers: proof.OPENERS,

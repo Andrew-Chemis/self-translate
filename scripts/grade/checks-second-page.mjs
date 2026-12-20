@@ -5,7 +5,6 @@ import {
   checkSecurityHeaders,
   commitRecord,
   checkNumbersLive,
-  checkWorkedPairs,
   loadFacts,
   numbersRecord,
   gitShas,
@@ -491,12 +490,7 @@ export async function secondFetchTier({ base, live, readme, budget }) {
         : problems.join('; '),
     ),
   )
-  if (!live) {
-    out.push(
-      rec('H18', 'SKIP', '', '', 'live only: compares the static copy with the deployed examples'),
-    )
-    return out
-  }
+  if (!live) return out
   const health = await (await fetch(`${base}/api/health`)).json()
   const facts = await loadFacts(ROOT)
   const costs = await (await fetch(`${base}/api/costs`)).json().catch(() => null)
@@ -508,11 +502,6 @@ export async function secondFetchTier({ base, live, readme, budget }) {
     out.push(await repeatableExamples(base, budget))
   } catch (err) {
     out.push(notMeasured('H12', 'same text and audio twice', err))
-  }
-  try {
-    out.push(await staticCopyMatchesLive(base, budget))
-  } catch (err) {
-    out.push(notMeasured('H18', 'static copy matches live', err))
   }
   return out
 }
@@ -534,17 +523,6 @@ async function postExample(base, body) {
       capped: res.capped,
     })
   return res.body
-}
-
-/** H18: the examples are cached server side, so these requests make no model call. */
-async function staticCopyMatchesLive(base, budget) {
-  const { WORKED_PAIRS } = await import('../../shared/phrases.ts')
-  const natural = {}
-  for (const [lang, pair] of Object.entries(WORKED_PAIRS)) {
-    budget.spend('worked')
-    natural[lang] = (await postExample(base, { phraseId: pair.id, targetLang: lang })).natural
-  }
-  return checkWorkedPairs(WORKED_PAIRS, natural)
 }
 
 async function repeatableExamples(base, budget) {

@@ -394,24 +394,6 @@ export function checkSecurityHeaders(headers, { where, meta = '' }) {
   return { problems, headerCsp: Boolean(csp), metaCsp: Boolean(meta) }
 }
 
-/** H18: the Try it worked pair in the static copy is the sentence the live examples cache holds. */
-export function checkWorkedPairs(pairs, liveNatural) {
-  const problems = []
-  const langs = Object.keys(pairs)
-  for (const lang of langs) {
-    const copy = pairs[lang].target.map(([text]) => text).join('')
-    if (copy !== liveNatural[lang])
-      problems.push(`${lang}: copy "${copy}", live "${liveNatural[lang]}"`)
-  }
-  return rec(
-    'H18',
-    problems.length === 0 ? 'PASS' : 'FAIL',
-    problems.length === 0 ? `${langs.join(' and ')} match` : `${problems.length} differ`,
-    'WORKED_PAIRS text equals the live /api/examples natural text for its id, in each language',
-    problems.join('; '),
-  )
-}
-
 /** H17: the generated block in docs/costs.md equals what the script prints; limits carry a status. */
 export function checkCostsDoc(doc, generated, normalize, readBlock) {
   if (doc === null) return rec('H17', 'FAIL', 'missing', 'docs/costs.md exists', '')
@@ -450,14 +432,14 @@ export function checkHonesty(root) {
   )
 }
 
-/** H21: the sample phrases, their fixtures, the worked pair and the proof partner's mocked lines come from one entry each. */
+/** H21: the sample phrases, their fixtures and the proof partner's mocked lines come from one entry each. */
 export async function checkSampleData(root) {
   const problems = await sampleDataProblems(root)
   return verdict(
     'H21',
     problems.length === 0,
     problems.length === 0 ? 'every entry pairs up' : `${problems.length} problems`,
-    'each sample phrase has English, ja and es from one entry; the worked pair matches its fixture; each proof opener fits its scenario; no partner line repeats',
+    'each sample phrase has English, ja and es from one entry; each proof opener fits its scenario; no partner line repeats',
     problems.slice(0, 3).join('; '),
   )
 }

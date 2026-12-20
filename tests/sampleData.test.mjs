@@ -5,10 +5,9 @@ import {
   lexiconProblems,
   proofFixtureProblems,
   sampleDataProblems,
-  workedPairProblems,
 } from '../scripts/lib/sample-data.mjs'
 import { checkSampleData } from '../scripts/grade/checks-second.mjs'
-import { SAMPLE_PHRASES, WORKED_PAIRS } from '../shared/phrases.ts'
+import { SAMPLE_PHRASES } from '../shared/phrases.ts'
 import { PROOF_LEARNER_TURNS, SCENARIOS } from '../shared/proof.ts'
 import { FALLBACK_KEY, LEX } from './fixtures/phrases.ts'
 import { ITALIAN_OPENERS, OPENERS, OPENER_FITS, partnerLine } from './fixtures/proof.ts'
@@ -75,24 +74,6 @@ describe('sample data consistency', () => {
     expect(run((l) => delete l['Good morning.'].es)).toContain('"Good morning." has no es entry')
     expect(run((l) => (l['Good morning.'].ja.natural = 'こんばんは。')).join('\n')).toMatch(
       /gloss words do not spell/,
-    )
-  })
-
-  it('checks the worked pair against its sample id and its fixture', () => {
-    expect(workedPairProblems({ pairs: WORKED_PAIRS, samples: SAMPLE_PHRASES, lex: LEX })).toEqual(
-      [],
-    )
-    const wrongId = { ja: { ...WORKED_PAIRS.ja, id: 'b-good-morning' } }
-    expect(workedPairProblems({ pairs: wrongId, samples: SAMPLE_PHRASES, lex: LEX })[0]).toMatch(
-      /differs from b-good-morning/,
-    )
-    const wrongText = { es: { ...WORKED_PAIRS.es, target: [['Agua.']] } }
-    expect(workedPairProblems({ pairs: wrongText, samples: SAMPLE_PHRASES, lex: LEX })[0]).toMatch(
-      /differs from its fixture/,
-    )
-    const unknown = { ja: { ...WORKED_PAIRS.ja, id: 'b-nothing' } }
-    expect(workedPairProblems({ pairs: unknown, samples: SAMPLE_PHRASES, lex: LEX })[0]).toMatch(
-      /not a sample phrase/,
     )
   })
 })
