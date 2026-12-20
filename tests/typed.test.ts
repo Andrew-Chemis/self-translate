@@ -78,6 +78,24 @@ describe('word bank', () => {
     expect(chunkBank('ja', nice.gloss, 'Could we have a table')).toEqual(bank)
   })
 
+  it.each([
+    ['it', 'dov\u2019è'],
+    ['it', 'BUONGIORNO'],
+    ['es', 'Dónde está'],
+    ['es', 'GRACIAS.'],
+  ] as const)('never offers a decoy that repeats a correct chunk (%s %s)', (lang, word) => {
+    const entries = [gloss(word, 0), gloss('casa', 1)]
+    const key = (text: string) =>
+      text
+        .normalize('NFD')
+        .replace(/\p{M}|[^\p{L}\p{N}]/gu, '')
+        .toLowerCase()
+    for (const seed of ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j']) {
+      const keys = chunkBank(lang, entries, seed).map((t) => key(t.text))
+      expect(new Set(keys).size).toBe(keys.length)
+    }
+  })
+
   it('builds a word from its sounds', () => {
     const bank = soundBank('ja', gloss('ありがとう', 0, { reading: 'ありがとう' }))
     expect(

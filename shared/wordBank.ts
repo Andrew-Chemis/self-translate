@@ -1,4 +1,5 @@
 import type { LangCode } from './languages.ts'
+import { latinWords } from './match.ts'
 import { soundsOfWord } from './sounds.ts'
 import type { GlossEntry } from './types.ts'
 
@@ -174,12 +175,14 @@ function seedOf(text: string): number {
  * seeded amount, then reversed when that still reads as the answer.
  */
 function shuffled(
+  lang: LangCode,
   correct: readonly BankToken[],
   decoys: readonly BankToken[],
   seed: string,
 ): BankToken[] {
-  const taken = new Set(correct.map((t) => t.text))
-  const extra = decoys.filter((d) => !taken.has(d.text))
+  const key = (text: string): string => (lang === 'ja' ? text : latinWords(text).join(' '))
+  const taken = new Set(correct.map((t) => key(t.text)))
+  const extra = decoys.filter((d) => !taken.has(key(d.text)))
   const n = seedOf(seed)
   const picked = [extra[n % extra.length], extra[(n + 3) % extra.length]]
     .filter((t): t is BankToken => t !== undefined)
@@ -193,7 +196,7 @@ function shuffled(
 }
 
 export function chunkBank(lang: LangCode, gloss: readonly GlossEntry[], seed: string): BankToken[] {
-  return shuffled(chunkTokens(lang, gloss), CHUNK_DECOYS[lang], seed)
+  return shuffled(lang, chunkTokens(lang, gloss), CHUNK_DECOYS[lang], seed)
 }
 
 export function soundBank(lang: LangCode, entry: GlossEntry): BankToken[] {
@@ -204,7 +207,7 @@ export function soundBank(lang: LangCode, entry: GlossEntry): BankToken[] {
     .filter((u) => !own.includes(u))
     .slice(0, 2)
     .map((u, i) => tile(`d${i}`, u, u))
-  return shuffled(soundTokens(lang, entry), decoys, entry.word)
+  return shuffled(lang, soundTokens(lang, entry), decoys, entry.word)
 }
 
 /** The text a learner assembled from tiles. */
@@ -226,5 +229,5 @@ export function phraseBank(
     )
     .filter((t) => !seen.has(t.text) && seen.add(t.text))
     .slice(0, max)
-  return shuffled(tiles, CHUNK_DECOYS[lang], seed)
+  return shuffled(lang, tiles, CHUNK_DECOYS[lang], seed)
 }
