@@ -102,6 +102,18 @@ export async function getTranscribeUrl(opts: {
   return url
 }
 
+/** The target text of examples the server already holds, by id; an unknown id is left out. */
+export async function getExamplePreviews(
+  ids: readonly string[],
+  targetLang: LangCode,
+): Promise<Record<string, string>> {
+  const { previews } = await request<{ previews: Record<string, string> }>(
+    '/api/example-previews',
+    { method: 'POST', body: { ids, targetLang }, anonymous: true },
+  )
+  return previews
+}
+
 export function getExample(phraseId: string, targetLang: LangCode): Promise<PhraseResult> {
   return request<PhraseResult>('/api/examples', {
     method: 'POST',

@@ -179,6 +179,8 @@ export async function makeEnv({
     phrasesError: null,
     phrasesCalls: [],
     exampleCalls: [],
+    previewCalls: [],
+    previewsError: false,
     checkCalls: 0,
     proofCalls: [],
     proofError: null,
@@ -269,6 +271,18 @@ export async function makeEnv({
     if (!english) return json(r, apiError('bad_request', `no sample phrase ${b.phraseId}`), 400)
     state.shown.push(english)
     json(r, phraseResult(english, b.targetLang))
+  })
+  // Target text of the examples the server holds; the mock holds them all, as a warmed server does.
+  await page.route('**/api/example-previews', async (r) => {
+    const b = r.request().postDataJSON()
+    state.previewCalls.push(b.targetLang)
+    if (state.previewsError) return json(r, apiError('internal', 'down'), 500)
+    const previews = {}
+    for (const id of b.ids) {
+      const english = SAMPLE_PHRASES.find((p) => p.id === id)?.english
+      if (english) previews[id] = phraseResult(english, b.targetLang).natural
+    }
+    json(r, { previews })
   })
   await page.route('**/api/phrases', async (r) => {
     const b = r.request().postDataJSON()

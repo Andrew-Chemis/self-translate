@@ -468,6 +468,38 @@ describe('POST /api/examples', () => {
   })
 })
 
+describe('POST /api/example-previews', () => {
+  it('returns the stored target text and generates nothing', async () => {
+    const { app, deps } = setup()
+    await post(app, '/api/examples', { phraseId: A, targetLang: 'ja' })
+    vi.mocked(deps.translate).mockClear()
+    const res = await post(app, '/api/example-previews', {
+      ids: [A, B, 'b-not-a-phrase', 7],
+      targetLang: 'ja',
+    })
+    expect(res.status).toBe(200)
+    expect(await res.json()).toEqual({ previews: { [A]: 'こんにちは' } })
+    expect(deps.translate).not.toHaveBeenCalled()
+    expect(await deps.usage.usedToday(null, 'example')).toBe(1)
+  })
+
+  it('reads the store once per example inside the cache window', async () => {
+    const examples = new InMemoryExampleStore()
+    const get = vi.spyOn(examples, 'get')
+    const { app } = setup({ examples })
+    for (let i = 0; i < 3; i++)
+      await post(app, '/api/example-previews', { ids: [A], targetLang: 'es' })
+    expect(get).toHaveBeenCalledTimes(1)
+  })
+
+  it('rejects an unsupported language', async () => {
+    const { app } = setup()
+    expect((await post(app, '/api/example-previews', { ids: [A], targetLang: 'fr' })).status).toBe(
+      400,
+    )
+  })
+})
+
 describe('examples storage and budget', () => {
   it('reads a stored example without a model call or a budget slot', async () => {
     const first = setup()
