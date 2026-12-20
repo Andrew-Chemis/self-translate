@@ -140,6 +140,7 @@ export async function makeEnv({
   browser,
   scheme = 'dark',
   signedIn = false,
+  mic = 'granted',
   w = 390,
   h = 844,
   seed = 7,
@@ -148,13 +149,22 @@ export async function makeEnv({
   const ctx = await browser.newContext({
     viewport: { width: w, height: h },
     deviceScaleFactor: 1,
-    permissions: ['microphone'],
+    permissions: mic === 'granted' ? ['microphone'] : [],
     colorScheme: scheme,
     reducedMotion,
     serviceWorkers: 'block',
   })
   const page = await ctx.newPage()
   const log = []
+  // `mic` is 'granted', 'denied' (getUserMedia rejects, as after a refused prompt) or 'absent' (no media devices).
+  if (mic !== 'granted')
+    await page.addInitScript((how) => {
+      if (how === 'absent')
+        Object.defineProperty(navigator, 'mediaDevices', { value: undefined, configurable: true })
+      else
+        navigator.mediaDevices.getUserMedia = () =>
+          Promise.reject(new DOMException('Permission denied', 'NotAllowedError'))
+    }, mic)
   const state = {
     signedIn,
     rows: makeRows(),
@@ -480,16 +490,18 @@ export async function makeEnv({
       await page.waitForSelector('.shell .top, .shell [role=alert]', { timeout: 8000 })
       await settle(page)
     },
-    /** Page-absolute box of the first match, or null. */
+    /** Page-absolute box of the first match, or null; a fixed or sticky bar is measured in the viewport, so a scroll does not read as a move. */
     async rect(sel, nth = 0) {
       return page.evaluate(
         ([q, n]) => {
           const e = document.querySelectorAll(q)[n]
           if (!e) return null
           const r = e.getBoundingClientRect()
+          const bar = e.closest('.dock, .actionbar, .tabbar, .top') ?? e
+          const pinned = ['fixed', 'sticky'].includes(getComputedStyle(bar).position)
           return {
             x: Math.round(r.x * 10) / 10,
-            y: Math.round((r.y + scrollY) * 10) / 10,
+            y: Math.round((r.y + (pinned ? 0 : scrollY)) * 10) / 10,
             w: Math.round(r.width * 10) / 10,
             h: Math.round(r.height * 10) / 10,
           }

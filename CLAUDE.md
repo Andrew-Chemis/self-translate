@@ -29,6 +29,8 @@ Gen 3. Read `docs/build-notes.md` first; it is append-only and lists what is unv
   assertions in `tests/visual/`; fix the layout, never loosen the 0 px tolerance.
   `buttons.spec.mjs` watches every visible control through its state changes and fails on any box change;
   `toggles.spec.mjs` switches language, script, speed and mode on three flows and checks the shown text and the request counts.
+  `loop.spec.mjs` walks sample phrase, miss, drill, Today with the item due, proof at 390x844 with no microphone and no
+  account, requires each result inside the viewport and not under a fixed bar, and fails above its tap ceiling (`TAP_CEILING`).
 
 ## Hackathon rules (AWS "Amplify Your Ideas")
 
