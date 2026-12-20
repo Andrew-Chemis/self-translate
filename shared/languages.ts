@@ -42,7 +42,7 @@ export const LANGUAGES: Record<LangCode, LanguageConfig> = {
     pollyVoiceId: 'Bianca',
     hasReadings: false,
     registerNote:
-      'Use the polite Lei with strangers and in shops, drop subject pronouns the way people do, and prefer the everyday word over a bookish one.',
+      "Use the polite Lei with strangers and in shops, drop subject pronouns the way people do, and prefer the everyday word over a bookish one. When a form depends on the speaker's gender, use the masculine and give the feminine in the gloss meaning.",
   },
 }
 
