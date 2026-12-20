@@ -1,8 +1,9 @@
 // Phrase fixtures shared by the unit suite and the screenshot suite's mock layer: a small lexicon
 // with glosses, timings that sum to the silent clip, and a PhraseResult builder.
-import type { LangCode } from '../../shared/languages.ts'
+import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
 import type { GlossEntry, PhraseResult, Span } from '../../shared/types.ts'
 import { silentMp3 } from './frames.ts'
+import { ITALIAN } from './italian.ts'
 
 /** Long enough to sample every state, short enough that a whole Build up stays quick. */
 export const AUDIO_MS = 1500
@@ -28,7 +29,7 @@ const L = (natural: string, literal: string, rows: Row[]) => ({
     gloss(word, chunk, { reading, romaji, meaning }),
   ),
 })
-export const LEX: Record<string, Record<LangCode, Lexed>> = {
+const SPANISH_JAPANESE: Record<string, Record<'ja' | 'es', Lexed>> = {
   'Nice to meet you.': {
     ja: L('はじめまして。', 'First time (meeting).', [
       ['はじめまして', 'はじめまして', 'hajimemashite', 'nice to meet you', 0],
@@ -693,12 +694,31 @@ export const LEX: Record<string, Record<LangCode, Lexed>> = {
     ),
   },
 }
+/** Japanese and Spanish by hand, Italian from its own file; every entry has all three. */
+export const LEX: Record<string, Record<LangCode, Lexed>> = Object.fromEntries(
+  Object.entries(SPANISH_JAPANESE).map(([english, entry]) => {
+    const it = ITALIAN[english]
+    return [
+      english,
+      {
+        ...entry,
+        it: it
+          ? L(
+              it.natural,
+              it.literal,
+              it.rows.map(([w, m, c]): Row => [w, '', '', m, c]),
+            )
+          : undefined,
+      },
+    ]
+  }),
+) as Record<string, Record<LangCode, Lexed>>
 // Typed text that is not in the lexicon falls back to this entry, with the English kept as typed.
 export const FALLBACK_KEY = "I'd like a table by the window."
 const FALLBACK = LEX[FALLBACK_KEY]!
 
 export function build(english: string, lang: LangCode, { estimated = false } = {}) {
-  const base = (LEX[english] ?? { ja: FALLBACK.ja, es: FALLBACK.es })[lang]
+  const base = (LEX[english] ?? FALLBACK)[lang]
   const entries = base.gloss
   const total = entries.reduce((n, g) => n + Math.max(1, g.word.length), 0)
   let t = 150
@@ -735,7 +755,7 @@ export function phraseResult(
     saved: false,
     target_lang: lang,
     english,
-    voice_id: lang === 'ja' ? 'Kazuha' : 'Lupe',
+    voice_id: LANGUAGES[lang].pollyVoiceId,
     audio_mp3: MP3,
     ...b,
     ...over,

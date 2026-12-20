@@ -24,7 +24,7 @@ describe('fixtures', () => {
     expect(MP3).toBe(silentMp3(AUDIO_MS).toString('base64'))
   })
 
-  it('has a matching Japanese and Spanish pair for every beginner sample phrase', () => {
+  it('has a matching Japanese, Spanish and Italian triple for every beginner sample phrase', () => {
     for (const p of SAMPLE_PHRASES.filter((x) => x.level === 'beginner')) {
       expect(LEX[p.english], p.english).toBeDefined()
     }
@@ -32,7 +32,7 @@ describe('fixtures', () => {
 
   it('builds phrases whose timings cover each gloss word and chunk, in order', () => {
     for (const [english, byLang] of Object.entries(LEX)) {
-      for (const lang of ['ja', 'es'] as const) {
+      for (const lang of ['ja', 'es', 'it'] as const) {
         const r = phraseResult(english, lang)
         expect(r.timings?.words).toHaveLength(r.gloss.length)
         const starts = r.timings?.words.map((w) => w.startMs) ?? []

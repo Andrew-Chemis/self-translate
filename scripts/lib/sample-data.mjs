@@ -1,5 +1,5 @@
 // Consistency of the sample and fixture data: a screenshot, a grader scan or a blind reviewer reads
-// an English sentence beside its Japanese and Spanish, so the three must come from one entry.
+// an English sentence beside its Japanese, Spanish and Italian, so the three must come from one entry.
 // Pure functions over data; tests/sampleData.test.ts and grader check H21 feed them the repo's data.
 
 const STOP = new Set(
@@ -7,7 +7,7 @@ const STOP = new Set(
     ' ',
   ),
 )
-const LANGS = ['ja', 'es']
+const LANGS = ['ja', 'es', 'it']
 
 /** Content words of English text, lower-cased and cut to four letters, so hungry and hunger agree. */
 export function contentWords(text) {
@@ -36,7 +36,7 @@ function glossSpells(natural, gloss) {
 
 /**
  * Problems in the fixture lexicon against the catalogue.
- * `samples` is SAMPLE_PHRASES, `lex` maps an English sentence to `{ja, es}` entries of
+ * `samples` is SAMPLE_PHRASES, `lex` maps an English sentence to `{ja, es, it}` entries of
  * `{natural, literal, gloss}`, and `fallbackKey` is the sentence whose entry stands in for typed text.
  */
 export function lexiconProblems({ samples, lex, fallbackKey }) {
@@ -104,31 +104,51 @@ export function workedPairProblems({ pairs, samples, lex }) {
  * Problems in the proof partner's mocked lines. Each scenario needs an opener that fits it, and across
  * a proof (the opener, then the reply after each learner turn) no line repeats.
  */
-export function proofFixtureProblems({ scenarios, openers, fits, partnerLine, learnerTurns }) {
+export function proofFixtureProblems({
+  scenarios,
+  openers,
+  fits,
+  partnerLine,
+  learnerTurns,
+  others = [],
+}) {
   const problems = []
-  for (const scenario of scenarios) {
-    const opener = openers[scenario]
-    const rule = fits[scenario]
-    if (!opener) problems.push(`scenario "${scenario}" has no opener`)
-    if (!rule) problems.push(`scenario "${scenario}" declares no opener keywords`)
-    if (!opener || !rule) continue
-    if (!rule.fits.test(opener.english))
-      problems.push(`opener "${opener.english}" does not fit "${scenario}"`)
-    if (rule.clashes.test(opener.english))
-      problems.push(`opener "${opener.english}" belongs to another setting than "${scenario}"`)
-    const lines = Array.from({ length: learnerTurns + 1 }, (_, n) => partnerLine(scenario, n))
-    for (const field of ['line', 'english']) {
-      const texts = lines.map((l) => l[field])
-      const dup = texts.find((t, i) => texts.indexOf(t) !== i)
-      if (dup !== undefined)
-        problems.push(`"${scenario}": the partner says "${dup}" twice in one proof`)
+  const sets = [
+    { lang: 'ja', openers, partnerLine, readings: true },
+    ...others.map((o) => ({ readings: false, ...o })),
+  ]
+  for (const set of sets) {
+    const tag = set.lang === 'ja' ? '' : ` (${set.lang})`
+    for (const scenario of scenarios) {
+      const opener = set.openers[scenario]
+      const rule = fits[scenario]
+      if (!opener) problems.push(`scenario "${scenario}"${tag} has no opener`)
+      if (!rule) problems.push(`scenario "${scenario}" declares no opener keywords`)
+      if (!opener || !rule) continue
+      if (!rule.fits.test(opener.english))
+        problems.push(`opener "${opener.english}"${tag} does not fit "${scenario}"`)
+      if (rule.clashes.test(opener.english))
+        problems.push(
+          `opener "${opener.english}"${tag} belongs to another setting than "${scenario}"`,
+        )
+      const lines = Array.from({ length: learnerTurns + 1 }, (_, n) =>
+        set.partnerLine(scenario, n, set.lang),
+      )
+      for (const field of ['line', 'english']) {
+        const texts = lines.map((l) => l[field])
+        const dup = texts.find((t, i) => texts.indexOf(t) !== i)
+        if (dup !== undefined)
+          problems.push(`"${scenario}"${tag}: the partner says "${dup}" twice in one proof`)
+      }
+      for (const l of lines)
+        if (!l.line || !l.english || (set.readings && (!l.reading || !l.romaji)))
+          problems.push(
+            `"${scenario}"${tag}: a partner line lacks its ${set.readings ? 'reading, romaji or ' : ''}English`,
+          )
     }
-    for (const l of lines)
-      if (!l.line || !l.reading || !l.romaji || !l.english)
-        problems.push(`"${scenario}": a partner line lacks its reading, romaji or English`)
+    for (const scenario of Object.keys(set.openers))
+      if (!scenarios.includes(scenario)) problems.push(`opener for unknown scenario "${scenario}"`)
   }
-  for (const scenario of Object.keys(openers))
-    if (!scenarios.includes(scenario)) problems.push(`opener for unknown scenario "${scenario}"`)
   return problems
 }
 
@@ -155,6 +175,7 @@ export async function sampleDataProblems(root) {
       fits: proof.OPENER_FITS,
       partnerLine: proof.partnerLine,
       learnerTurns: PROOF_LEARNER_TURNS,
+      others: [{ lang: 'it', openers: proof.ITALIAN_OPENERS, partnerLine: proof.partnerLine }],
     }),
   ]
 }

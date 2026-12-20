@@ -2,7 +2,7 @@
 // Fills the server's example store: one POST /api/examples per phrase id and language, three at
 // a time. A per-minute 429 waits and retries up to three times (scripts/lib/http.mjs); a daily cap
 // is reported as capped, not as a failure.
-// Usage: node scripts/warm-examples.mjs <baseUrl> [--langs ja,es] [--check-samples --max-usd <n>]
+// Usage: node scripts/warm-examples.mjs <baseUrl> [--langs ja,es,it] [--check-samples --max-usd <n>]
 // Exit codes: 0 every example warmed with audio; 1 a failure or an example ending audio_failed
 // (the ids are listed); 2 usage; 3 only caps stopped some examples (rerun after the cap resets).
 // --check-samples is paid and opt-in: it submits each warmed example's natural text to /api/check as
@@ -23,7 +23,7 @@ import {
 } from './lib/sample-quality.mjs'
 
 const USAGE =
-  'Usage: node scripts/warm-examples.mjs <baseUrl> [--langs ja,es] [--check-samples --max-usd <n>]'
+  'Usage: node scripts/warm-examples.mjs <baseUrl> [--langs ja,es,it] [--check-samples --max-usd <n>]'
 const CONCURRENCY = 3
 export const CHECK_PACE_MS = 3300
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -84,7 +84,7 @@ function readExisting() {
   }
 }
 
-/** Unchecked examples first, then the oldest check, phrases outer and languages inner so a capped run covers both languages. */
+/** Unchecked examples first, then the oldest check, phrases outer and languages inner so a capped run covers every language. */
 export function checkOrder(examples, existing) {
   const seen = new Map(existing.map((r) => [`${r.lang}:${r.id}`, r.date]))
   const rank = (e) => seen.get(`${e.targetLang}:${e.phraseId}`) ?? ''

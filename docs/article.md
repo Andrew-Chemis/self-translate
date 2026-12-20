@@ -61,7 +61,7 @@ I'm on Haiku 4.5 because Haiku 5.5's tokens-per-minute quota was 0 in every acco
 | Busy    | 100 sentences and 100 checks a day | $33.24    | $19.74    |
 | Ceiling | every cap full, every day          | $199.44   | $118.44   |
 
-Warming the 64 examples costs about $0.27 each time (Polly and Claude, no recording). Polly's free tier (1M characters a month for 12 months) covers about 12,500 sentences.
+Warming the 96 examples costs about $0.40 each time (Polly and Claude, no recording). Polly's free tier (1M characters a month for 12 months) covers about 12,500 sentences.
 
 Every figure above is an estimate. The server logs the model's token counts, and a week of Cost Explorer data will replace the estimates, including the us-west-2 Transcribe rate (`server/costs.ts` assumes $0.024 a minute).
 

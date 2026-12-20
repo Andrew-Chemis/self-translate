@@ -11,7 +11,7 @@ import { checkSampleData } from '../scripts/grade/checks-second.mjs'
 import { SAMPLE_PHRASES, WORKED_PAIRS } from '../shared/phrases.ts'
 import { PROOF_LEARNER_TURNS, SCENARIOS } from '../shared/proof.ts'
 import { FALLBACK_KEY, LEX } from './fixtures/phrases.ts'
-import { OPENERS, OPENER_FITS, partnerLine } from './fixtures/proof.ts'
+import { ITALIAN_OPENERS, OPENERS, OPENER_FITS, partnerLine } from './fixtures/proof.ts'
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url))
 const lex = () => structuredClone(LEX)
@@ -21,6 +21,7 @@ const proof = (over = {}) => ({
   fits: OPENER_FITS,
   partnerLine,
   learnerTurns: PROOF_LEARNER_TURNS,
+  others: [{ lang: 'it', openers: ITALIAN_OPENERS, partnerLine }],
   ...over,
 })
 
@@ -30,13 +31,14 @@ describe('sample data consistency', () => {
     expect((await checkSampleData(ROOT)).status).toBe('PASS')
   })
 
-  it('has a Japanese and a Spanish fixture for every sample phrase id, from one entry', () => {
+  it('has a Japanese, a Spanish and an Italian fixture for every sample phrase id, from one entry', () => {
     expect(
       lexiconProblems({ samples: SAMPLE_PHRASES, lex: LEX, fallbackKey: FALLBACK_KEY }),
     ).toEqual([])
     for (const s of SAMPLE_PHRASES) {
       expect(LEX[s.english]?.ja.natural, s.id).toBeTruthy()
       expect(LEX[s.english]?.es.natural, s.id).toBeTruthy()
+      expect(LEX[s.english]?.it.natural, s.id).toBeTruthy()
     }
   })
 

@@ -1,5 +1,6 @@
 // Mock layer for the screenshot suite: every network call the app makes is answered here, so the
 // built app runs offline. The backend, the Transcribe socket and the microphone are all fake.
+import { LANGUAGES } from '../../shared/languages.ts'
 import { SAMPLE_PHRASES } from '../../shared/phrases.ts'
 import { exceptionFrame, transcriptFrame } from '../fixtures/frames.ts'
 import { MP3, build, phraseResult } from '../fixtures/phrases.ts'
@@ -23,7 +24,7 @@ export function makeRows() {
       literal_text: b.literal,
       gloss: b.gloss,
       timings: b.timings,
-      voice_id: lang === 'ja' ? 'Kazuha' : 'Lupe',
+      voice_id: LANGUAGES[lang].pollyVoiceId,
       practice_again: false,
       created_at: iso(-daysAgo * DAY),
       last_practiced_at: null,
@@ -325,11 +326,11 @@ export async function makeEnv({
       return json(r, apiError(c, m), s)
     }
     const learner = b.turns.filter((t) => t.who === 'learner').length + (b.reply ? 1 : 0)
-    const partner = partnerLine(b.scenario, learner)
+    const partner = partnerLine(b.scenario, learner, b.lang)
     json(r, {
       ...partner,
       audio_mp3: MP3,
-      voice_id: 'Kazuha',
+      voice_id: LANGUAGES[b.lang]?.pollyVoiceId ?? 'Kazuha',
       timings: null,
       used: b.reply && b.parts[0] ? [b.parts[0].id] : [],
       missed: b.reply && b.parts[1] ? [b.parts[1].id] : [],

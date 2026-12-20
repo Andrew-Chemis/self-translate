@@ -58,14 +58,53 @@ export const REPLY_LINES: readonly PartnerLine[] = [
   },
 ]
 
+/** The Italian partner: the opener of each scenario (polite Lei) and the replies, with no reading or romaji. */
+export const ITALIAN_OPENERS: Record<Scenario, PartnerLine> = {
+  'Meeting someone for the first time': {
+    line: 'Piacere. Come si chiama?',
+    reading: '',
+    romaji: '',
+    english: 'Nice to meet you. What is your name?',
+  },
+  'Ordering a drink at a cafe': {
+    line: 'Buongiorno! Cosa desidera?',
+    reading: '',
+    romaji: '',
+    english: 'Good morning! What would you like?',
+  },
+  'Asking where something is': {
+    line: 'Buongiorno. Posso aiutarla?',
+    reading: '',
+    romaji: '',
+    english: 'Hello. Can I help you?',
+  },
+  'Shopping for a small gift': {
+    line: 'Buongiorno! Cerca qualcosa in particolare?',
+    reading: '',
+    romaji: '',
+    english: 'Hello! Are you looking for something in particular?',
+  },
+}
+
+export const ITALIAN_REPLY_LINES: readonly PartnerLine[] = [
+  { line: 'Di dove è?', reading: '', romaji: '', english: 'Where are you from?' },
+  { line: 'Prego, da questa parte.', reading: '', romaji: '', english: 'Please, this way.' },
+  {
+    line: 'Grazie mille e arrivederci!',
+    reading: '',
+    romaji: '',
+    english: 'Thank you very much, and goodbye!',
+  },
+]
+
 /** The partner's line after `learnerTurns` learner replies: the opener, then each reply line, then the last again. */
-export function partnerLine(scenario: string, learnerTurns: number): PartnerLine {
-  const opener =
-    (OPENERS as Record<string, PartnerLine>)[scenario] ??
-    OPENERS['Meeting someone for the first time']
+export function partnerLine(scenario: string, learnerTurns: number, lang = 'ja'): PartnerLine {
+  const openers: Record<string, PartnerLine> = lang === 'it' ? ITALIAN_OPENERS : OPENERS
+  const replies = lang === 'it' ? ITALIAN_REPLY_LINES : REPLY_LINES
+  const opener = openers[scenario] ?? (openers['Meeting someone for the first time'] as PartnerLine)
   return learnerTurns === 0
     ? opener
-    : (REPLY_LINES[Math.min(learnerTurns, REPLY_LINES.length) - 1] as PartnerLine)
+    : (replies[Math.min(learnerTurns, replies.length) - 1] as PartnerLine)
 }
 
 /**
