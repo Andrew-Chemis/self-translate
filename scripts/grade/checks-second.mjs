@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { honestyFindings, honestyTargets } from '../lib/honesty.mjs'
 import { git } from '../lib/repo.mjs'
+import { sampleDataProblems } from '../lib/sample-data.mjs'
 import { SAMPLE_QUALITY_FILE, parseSampleQuality } from '../lib/sample-quality.mjs'
 import { SERVICE_NAMES, aboutServices, claimedServices, keyOf, rec } from './checks-repo.mjs'
 
@@ -449,6 +450,18 @@ export function checkHonesty(root) {
   )
 }
 
+/** H21: the sample phrases, their fixtures, the worked pair and the proof partner's mocked lines come from one entry each. */
+export async function checkSampleData(root) {
+  const problems = await sampleDataProblems(root)
+  return verdict(
+    'H21',
+    problems.length === 0,
+    problems.length === 0 ? 'every entry pairs up' : `${problems.length} problems`,
+    'each sample phrase has English, ja and es from one entry; the worked pair matches its fixture; each proof opener fits its scenario; no partner line repeats',
+    problems.slice(0, 3).join('; '),
+  )
+}
+
 /** Every Group H record that needs no browser and no network. */
 export async function secondRepoChecks(root, now = Date.now()) {
   const out = []
@@ -513,6 +526,7 @@ export async function secondRepoChecks(root, now = Date.now()) {
     ),
   )
   out.push(checkHonesty(root))
+  out.push(await checkSampleData(root))
   const tests = read(root, 'tests/hostile.test.ts') ?? ''
   out.push(
     rec(

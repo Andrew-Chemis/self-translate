@@ -3,6 +3,7 @@
 import { SAMPLE_PHRASES } from '../../shared/phrases.ts'
 import { exceptionFrame, transcriptFrame } from '../fixtures/frames.ts'
 import { MP3, build, phraseResult } from '../fixtures/phrases.ts'
+import { partnerLine } from '../fixtures/proof.ts'
 import { costsFixture, usageFixture } from '../fixtures/summaries.ts'
 import { chromium } from './playwright.mjs'
 
@@ -101,56 +102,6 @@ const SESSION = () => ({
   },
   user: USER,
 })
-
-/** What the proof partner says on each turn: the opening line, two replies and the close. */
-const OPENERS = {
-  'Meeting someone for the first time': {
-    line: 'はじめまして。',
-    reading: 'はじめまして。',
-    romaji: 'hajimemashite.',
-    english: 'Nice to meet you.',
-  },
-  'Ordering a drink at a cafe': {
-    line: 'いらっしゃいませ。',
-    reading: 'いらっしゃいませ。',
-    romaji: 'irasshaimase.',
-    english: 'Welcome.',
-  },
-  'Asking where something is': {
-    line: 'こんにちは。どうしましたか。',
-    reading: 'こんにちは。どうしましたか。',
-    romaji: 'konnichiwa. doushimashita ka.',
-    english: 'Hello. What is the matter?',
-  },
-  'Shopping for a small gift': {
-    line: 'いらっしゃいませ。',
-    reading: 'いらっしゃいませ。',
-    romaji: 'irasshaimase.',
-    english: 'Welcome.',
-  },
-}
-
-const PARTNER_LINES = [
-  OPENERS['Meeting someone for the first time'],
-  {
-    line: 'お名前は何ですか。',
-    reading: 'おなまえはなんですか。',
-    romaji: 'onamae wa nan desu ka.',
-    english: 'What is your name?',
-  },
-  {
-    line: 'どうぞ、こちらです。',
-    reading: 'どうぞ、こちらです。',
-    romaji: 'douzo, kochira desu.',
-    english: 'Please, this way.',
-  },
-  {
-    line: 'ありがとうございました。',
-    reading: 'ありがとうございました。',
-    romaji: 'arigatou gozaimashita.',
-    english: 'Thank you very much.',
-  },
-]
 
 export const apiError = (code, message) => ({ error: { code, message } })
 
@@ -303,7 +254,8 @@ export async function makeEnv({
       return json(r, apiError(c, m), s)
     }
     state.exampleCalls.push(b.targetLang)
-    const english = SAMPLE_PHRASES.find((p) => p.id === b.phraseId)?.english ?? 'Nice to meet you.'
+    const english = SAMPLE_PHRASES.find((p) => p.id === b.phraseId)?.english
+    if (!english) return json(r, apiError('bad_request', `no sample phrase ${b.phraseId}`), 400)
     state.shown.push(english)
     json(r, phraseResult(english, b.targetLang))
   })
@@ -363,10 +315,7 @@ export async function makeEnv({
       return json(r, apiError(c, m), s)
     }
     const learner = b.turns.filter((t) => t.who === 'learner').length + (b.reply ? 1 : 0)
-    const partner =
-      learner === 0
-        ? (OPENERS[b.scenario] ?? PARTNER_LINES[0])
-        : PARTNER_LINES[Math.min(learner, PARTNER_LINES.length - 1)]
+    const partner = partnerLine(b.scenario, learner)
     json(r, {
       ...partner,
       audio_mp3: MP3,

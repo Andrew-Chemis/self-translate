@@ -102,7 +102,7 @@ Owner actions the scan cannot do for you: commit a real aws-amplify skill log (s
 
 ### Group H, "Second look"
 
-`pnpm grade` records H1 to H20; `pnpm verify --quick` runs the repo-only ones through `check-hackathon`.
+`pnpm grade` records H1 to H21; `pnpm verify --quick` runs the repo-only ones through `check-hackathon`.
 
 | Id  | What                                                                                                                                                                                                                             | Where it runs                                  | Needs the owner                                                          |
 | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------ |
@@ -126,12 +126,17 @@ Owner actions the scan cannot do for you: commit a real aws-amplify skill log (s
 | H18 | The Try it worked pair in `shared/phrases.ts` equals the live `/api/examples` natural text for its id, in each language; no model call, the examples are cached                                                                  | live; skipped locally                          | `--live`                                                                 |
 | H19 | `docs/sample-quality.md` exists, is dated within 30 days and lists no `off` verdict for a warmed example's own natural text                                                                                                      | repo                                           | `node scripts/warm-examples.mjs <app URL> --check-samples --max-usd <n>` |
 | H20 | No UI copy, README, press release, `docs/article.md` or `public/llms.txt` claims to grade pronunciation (see below)                                                                                                              | repo                                           | no                                                                       |
+| H21 | Sample data pairs up: each sample phrase has a Japanese and a Spanish fixture from one entry, the worked pair matches its fixture, each proof opener fits its scenario, no partner line repeats (see below)                      | repo                                           | no                                                                       |
 
 The GIF is generated from the mock layer, so it spends nothing, but it records the current UI: regenerate it after a UI change (`pnpm run build && node scripts/make-demo-gif.mjs`). The eval and the latency script call the deployed app and spend real money. Both print an estimate from `server/costs.ts` and refuse to run above `--max-usd`. On Haiku 4.5 the eval is about 19 cents and the latency run about 6 cents; on Haiku 5.5 about 5 cents and 2 cents. Pass `--max-usd` to run on 4.5.
 
 ### Honesty wording lint (H20)
 
 `node scripts/check-honesty.mjs` (a `pnpm verify --quick` stage) scans `src/**/*.ts(x)` and `shared/**/*.ts` (comment lines skipped, only copy counts), `public/*.html`, `README.md`, `docs/article.md`, `public/llms.txt` and the press release. The app shows the words a speech engine heard, never a grade, so it fails on "pronunciation score", "score your pronunciation", "accent score", "weakest sound", "still fails", and a percent next to "heard" or "recognised" (on the same line, in the next line, or across a tag: `<dt>Words recognised</dt><dd>{percent}%</dd>`). A percent beside "used" is allowed: the proof counts the learner's own words, not sounds. A negation earlier in the same sentence ("this is not a pronunciation score") makes a disclaimer, not a claim. A deliberate use carries `honesty-ok` on its line. Rules: `scripts/lib/honesty.mjs`.
+
+### Sample data consistency (H21)
+
+`tests/sampleData.test.mjs` and grader check H21 read the catalogue (`shared/phrases.ts`), the fixture lexicon (`tests/fixtures/phrases.ts`) and the proof fixtures (`tests/fixtures/proof.ts`) through `scripts/lib/sample-data.mjs`. Per sample phrase id: a `ja` and an `es` entry exist; the gloss words spell the natural text; at least one gloss meaning shares a content word (first four letters) with the English, which catches a translation taken from another phrase; no two entries share a Japanese or a Spanish text. The worked pair names a sample id, repeats its English and equals its fixture. Per proof scenario in `SCENARIOS`: an opener exists, matches the `fits` words declared in `OPENER_FITS` and none of its `clashes` words, and the opener plus the reply after each learner turn repeat no line. The screenshot mock answers `/api/examples` with a 400 for an id that is not a sample phrase, so a screenshot never pairs one phrase's English with another's translation.
 
 ### Sample phrase quality (H19)
 
