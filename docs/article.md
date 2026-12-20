@@ -8,7 +8,7 @@ Courses choose the sentences. A year of textbook dialogue about someone else's t
 
 ## What I built
 
-- **Try it**, with no account and no microphone: 32 sample phrases at three levels (12 Beginner, 12 Everyday, 8 Challenge), three on screen at a time, with Shuffle.
+- **Speak**, with no account and no microphone: 32 sample phrases at three levels (12 Beginner, 12 Everyday, 8 Challenge), three on screen at a time, with Shuffle.
 - Three views of every translation: natural, literal (the target word order, in English) and word by word. Japanese has a kanji, kana and romaji toggle.
 - Normal and slow speed modes. Slow is `playbackRate` 0.7 in the browser rather than a second synthesis, and tapping any word plays only that word, because Amazon Polly's word speech marks tie each word to its moment in the audio.
 - **Build up** plays the last chunk, then the last two, then three, with a pause after each for me to repeat.
@@ -39,7 +39,7 @@ Gen 3 has a Bedrock integration, but nothing for Polly or Transcribe, and the Ma
 
 Step 2 is the decision I'd defend first. The Basic plan's 5 vCPU-hours a month cover the function and builds together, and relaying speech through the function would spend them holding sockets open.
 
-The Try it examples are generated once after each deploy by `scripts/warm-examples.mjs` and stored, so a judge's first tap reads a saved row (0.47 s cached against 4.0 s uncached in my smoke test). Bedrock calls time out at 20 s. A deadline derived from the 60 s function limit and Polly's 25 s budget trims the SDK retry and skips the retry of an unparseable answer when too little time is left. Polly's client speaks HTTP/1.1, because one failed stream on a shared HTTP/2 session failed every concurrent call. A failed call ends inside the function's limit and refunds the visitor's slot, except a model refusal, which keeps its charge.
+The Speak samples are generated once after each deploy by `scripts/warm-examples.mjs` and stored, so a judge's first tap reads a saved row (0.47 s cached against 4.0 s uncached in my smoke test). Bedrock calls time out at 20 s. A deadline derived from the 60 s function limit and Polly's 25 s budget trims the SDK retry and skips the retry of an unparseable answer when too little time is left. Polly's client speaks HTTP/1.1, because one failed stream on a shared HTTP/2 session failed every concurrent call. A failed call ends inside the function's limit and refunds the visitor's slot, except a model refusal, which keeps its charge.
 
 ## What it costs to run
 

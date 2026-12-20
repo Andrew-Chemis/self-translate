@@ -186,7 +186,7 @@ else
   failures+=("no app URL: the commit, audio and log gates did not run (pass --app-url)")
 fi
 
-step "Warm the Try it examples (every phrase, all languages) and the audio gate"
+step "Warm the sample examples (every phrase, all languages) and the audio gate"
 if [ -n "$APP_URL" ]; then
   warm_status=0
   node scripts/warm-examples.mjs "$APP_URL" || warm_status=$?

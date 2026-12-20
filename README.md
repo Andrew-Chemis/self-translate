@@ -8,11 +8,11 @@ Live app: https://self-translate.amplify.app
 
 Built for the AWS Builder Center "Amplify Your Ideas" competition. **#AWSAmplifyCompetition**, category **#daily-life-enhancement**. Source under the MIT license: https://github.com/Andrew-Chemis/self-translate
 
-Try it needs no account and no microphone: every sample phrase, your own typed sentence and a typed Say it work for an anonymous visitor. [About](public/about.html), [article](docs/article.md), [deploy and configuration](docs/deploy.md).
+Speak needs no account and no microphone: every sample phrase, your own typed sentence and a typed Say it work for an anonymous visitor. [About](public/about.html), [article](docs/article.md), [deploy and configuration](docs/deploy.md).
 
 ## What it does
 
-- **Try it**: 32 sample phrases in three levels, generated once after each deploy and stored, so they load without a model call (0.47 s cached against 4.0 s uncached in one smoke test).
+- **Speak**: 32 sample phrases in three levels, generated once after each deploy and stored, so they load without a model call (0.47 s cached against 4.0 s uncached in one smoke test).
 - **Learn**: natural, literal and word-by-word views, with a kanji, kana and romaji toggle for Japanese.
 - **Slow, word taps, Build up**: slow is 0.7x playback in the browser; Polly word marks place each word in the audio.
 - **Say it**: the target is hidden. Claude checks the meaning and Transcribe shows the words it heard, marked heard or not heard. It shows what a speech engine heard, never a grade. A word bank replaces the microphone.

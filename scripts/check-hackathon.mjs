@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Checks the repo against the AWS "Amplify Your Ideas" entry rules that a repository can show:
-// an OSI license, a README with the pieces judges look for, no account ID, an anonymous Try it (checked against the real app),
+// an OSI license, a README with the pieces judges look for, no account ID, an anonymous Speak screen (checked against the real app),
 // and the default caps. Pass --final to turn the "app URL not set yet" warning into a failure.
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -44,7 +44,7 @@ export function checkReadme(readme, { final = false } = {}) {
 }
 
 /**
- * The routes Try it uses without an account must not demand a session: build the real app with
+ * The routes Speak uses without an account must not demand a session: build the real app with
  * fake dependencies and send each one an anonymous POST.
  */
 export async function checkAnonymousAccess() {
@@ -114,7 +114,7 @@ export { InMemoryUsageStore } from './server/services/usage.ts'`,
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(body),
       })
-      if (res.status === 401) problems.push(`${path} requires sign-in; Try it must stay anonymous`)
+      if (res.status === 401) problems.push(`${path} requires sign-in; Speak must stay anonymous`)
       else if (res.status >= 500)
         problems.push(`${path} answered ${res.status} to an anonymous POST`)
     }
@@ -227,7 +227,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const w of warnings) console.warn(`WARN ${w}`)
   if (problems.length === 0) {
     console.log(
-      'Hackathon rules: OK (license, README, no account ID, anonymous Try it, default caps, grader text checks).',
+      'Hackathon rules: OK (license, README, no account ID, anonymous Speak, default caps, grader text checks).',
     )
   } else {
     for (const p of problems) console.error(`FAIL ${p}`)

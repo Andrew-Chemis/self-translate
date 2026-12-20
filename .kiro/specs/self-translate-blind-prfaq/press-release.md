@@ -91,7 +91,7 @@ Chrome; the source is MIT-licensed on GitHub with a one-script deploy to AWS Amp
 
 ## Customer FAQ
 
-**Do I need an account?** No. The examples and the Speak button work without one. An
+**Do I need an account?** No. The samples and the Speak button work without one. An
 account saves your sentences and gives you your own daily allowance.
 
 **I can't use a microphone right now. Can I still try it?** Yes. Tap an example, or type

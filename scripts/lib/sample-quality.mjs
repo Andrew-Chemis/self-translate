@@ -26,7 +26,7 @@ export function renderSampleQuality({ date, url, modelId, rows, total }) {
     '',
     `App: ${url}. Model: ${modelId ?? 'unknown'}. ${rows.length} of ${total} examples checked.`,
     '',
-    'Each warmed Try it example (every sample phrase, each language) has its natural text submitted to the Say it meaning check as the learner answer against the English. A verdict other than `correct` means the cached example may teach a wrong or odd sentence, so read it and fix the phrase or the prompt. The check is the model back-translating, so `correct` is consistency and not proof of naturalness. The anonymous check cap is 30 a day per IP, so a full pass takes several runs; the table keeps the newest check per example and `Checked` is its date.',
+    'Each warmed sample example (every sample phrase, each language) has its natural text submitted to the Say it meaning check as the learner answer against the English. A verdict other than `correct` means the cached example may teach a wrong or odd sentence, so read it and fix the phrase or the prompt. The check is the model back-translating, so `correct` is consistency and not proof of naturalness. The anonymous check cap is 30 a day per IP, so a full pass takes several runs; the table keeps the newest check per example and `Checked` is its date.',
     '',
     '## Flagged',
     '',

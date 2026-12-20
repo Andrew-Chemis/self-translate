@@ -4,7 +4,7 @@ Target: WCAG 2.1 level AA everywhere and level AAA where it is practical. Every 
 
 ## How it is tested
 
-`pnpm run build && pnpm run test:visual` runs two accessibility specs over every state a visitor can reach (Try it list, an open example, Say it recording, own sentence, Costs, Privacy and help, Sign in, and the signed-in Practice, History, Review and Account screens on the mock backend), in light and dark, at 390 and 1280 px wide.
+`pnpm run build && pnpm run test:visual` runs two accessibility specs over every state a visitor can reach (the Speak screen, an open sample, Say it recording, own sentence, Costs, Privacy and help, Sign in, and the signed-in Practice, History, Review and Account screens on the mock backend), in light and dark, at 390 and 1280 px wide.
 
 - `tests/visual/a11y.spec.mjs` runs axe-core with the tags wcag2a, wcag2aa, wcag21a, wcag21aa, best-practice and wcag2aaa. Any violation fails, at any impact. The wcag2aaa tag switches on `color-contrast-enhanced`, so 7:1 for body text and 4.5:1 for large text is part of the gate.
 - `tests/visual/a11y-manual.spec.mjs` covers what axe cannot decide, with the probes in `tests/visual/a11y-checks.mjs`. It also runs at 320 px.
