@@ -5,12 +5,9 @@ export type ItalianRow = [word: string, meaning: string, chunk: number]
 
 export const ITALIAN: Record<string, { natural: string; literal: string; rows: ItalianRow[] }> = {
   'Nice to meet you.': {
-    natural: 'Molto piacere.',
-    literal: 'Much pleasure.',
-    rows: [
-      ['Molto', 'much', 0],
-      ['piacere', 'pleasure (nice to meet you)', 0],
-    ],
+    natural: 'Piacere.',
+    literal: 'Pleasure.',
+    rows: [['Piacere', 'pleasure (nice to meet you)', 0]],
   },
   'This is an apple.': {
     natural: 'Questa è una mela.',
@@ -110,13 +107,14 @@ export const ITALIAN: Record<string, { natural: string; literal: string; rows: I
     ],
   },
   'Where is the nearest train station?': {
-    natural: "Dov'è la stazione ferroviaria più vicina?",
-    literal: 'Where-is the station railway more near?',
+    natural: "Dov'è la stazione dei treni più vicina?",
+    literal: 'Where-is the station of-the trains more near?',
     rows: [
       ["Dov'è", 'where is', 0],
       ['la', 'the', 1],
       ['stazione', 'station', 1],
-      ['ferroviaria', 'railway (train)', 2],
+      ['dei', 'of the', 2],
+      ['treni', 'trains', 2],
       ['più', 'more (most)', 3],
       ['vicina', 'near', 3],
     ],
@@ -339,15 +337,13 @@ export const ITALIAN: Record<string, { natural: string; literal: string; rows: I
     ],
   },
   'The food was delicious, but it was a little too spicy for me.': {
-    natural: "Il cibo era delizioso, ma era un po' troppo piccante per me.",
-    literal: 'The food was delicious, but was a little too spicy for me.',
+    natural: "Era tutto buonissimo, ma un po' troppo piccante per me.",
+    literal: 'It-was all very-good, but a little too spicy for me.',
     rows: [
-      ['Il', 'the', 0],
-      ['cibo', 'food', 0],
-      ['era', 'was', 1],
-      ['delizioso', 'delicious', 1],
+      ['Era', 'it was', 0],
+      ['tutto', 'all', 0],
+      ['buonissimo', 'very good', 1],
       ['ma', 'but', 2],
-      ['era', 'was', 2],
       ['un', 'a', 3],
       ["po'", 'little', 3],
       ['troppo', 'too', 3],

@@ -1225,8 +1225,7 @@ table.costs tr.total td {
     text-overflow: clip;
   }
   .seg,
-  .segmented.compact .seg,
-  .lang-toggle .seg {
+  .segmented.compact .seg {
     padding: 0 8px;
   }
   /* Tighter, so the three languages sit as close to one row as 320 px allows; text spacing may wrap them. */

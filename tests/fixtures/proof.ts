@@ -87,7 +87,7 @@ export const ITALIAN_OPENERS: Record<Scenario, PartnerLine> = {
 }
 
 export const ITALIAN_REPLY_LINES: readonly PartnerLine[] = [
-  { line: 'Di dove è?', reading: '', romaji: '', english: 'Where are you from?' },
+  { line: "Di dov'è?", reading: '', romaji: '', english: 'Where are you from?' },
   { line: 'Prego, da questa parte.', reading: '', romaji: '', english: 'Please, this way.' },
   {
     line: 'Grazie mille e arrivederci!',
