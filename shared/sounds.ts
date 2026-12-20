@@ -1,6 +1,7 @@
 import type { LangCode } from './languages.ts'
 import { lcsMarks, normalizeKana, scoreMatch, type MatchTarget } from './match.ts'
 import { isRomajiInput } from './romaji.ts'
+import { latinSyllables } from './syllables.ts'
 import type { GlossEntry } from './types.ts'
 
 const HAS_JAPANESE = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u
@@ -26,94 +27,6 @@ export function japaneseMorae(text: string): string[] {
   return out
 }
 
-const STRONG = new Set('aeoáéó')
-const WEAK = new Set('iuüíú')
-const ACCENTED_WEAK = new Set('íú')
-const ONSET_CLUSTERS = new Set([
-  'pl',
-  'bl',
-  'fl',
-  'gl',
-  'cl',
-  'pr',
-  'br',
-  'fr',
-  'gr',
-  'cr',
-  'tr',
-  'dr',
-])
-
-interface Letter {
-  text: string
-  vowel: boolean
-}
-
-/** Letters of a word with ch, ll, rr, qu and silent-u gu (before e, i) as single consonants, and a final y as a vowel. */
-function spanishLetters(word: string): Letter[] {
-  const letters: Letter[] = []
-  const chars = [...word]
-  for (let i = 0; i < chars.length; i++) {
-    const c = chars[i] as string
-    const next = chars[i + 1] ?? ''
-    const pair = c + next
-    if (pair === 'ch' || pair === 'll' || pair === 'rr') {
-      letters.push({ text: pair, vowel: false })
-      i++
-    } else if ((c === 'q' || c === 'g') && next === 'u' && /[eéií]/.test(chars[i + 2] ?? '')) {
-      letters.push({ text: pair, vowel: false })
-      i++
-    } else if (c === 'y') {
-      letters.push({ text: c, vowel: i === chars.length - 1 })
-    } else {
-      letters.push({ text: c, vowel: STRONG.has(c) || WEAK.has(c) })
-    }
-  }
-  return letters
-}
-
-/** Two adjacent vowels form one syllable unless both are strong or the weak one carries the accent. */
-function isHiatus(a: string, b: string): boolean {
-  if (STRONG.has(a) && STRONG.has(b)) return true
-  return ACCENTED_WEAK.has(a) || ACCENTED_WEAK.has(b)
-}
-
-function consonantSplit(run: string[]): number {
-  if (run.length === 0) return 0
-  if (run.length === 1) return 0
-  const lastTwo = run.slice(-2).join('')
-  return ONSET_CLUSTERS.has(lastTwo) ? run.length - 2 : run.length - 1
-}
-
-/** Rule-based Spanish syllables of one word, lowercase, keeping accents (gustaría: gus, ta, rí, a). */
-export function spanishSyllables(word: string): string[] {
-  const letters = spanishLetters(word.toLowerCase().replace(/[^\p{L}]/gu, ''))
-  const nuclei: Array<{ from: number; to: number }> = []
-  letters.forEach((l, i) => {
-    if (!l.vowel) return
-    const last = nuclei.at(-1)
-    const prev = letters[i - 1]
-    if (last && last.to === i - 1 && prev && !isHiatus(prev.text, l.text)) last.to = i
-    else nuclei.push({ from: i, to: i })
-  })
-  if (nuclei.length < 2) return letters.length > 0 ? [letters.map((l) => l.text).join('')] : []
-
-  // Each boundary is the index of the first letter of the next syllable.
-  const starts = [0]
-  for (let n = 1; n < nuclei.length; n++) {
-    const gapFrom = (nuclei[n - 1] as { to: number }).to + 1
-    const gapTo = (nuclei[n] as { from: number }).from
-    const run = letters.slice(gapFrom, gapTo).map((l) => l.text)
-    starts.push(gapFrom + consonantSplit(run))
-  }
-  return starts.map((s, k) =>
-    letters
-      .slice(s, starts[k + 1] ?? letters.length)
-      .map((l) => l.text)
-      .join(''),
-  )
-}
-
 /** Accents removed, so a heard "gustaria" lines up with the target "gustaría". */
 const fold = (unit: string): string => unit.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
@@ -125,11 +38,11 @@ const accentedWords = (text: string): string[] =>
     .split(/\s+/)
     .filter(Boolean)
 
-/** The sounds of one gloss entry: morae of its reading (Japanese), or syllables of the word (Spanish). */
+/** The sounds of one gloss entry: morae of its reading (Japanese), or syllables of the word (Spanish, Italian). */
 export function soundsOfWord(lang: LangCode, entry: GlossEntry): string[] {
   return lang === 'ja'
     ? japaneseMorae(entry.reading || entry.word)
-    : accentedWords(entry.word).flatMap(spanishSyllables)
+    : accentedWords(entry.word).flatMap((w) => latinSyllables(lang, w))
 }
 
 /**
@@ -150,7 +63,7 @@ export function missedSounds(
   const marks =
     lang === 'ja'
       ? japaneseMarks(target, units, transcript)
-      : spanishMarks(target, units, transcript)
+      : latinMarks(lang, target, units, transcript)
   // A spoken Japanese transcript with no kana or kanji ("OK") covers none of the target.
   const noJapanese = lang === 'ja' && !typed && !HAS_JAPANESE.test(transcript)
   return units.flatMap((list, wordIndex) =>
@@ -172,10 +85,15 @@ function japaneseMarks(target: MatchTarget, units: string[][], transcript: strin
   })
 }
 
-/** Spanish: each word that was not heard whole is aligned, syllable by syllable, with its best-sharing heard word. */
-function spanishMarks(target: MatchTarget, units: string[][], transcript: string): boolean[][] {
+/** Spanish and Italian: each word that was not heard whole is aligned, syllable by syllable, with its best-sharing heard word. */
+function latinMarks(
+  lang: LangCode,
+  target: MatchTarget,
+  units: string[][],
+  transcript: string,
+): boolean[][] {
   const heardWords = accentedWords(transcript)
-  const heard = heardWords.map((w) => spanishSyllables(w).map(fold))
+  const heard = heardWords.map((w) => latinSyllables(lang, w).map(fold))
   const whole = new Set(heardWords.map(fold))
   const heardCount = (word: string) => whole.has(fold(word))
   return units.map((list, wordIndex) => {

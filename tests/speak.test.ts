@@ -39,6 +39,19 @@ describe('buildSynthesizeInput', () => {
   })
 })
 
+describe('Italian speech', () => {
+  it('uses a neural it-IT voice and asks for the same word marks', () => {
+    const input = buildSynthesizeInput('Buongiorno', 'it')
+    expect(input).toMatchObject({ Engine: 'neural', OutputFormat: 'mp3', LanguageCode: 'it-IT' })
+    expect(input.VoiceId).toBe('Bianca')
+    expect(buildMarksInput('Buongiorno', 'it')).toMatchObject({
+      OutputFormat: 'json',
+      SpeechMarkTypes: ['word'],
+      VoiceId: 'Bianca',
+    })
+  })
+})
+
 describe('buildMarksInput', () => {
   it('asks for json word marks with the same text, voice, engine and language', () => {
     const marks = buildMarksInput('こんにちは', 'ja')

@@ -67,6 +67,17 @@ describe('buildRequest', () => {
   })
 })
 
+describe('Italian prompt', () => {
+  const system = buildRequest('m', 'x', 'it').system
+  it('names the language, asks for no readings and carries the register guidance', () => {
+    expect(system).toContain('learn Italian')
+    expect(system).toContain('empty strings')
+    expect(system).toContain('Lei')
+    expect(system).toContain('short phrase unit')
+    expect(buildRequest('m', 'x', 'es').system).not.toContain('Lei')
+  })
+})
+
 describe('parseTranslation', () => {
   it('parses a valid answer', () => {
     expect(parseTranslation(JSON.stringify(good))).toEqual(good)

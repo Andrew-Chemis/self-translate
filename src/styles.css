@@ -355,7 +355,7 @@ textarea {
 .english {
   margin: 0 0 4px;
 }
-/* A fixed line height, so ruby, kana, romaji and Spanish all give the same card height. */
+/* A fixed line height, so ruby, kana, romaji, Spanish and Italian all give the same card height. */
 .target {
   font-size: 30px;
   font-weight: 500;
@@ -365,8 +365,9 @@ textarea {
   /* Lines of about the same length, so the last word and its full stop never sit alone. */
   text-wrap: balance;
 }
-/* Spanish has no ruby to make room for, so its fixed line height is tighter. */
-.target:lang(es) {
+/* Spanish and Italian have no ruby to make room for, so the fixed line height is tighter. */
+.target:lang(es),
+.target:lang(it) {
   line-height: 1.4;
 }
 rt {

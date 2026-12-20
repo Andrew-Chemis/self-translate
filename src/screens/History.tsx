@@ -390,7 +390,7 @@ function HistoryFilters({
           </select>
         </label>
       </div>
-      {lang !== 'es' && (
+      {(lang === 'all' || LANGUAGES[lang].hasReadings) && (
         <Segmented
           label="Writing"
           className="script-toggle"

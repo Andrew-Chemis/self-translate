@@ -1,3 +1,5 @@
+import type { LangCode } from './languages.ts'
+
 export type Difficulty = 'beginner' | 'everyday' | 'challenge'
 
 export const DIFFICULTIES: readonly Difficulty[] = ['beginner', 'everyday', 'challenge']
@@ -17,13 +19,14 @@ export interface WorkedPair {
   target: ReadonlyArray<readonly [text: string, reading?: string]>
 }
 
-export const WORKED_PAIRS: Record<'ja' | 'es', WorkedPair> = {
+export const WORKED_PAIRS: Record<LangCode, WorkedPair> = {
   ja: {
     id: 'b-water-please',
     english: 'Water, please.',
     target: [['水', 'みず'], ['を'], ['ください。']],
   },
   es: { id: 'b-water-please', english: 'Water, please.', target: [['Agua, por favor.']] },
+  it: { id: 'b-water-please', english: 'Water, please.', target: [['Acqua, per favore.']] },
 }
 
 interface SamplePhrase {

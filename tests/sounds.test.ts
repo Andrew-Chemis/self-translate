@@ -4,9 +4,9 @@ import {
   missedSounds,
   soundHeard,
   soundsOfWord,
-  spanishSyllables,
   firstMiss,
 } from '../shared/sounds.ts'
+import { latinSyllables } from '../shared/syllables.ts'
 import { gloss } from './fixtures/phrases.ts'
 
 describe('japaneseMorae', () => {
@@ -35,7 +35,41 @@ describe('spanishSyllables', () => {
     ['museo', ['mu', 'se', 'o']],
     ['¿Podríamos', ['po', 'drí', 'a', 'mos']],
   ])('%s', (word, syllables) => {
-    expect(spanishSyllables(word)).toEqual(syllables)
+    expect(latinSyllables('es', word)).toEqual(syllables)
+  })
+})
+
+describe('italian syllables', () => {
+  it.each([
+    ['gnocchi', ['gnoc', 'chi']],
+    ['famiglia', ['fa', 'mi', 'glia']],
+    ['sciarpa', ['sciar', 'pa']],
+    ['città', ['cit', 'tà']],
+    ['perché', ['per', 'ché']],
+    ['ragazzo', ['ra', 'gaz', 'zo']],
+    ['buongiorno', ['buon', 'gior', 'no']],
+    ['pasta', ['pa', 'sta']],
+    ['strada', ['stra', 'da']],
+    ['acqua', ['ac', 'qua']],
+    ['gli', ['gli']],
+    ['scena', ['sce', 'na']],
+    ['scuola', ['scuo', 'la']],
+    ['grazie', ['gra', 'zie']],
+    ['paese', ['pa', 'e', 'se']],
+    ['chiave', ['chia', 've']],
+    ['ghiaccio', ['ghiac', 'cio']],
+    ['per favore', ['per', 'fa', 'vo', 're']],
+  ])('%s', (word, syllables) => {
+    expect(word.split(' ').flatMap((w) => latinSyllables('it', w))).toEqual(syllables)
+  })
+
+  it('finds the syllable an Italian transcript cut short', () => {
+    const target = { natural: 'Una famiglia', gloss: [gloss('Una'), gloss('famiglia')] }
+    expect(missedSounds('it', target, 'una famiglia')).toEqual([])
+    expect(missedSounds('it', target, 'una fami')).toEqual([
+      { unit: 'glia', wordIndex: 1, position: 2 },
+    ])
+    expect(soundsOfWord('it', gloss('perché'))).toEqual(['per', 'ché'])
   })
 })
 

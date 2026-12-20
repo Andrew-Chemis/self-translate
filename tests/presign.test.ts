@@ -66,7 +66,7 @@ describe('escapeUri', () => {
 })
 
 describe('presignTranscribeUrl language', () => {
-  it.each(['ja-JP', 'es-US'])('signs the %s language code', async (languageCode) => {
+  it.each(['ja-JP', 'es-US', 'it-IT'])('signs the %s language code', async (languageCode) => {
     const raw = await presignTranscribeUrl({
       region: 'us-west-2',
       credentials,

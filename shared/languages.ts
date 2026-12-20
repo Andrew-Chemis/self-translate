@@ -1,4 +1,4 @@
-export type LangCode = 'ja' | 'es'
+export type LangCode = 'ja' | 'es' | 'it'
 
 export interface LanguageConfig {
   code: LangCode
@@ -10,6 +10,8 @@ export interface LanguageConfig {
   pollyVoiceId: string
   /** Whether the gloss carries a kana reading and romaji. */
   hasReadings: boolean
+  /** Extra register guidance for the model prompts, when the language needs more than "polite-neutral". */
+  registerNote?: string
 }
 
 export const LANGUAGES: Record<LangCode, LanguageConfig> = {
@@ -30,6 +32,17 @@ export const LANGUAGES: Record<LangCode, LanguageConfig> = {
     pollyLanguageCode: 'es-US',
     pollyVoiceId: 'Lupe',
     hasReadings: false,
+  },
+  it: {
+    code: 'it',
+    label: 'Italian',
+    nativeLabel: 'Italiano',
+    bcp47: 'it-IT',
+    pollyLanguageCode: 'it-IT',
+    pollyVoiceId: 'Bianca',
+    hasReadings: false,
+    registerNote:
+      'Use the polite Lei with strangers and in shops, drop subject pronouns the way people do, and prefer the everyday word over a bookish one.',
   },
 }
 

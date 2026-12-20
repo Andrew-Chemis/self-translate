@@ -40,7 +40,7 @@ function lineGoal(input: ProofTurnInput): string {
 }
 
 function buildSystemPrompt(input: ProofTurnInput): string {
-  const label = LANGUAGES[input.lang].label
+  const { label, registerNote } = LANGUAGES[input.lang]
   const opening = input.reply === ''
   return [
     `You are a friendly conversation partner for a beginner learning ${label}. You play the role in the scenario and speak only ${label}.`,
@@ -49,6 +49,7 @@ function buildSystemPrompt(input: ProofTurnInput): string {
     input.lang === 'ja'
       ? `Return "reading": the whole line in hiragana only, and "romaji": the whole line in Hepburn romaji.`
       : `Return "reading" and "romaji" as empty strings.`,
+    ...(registerNote ? [registerNote] : []),
     `Return "english": the line translated into natural English.`,
     opening
       ? `Return "used" and "missed" as empty arrays.`

@@ -5,7 +5,7 @@ import {
   normalizeKana,
   scoreMatch,
   wordPercent,
-  spanishWords,
+  latinWords,
 } from '../shared/match.ts'
 import { gloss } from './fixtures/phrases.ts'
 
@@ -159,11 +159,23 @@ describe('wordPercent', () => {
   })
 })
 
+describe('Italian match', () => {
+  const target = {
+    natural: "Dov'è la stazione più vicina?",
+    gloss: [gloss("Dov'è"), gloss('la'), gloss('stazione'), gloss('più'), gloss('vicina')],
+  }
+  it("folds accents and joins an apostrophe, so dove and dov'è agree", () => {
+    expect(latinWords("Dov'è la città?")).toEqual(['dove', 'la', 'citta'])
+    expect(scoreMatch('it', target, 'dove la stazione piu vicina').percent).toBe(100)
+    expect(scoreMatch('it', target, "dov'è la stazione").percent).toBe(60)
+  })
+})
+
 describe('Spanish match', () => {
   const target = { natural: '¿Dónde está el baño?', gloss: [] }
 
   it('ignores accents, case and punctuation', () => {
-    expect(spanishWords('¿Dónde ESTÁ el baño?')).toEqual(['donde', 'esta', 'el', 'bano'])
+    expect(latinWords('¿Dónde ESTÁ el baño?')).toEqual(['donde', 'esta', 'el', 'bano'])
     expect(scoreMatch('es', target, 'donde esta el bano').percent).toBe(100)
   })
 

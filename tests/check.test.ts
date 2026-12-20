@@ -56,6 +56,14 @@ describe('buildCheckRequest', () => {
   })
 })
 
+describe('Italian check prompt', () => {
+  it('names Italian and accepts dropped pronouns', () => {
+    const { system } = buildCheckRequest('anthropic.claude-haiku-5-5', 'a', 'b', 'it')
+    expect(system).toContain('learner of Italian')
+    expect(system).toContain('dropped-pronoun')
+  })
+})
+
 describe('parseCheck', () => {
   it('parses a valid result and trims', () => {
     expect(parseCheck(JSON.stringify({ ...good, note: ' Nice. ' }))).toEqual(good)

@@ -42,7 +42,7 @@ export interface ProofTurnInput {
 export interface ProofTurnResult {
   /** The partner's next line, in the target language. */
   line: string
-  /** The line in hiragana, and in Hepburn romaji, for Japanese; empty for Spanish. */
+  /** The line in hiragana, and in Hepburn romaji, for Japanese; empty for Spanish and Italian. */
   reading: string
   romaji: string
   /** The line in English. */

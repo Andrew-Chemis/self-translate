@@ -1,3 +1,9 @@
+import { LANG_CODES } from '../shared/languages.ts'
+import { SAMPLE_PHRASES } from '../shared/phrases.ts'
+
+/** Every sample phrase in every language, with room to regenerate a few. */
+const EXAMPLE_CAP_DEFAULT = SAMPLE_PHRASES.length * LANG_CODES.length + 24
+
 export interface Caps {
   perUser: number
   total: number
@@ -66,9 +72,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
       anonymous: intFromEnv(env.CAP_PROOF_ANONYMOUS_DAILY, 100),
     },
     exampleCaps: {
-      perUser: intFromEnv(env.CAP_EXAMPLE_DAILY, 80),
-      total: intFromEnv(env.CAP_EXAMPLE_DAILY, 80),
-      anonymous: intFromEnv(env.CAP_EXAMPLE_DAILY, 80),
+      perUser: intFromEnv(env.CAP_EXAMPLE_DAILY, EXAMPLE_CAP_DEFAULT),
+      total: intFromEnv(env.CAP_EXAMPLE_DAILY, EXAMPLE_CAP_DEFAULT),
+      anonymous: intFromEnv(env.CAP_EXAMPLE_DAILY, EXAMPLE_CAP_DEFAULT),
     },
     backendUrl: env.AMPLIFY_BACKEND_URL ?? '',
     publishableKey: env.AMPLIFY_BACKEND_PUBLISHABLE_KEY ?? '',

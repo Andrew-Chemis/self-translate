@@ -48,12 +48,13 @@ export function normalizeKana(text: string): string {
   return stripPunctuation(katakanaToHiragana(text.normalize('NFKC'))).toLowerCase()
 }
 
-/** Spanish words: lowercase, accents and punctuation removed, split on spaces. */
-export function spanishWords(text: string): string[] {
+/** Spanish and Italian words: lowercase, accents and punctuation removed, split on spaces; an apostrophe joins (dov'è is dove). */
+export function latinWords(text: string): string[] {
   return text
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
     .toLowerCase()
+    .replace(/['\u2019]/g, '')
     .replace(/[^\p{L}\p{N}\s]/gu, ' ')
     .split(/\s+/)
     .filter(Boolean)
@@ -216,11 +217,11 @@ function unanchored(
   return taken
 }
 
-/** Spanish: whole words, compared with accents and case removed. */
-function matchSpanish(natural: string, transcript: string): MatchResult {
+/** Spanish and Italian: whole words, compared with accents and case removed. */
+function matchLatin(natural: string, transcript: string): MatchResult {
   const shown = natural.split(/\s+/).filter(Boolean)
-  const target = shown.map((w) => spanishWords(w).join(''))
-  const heard = spanishWords(transcript)
+  const target = shown.map((w) => latinWords(w).join(''))
+  const heard = latinWords(transcript)
   const comparable = target.map((w, i) => ({ w, i })).filter((x) => x.w !== '')
   const marks = lcsMarks(
     comparable.map((x) => x.w),
@@ -243,7 +244,7 @@ export interface MatchTarget {
 export function scoreMatch(lang: LangCode, target: MatchTarget, transcript: string): MatchResult {
   return lang === 'ja'
     ? matchJapanese(target.gloss, transcript)
-    : matchSpanish(target.natural, transcript)
+    : matchLatin(target.natural, transcript)
 }
 
 /** The target words the transcript did not cover, in order. */

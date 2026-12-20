@@ -10,7 +10,7 @@ const KIND_LETTER: Record<PartKind, string> = { sound: 's', word: 'w', pattern: 
 
 /** A smallest piece of a phrase the learner is tracked on. */
 export interface Part {
-  /** `<lang>:<s|w|p>:<surface>`, such as ja:w:水, ja:s:つ or es:s:rí. */
+  /** `<lang>:<s|w|p>:<surface>`, such as ja:w:水, ja:s:つ or it:s:glia. */
   id: string
   lang: LangCode
   kind: PartKind
@@ -42,7 +42,7 @@ export interface PhrasePart extends Part {
   wordIndex: number
 }
 
-/** The shown form of a word: Japanese as written, Spanish lowercase without punctuation. */
+/** The shown form of a word: Japanese as written, Spanish and Italian lowercase without punctuation. */
 function wordSurface(lang: LangCode, entry: GlossEntry): string {
   return lang === 'ja'
     ? entry.word.trim()
