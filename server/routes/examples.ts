@@ -7,8 +7,11 @@ import { langFrom, readBody } from '../request.ts'
 import { findPhrase } from '../../shared/phrases.ts'
 import type { LangCode } from '../../shared/languages.ts'
 import type { PhraseResult } from '../../shared/types.ts'
+import { buildSentence } from '../../src/lib/script.ts'
 
 const PREVIEW_TTL_MS = 10 * 60 * 1000
+/** A miss is asked again soon, because the example may be stored a moment later. */
+const PREVIEW_MISS_TTL_MS = 30 * 1000
 const MAX_PREVIEW_IDS = 6
 
 /** Examples are the fixed catalogue in shared/phrases.ts, cached by phrase id per server instance. */
@@ -34,16 +37,40 @@ export function registerExamples(app: Hono, deps: AppDeps, pipeline: Pipeline): 
   }
 
   // Target text of examples already stored, for the sample list. Never generates, never spends a cap.
-  const previews = new Map<string, { at: number; text: string | null }>()
+  interface Preview {
+    text: string
+    kana?: string
+    romaji?: string
+  }
+  const previews = new Map<string, { at: number; value: Preview | null }>()
 
-  async function previewOf(lang: LangCode, id: string, now: number): Promise<string | null> {
+  async function previewOf(lang: LangCode, id: string, now: number): Promise<Preview | null> {
     const key = `${lang}:${id}`
     const known = previews.get(key)
-    if (known && now - known.at < PREVIEW_TTL_MS) return known.text
-    const stored = await deps.examples.get(lang, id).catch(() => null)
-    const text = stored && !stored.audio_failed ? stored.natural : null
-    previews.set(key, { at: now, text })
-    return text
+    if (known && now - known.at < (known.value ? PREVIEW_TTL_MS : PREVIEW_MISS_TTL_MS)) {
+      return known.value
+    }
+    let stored: PhraseResult | null
+    try {
+      stored = await deps.examples.get(lang, id)
+    } catch {
+      // A store error is not a miss: nothing is remembered, so the next request asks again.
+      return null
+    }
+    const value: Preview | null =
+      stored && !stored.audio_failed
+        ? {
+            text: stored.natural,
+            ...(lang === 'ja'
+              ? {
+                  kana: buildSentence(stored.natural, stored.gloss, 'kana'),
+                  romaji: buildSentence(stored.natural, stored.gloss, 'romaji'),
+                }
+              : {}),
+          }
+        : null
+    previews.set(key, { at: now, value })
+    return value
   }
 
   app.post('/api/example-previews', async (c) => {
@@ -52,15 +79,19 @@ export function registerExamples(app: Hono, deps: AppDeps, pipeline: Pipeline): 
     const ids = Array.isArray(body.ids) ? body.ids.slice(0, MAX_PREVIEW_IDS) : []
     const now = (deps.now ?? Date.now)()
     const out: Record<string, string> = {}
+    const readings: Record<string, { kana: string; romaji: string }> = {}
     await Promise.all(
       ids.map(async (id) => {
         const phrase = typeof id === 'string' ? findPhrase(id) : undefined
-        const text = phrase ? await previewOf(lang, phrase.id, now) : null
-        if (phrase && text) out[phrase.id] = text
+        const found = phrase ? await previewOf(lang, phrase.id, now) : null
+        if (!phrase || !found) return
+        out[phrase.id] = found.text
+        if (found.kana && found.romaji)
+          readings[phrase.id] = { kana: found.kana, romaji: found.romaji }
       }),
     )
     c.header('Cache-Control', 'no-store')
-    return c.json({ previews: out })
+    return c.json({ previews: out, readings })
   })
 
   app.post('/api/examples', async (c) => {

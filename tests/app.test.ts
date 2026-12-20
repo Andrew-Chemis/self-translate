@@ -478,7 +478,7 @@ describe('POST /api/example-previews', () => {
       targetLang: 'ja',
     })
     expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ previews: { [A]: 'こんにちは' } })
+    expect((await res.json()).previews).toEqual({ [A]: 'こんにちは' })
     expect(deps.translate).not.toHaveBeenCalled()
     expect(await deps.usage.usedToday(null, 'example')).toBe(1)
   })
@@ -490,6 +490,46 @@ describe('POST /api/example-previews', () => {
     for (let i = 0; i < 3; i++)
       await post(app, '/api/example-previews', { ids: [A], targetLang: 'es' })
     expect(get).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not remember a store error, and asks again for a miss after 30 seconds', async () => {
+    let clock = 1_000_000
+    const examples = new InMemoryExampleStore()
+    const get = vi.spyOn(examples, 'get').mockRejectedValueOnce(new Error('db down'))
+    const { app } = setup({ examples, now: () => clock })
+    const ask = async () =>
+      (await (await post(app, '/api/example-previews', { ids: [A], targetLang: 'es' })).json())
+        .previews
+    expect(await ask()).toEqual({})
+    expect(await ask()).toEqual({})
+    expect(get).toHaveBeenCalledTimes(2)
+    await ask()
+    expect(get).toHaveBeenCalledTimes(2)
+    clock += 31_000
+    await ask()
+    expect(get).toHaveBeenCalledTimes(3)
+  })
+
+  it('gives kana and romaji for a Japanese example', async () => {
+    const { app } = setup()
+    await post(app, '/api/examples', { phraseId: A, targetLang: 'ja' })
+    const body = await (
+      await post(app, '/api/example-previews', { ids: [A], targetLang: 'ja' })
+    ).json()
+    expect(body.readings[A]).toEqual({ kana: expect.any(String), romaji: expect.any(String) })
+  })
+
+  it('counts the previews against the per-IP rate limit', async () => {
+    const { app } = setup({
+      config: { ...setup().deps.config, ipRequestsPerMinute: 1 },
+      now: () => 1_000_000,
+    })
+    expect((await post(app, '/api/example-previews', { ids: [A], targetLang: 'ja' })).status).toBe(
+      200,
+    )
+    expect((await post(app, '/api/example-previews', { ids: [A], targetLang: 'ja' })).status).toBe(
+      429,
+    )
   })
 
   it('rejects an unsupported language', async () => {

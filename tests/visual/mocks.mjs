@@ -278,11 +278,19 @@ export async function makeEnv({
     state.previewCalls.push(b.targetLang)
     if (state.previewsError) return json(r, apiError('internal', 'down'), 500)
     const previews = {}
+    const readings = {}
     for (const id of b.ids) {
       const english = SAMPLE_PHRASES.find((p) => p.id === id)?.english
-      if (english) previews[id] = phraseResult(english, b.targetLang).natural
+      if (!english) continue
+      const result = phraseResult(english, b.targetLang)
+      previews[id] = result.natural
+      if (b.targetLang === 'ja') {
+        const kana = result.gloss.map((g) => g.reading || g.word).join('')
+        const romaji = result.gloss.map((g) => g.romaji || g.reading || g.word).join(' ')
+        readings[id] = { kana, romaji }
+      }
     }
-    json(r, { previews })
+    json(r, { previews, readings })
   })
   await page.route('**/api/phrases', async (r) => {
     const b = r.request().postDataJSON()

@@ -123,6 +123,7 @@ export function createApp(deps: AppDeps): Hono {
   for (const path of [
     '/api/phrases',
     '/api/examples',
+    '/api/example-previews',
     '/api/transcribe-url',
     '/api/speech',
     '/api/check',

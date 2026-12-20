@@ -6,6 +6,7 @@ import { getExample, getExamplePreviews } from '../lib/api.ts'
 import { errorCodeOf, errorMessage } from '../lib/errors.ts'
 import { resultTranslation } from '../lib/phrases.ts'
 import { usePrefs } from '../lib/prefs.tsx'
+import { scriptLang, type Script } from '../lib/script.ts'
 import { BackChevron } from '../components/BackChevron.tsx'
 import { ChevronRight } from '../components/Icons.tsx'
 import { Notice } from '../components/Notice.tsx'
@@ -24,32 +25,54 @@ type View = { name: 'list' } | { name: 'example'; id: string }
 
 const cache = new Map<string, PhraseResult>()
 /** Target text of examples the server holds, by `lang:id`; a miss is remembered so it is asked once. */
-const previewCache = new Map<string, string | null>()
+/** What the server said about one example, and when; a miss is asked again after `MISS_TTL_MS`. */
+interface Preview {
+  at: number
+  text: string | null
+  kana?: string
+  romaji?: string
+}
+const previewCache = new Map<string, Preview>()
+const MISS_TTL_MS = 30_000
 
-/** The target text under each sample row. A failure leaves the lines empty; the rows still work. */
-function usePreviews(ids: readonly string[], lang: LangCode): Record<string, string> {
+function known(lang: LangCode, id: string): Preview | undefined {
+  const hit = previewCache.get(`${lang}:${id}`)
+  return hit && (hit.text !== null || Date.now() - hit.at < MISS_TTL_MS) ? hit : undefined
+}
+
+/** The target text under each sample row, in the chosen script. A failure leaves the lines empty. */
+function usePreviews(
+  ids: readonly string[],
+  lang: LangCode,
+  script: Script,
+): Record<string, { text: string; lang: string }> {
   const [, bump] = useState(0)
   const wanted = ids.join(',')
   useEffect(() => {
-    const missing = wanted.split(',').filter((id) => !previewCache.has(`${lang}:${id}`))
+    const missing = wanted.split(',').filter((id) => !known(lang, id))
     if (missing.length === 0) return
     let current = true
     getExamplePreviews(missing, lang)
-      .then((found) => {
-        for (const id of missing) previewCache.set(`${lang}:${id}`, found[id] ?? null)
+      .then(({ previews, readings }) => {
+        const at = Date.now()
+        for (const id of missing) {
+          previewCache.set(`${lang}:${id}`, { at, text: previews[id] ?? null, ...readings[id] })
+        }
       })
-      .catch(() => {
-        for (const id of missing) previewCache.set(`${lang}:${id}`, null)
-      })
+      // A failed request is not an answer, so nothing is remembered and the next visit asks again.
+      .catch(() => {})
       .finally(() => current && bump((n) => n + 1))
     return () => {
       current = false
     }
   }, [wanted, lang])
-  const out: Record<string, string> = {}
+  const out: Record<string, { text: string; lang: string }> = {}
   for (const id of ids) {
-    const text = previewCache.get(`${lang}:${id}`)
-    if (text) out[id] = text
+    const hit = known(lang, id)
+    if (!hit?.text) continue
+    const tag = LANGUAGES[lang].bcp47
+    const form = lang === 'ja' && script !== 'kanji' ? hit[script] : hit.text
+    if (form) out[id] = { text: form, lang: scriptLang(lang === 'ja' ? script : 'kanji', tag) }
   }
   return out
 }
@@ -70,7 +93,7 @@ export function Speak({
   onSignUp: () => void
 }) {
   const lang = LANGUAGES[targetLang]
-  const { difficulty, setDifficulty } = usePrefs()
+  const { difficulty, setDifficulty, script } = usePrefs()
   // The three phrases on offer; Shuffle replaces them client side, from the same level.
   const [shown, setShown] = useState(() => pickPhrases(difficulty))
   // The open example is held by id. Its phrase is derived from the language, so switching
@@ -90,6 +113,7 @@ export function Speak({
   const previews = usePreviews(
     shown.map((p) => p.id),
     targetLang,
+    script,
   )
 
   useEffect(() => {
@@ -180,8 +204,11 @@ export function Speak({
                 <span className="example-en" lang="en">
                   {phrase.english}
                 </span>
-                <span className="example-target muted small" lang={lang.bcp47}>
-                  {previews[phrase.id] ?? ''}
+                <span
+                  className="example-target muted small"
+                  lang={previews[phrase.id]?.lang ?? lang.bcp47}
+                >
+                  {previews[phrase.id]?.text ?? ''}
                 </span>
               </span>
               <span className="example-go muted" aria-hidden="true">
