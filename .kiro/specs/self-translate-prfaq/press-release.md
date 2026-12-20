@@ -1,6 +1,6 @@
 # Hear yourself speak Japanese
 
-**Self-translate lets an English speaker say what they actually mean and hear it back in Japanese or Spanish, broken down word by word, so practice starts from their own sentences instead of a textbook's.**
+**Self-translate lets an English speaker say what they actually mean and hear it back in Japanese, Spanish or Italian, broken down word by word, so practice starts from their own sentences instead of a textbook's.**
 
 SEATTLE, January 15, 2027. Language learners spend hours on phrases they will never say, and freeze when they need the sentence in their head. Self-translate, a free web app, turns the sentence you just said in English into the language you are learning, explains how it is built, and has you say it back, all in under ten seconds.
 
@@ -42,7 +42,7 @@ Available today at the app's public URL in any modern browser, installable to th
 
 **Do I need to install anything?** No. It runs in Safari, Chrome or Edge. You can add it to your home screen like an app.
 
-**Which languages?** You speak English. You can learn Japanese or Spanish, and switch at any time.
+**Which languages?** You speak English. You can learn Japanese, Spanish or Italian, and switch at any time.
 
 **Is my voice stored?** No. Audio goes to speech recognition while you talk and is not saved. Your history holds the text and the generated audio only.
 
@@ -58,7 +58,7 @@ Available today at the app's public URL in any modern browser, installable to th
 
 ## Internal FAQ
 
-**Who is this for?** Adult English speakers at beginner to intermediate level in Japanese or Spanish who want to practice sentences they would really say. For the competition, also the judges and an AI scorer who must reach the app without help.
+**Who is this for?** Adult English speakers at beginner to intermediate level in Japanese, Spanish or Italian who want to practice sentences they would really say. For the competition, also the judges and an AI scorer who must reach the app without help.
 
 **Why these constraints?** The competition requires a live public app on Amplify's free plan, so cost has to be bounded with caps, and judges need a no-account path. Not storing voices keeps privacy simple and storage inside the free database allowance.
 

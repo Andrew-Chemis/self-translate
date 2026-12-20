@@ -8,7 +8,7 @@
     <title>About Self-translate: the AWS services it uses</title>
     <meta
       name="description"
-      content="Self-translate teaches Japanese and Spanish from your own sentences. Which AWS services it uses, what each does, and how to try it without an account."
+      content="Self-translate teaches Japanese, Spanish and Italian from your own sentences. Which AWS services it uses, what each does, and how to try it without an account."
     />
     <link rel="canonical" href="https://self-translate.amplify.app/about.html" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
@@ -119,10 +119,11 @@
     <main id="main">
       <h1>About Self-translate</h1>
       <p>
-        Self-translate helps you learn Japanese or Spanish from the sentences you say. Say or type
-        an English sentence, then hear it back three ways: a natural translation, a literal version
-        in the target word order, and a word-by-word gloss. Slow the audio down, tap any word, and
-        build the sentence up from the last chunk. Try it needs no account and no microphone.
+        Self-translate helps you learn Japanese, Spanish or Italian from the sentences you say. Say
+        or type an English sentence, then hear it back three ways: a natural translation, a literal
+        version in the target word order, and a word-by-word gloss. Slow the audio down, tap any
+        word, and build the sentence up from the last chunk. Try it needs no account and no
+        microphone.
       </p>
       <p>
         It runs on AWS Amplify Gen 3 (hosting, one compute function, Postgres and sign-in). Claude
@@ -152,7 +153,10 @@
           </tr>
           <tr>
             <td>Amazon Polly</td>
-            <td>Neural voices (Kazuha for Japanese, Lupe for Spanish) and word timings</td>
+            <td>
+              Neural voices (Kazuha for Japanese, Lupe for Spanish, Bianca for Italian) and word
+              timings
+            </td>
           </tr>
           <tr>
             <td>Amazon Transcribe</td>

@@ -1,6 +1,6 @@
 # Self-translate: learning Japanese from the sentences I say, on Amplify Gen 3's free plan
 
-Self-translate is for anyone learning Japanese or Spanish who has things to say and nobody patient enough to practice them with. I say an English sentence from my own day; a few seconds later I hear it in Japanese, see how it's built, slow it down, tap any word, and rebuild it by ear from the last chunk until I can say it myself. I built it for the AWS Builder Center "Amplify Your Ideas" competition on AWS Amplify Gen 3's free Basic plan, and it's live at [self-translate.amplify.app](https://self-translate.amplify.app) with no account needed.
+Self-translate is for anyone learning Japanese, Spanish or Italian who has things to say and nobody patient enough to practice them with. I say an English sentence from my own day; a few seconds later I hear it in Japanese, see how it's built, slow it down, tap any word, and rebuild it by ear from the last chunk until I can say it myself. I built it for the AWS Builder Center "Amplify Your Ideas" competition on AWS Amplify Gen 3's free Basic plan, and it's live at [self-translate.amplify.app](https://self-translate.amplify.app) with no account needed.
 
 ## The problem
 

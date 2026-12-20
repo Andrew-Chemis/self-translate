@@ -1,6 +1,6 @@
 #AWSAmplifyCompetition #daily-life-enhancement
 
-Self-translate is my entry for the AWS Builder Center "Amplify Your Ideas" competition. Say or type an English sentence and get it back in Japanese or Spanish three ways (natural, literal word order, word by word), with neural audio you can slow down, tap word by word and build up from the last chunk. Say it hides the translation and checks your answer with Claude on Amazon Bedrock and Amazon Transcribe.
+Self-translate is my entry for the AWS Builder Center "Amplify Your Ideas" competition. Say or type an English sentence and get it back in Japanese, Spanish or Italian three ways (natural, literal word order, word by word), with neural audio you can slow down, tap word by word and build up from the last chunk. Say it hides the translation and checks your answer with Claude on Amazon Bedrock and Amazon Transcribe.
 
 Try it with no account: https://self-translate.amplify.app
 Code (MIT): https://github.com/Andrew-Chemis/self-translate

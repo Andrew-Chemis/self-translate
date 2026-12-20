@@ -1,6 +1,6 @@
 # Self-translate
 
-People learning Japanese or Spanish get taught sentences about someone else's day, so they still cannot say what they said to a coworker this morning. Self-translate is for those learners: say or type your own English sentence, and hear it back in Japanese or Spanish three ways (natural, literal word order, word by word) with neural audio you can slow down, tap word by word and build up from the last chunk. Then switch to Say it, see only the English, and say or type the translation.
+People learning Japanese, Spanish or Italian get taught sentences about someone else's day, so they still cannot say what they said to a coworker this morning. Self-translate is for those learners: say or type your own English sentence, and hear it back in Japanese, Spanish or Italian three ways (natural, literal word order, word by word) with neural audio you can slow down, tap word by word and build up from the last chunk. Then switch to Say it, see only the English, and say or type the translation.
 
 ![Self-translate on a phone: open an example, hear it, build it up, say it back](docs/media/demo.gif)
 

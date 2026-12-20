@@ -1,13 +1,13 @@
 # Self-translate: learn the sentences you actually say
 
-**English speakers learning Japanese or Spanish say a sentence from their own day, then
+**English speakers learning Japanese, Spanish or Italian say a sentence from their own day, then
 take it apart and rebuild it by ear until they can say it themselves.**
 
 SEATTLE, January 15, 2027. A learner can spend twenty minutes a day for a year on
 textbook sentences about someone else's train ticket and still not be able to say what
 they said to a coworker that morning. Self-translate, a free web app that opens today,
 starts from the learner's own words: say one or two English sentences, and in a few
-seconds hear them in Japanese or Spanish, see how the sentence is built, and practise it
+seconds hear them in Japanese, Spanish or Italian, see how the sentence is built, and practise it
 piece by piece.
 
 ## Problem
@@ -114,11 +114,11 @@ whole account from the Account page.
 **Why is there a daily limit?** Each sentence costs a little to translate and speak, and
 sign-up is open to everyone. Limits reset at midnight UTC.
 
-**Which languages?** Japanese and Spanish, from English.
+**Which languages?** Japanese, Spanish and Italian, from English.
 
 ## Internal FAQ
 
-**Who is this for?** An English-speaking adult learning Japanese (first) or Spanish, past
+**Who is this for?** An English-speaking adult learning Japanese (first), Spanish or Italian, past
 the alphabet stage, who has things to say and no patient partner. For the competition:
 judges and an AI scorer who arrive with no account and, for the scorer, no microphone.
 
@@ -165,5 +165,5 @@ margin against the Basic plan's 7-day pause. The video and article need real cos
 numbers, which need a week of real use.
 
 **What is out of scope?** Native apps and store listings, pronunciation scoring, source
-languages other than English, voice cloning, payments, data export, and a third target
+languages other than English, voice cloning, payments, data export, and a fourth target
 language before the judging window closes on 2027-02-12.

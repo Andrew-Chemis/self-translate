@@ -22,7 +22,7 @@ const card = `<!doctype html><meta charset="utf-8"><style>
   .foot { font-size: 28px; color: #b7becc }
 </style>
 <div><h1>Self-translate</h1>
-<p>Learn Japanese or Spanish from the sentences you actually say.</p></div>
+<p>Learn Japanese, Spanish or Italian from the sentences you actually say.</p></div>
 <div class="card"><div class="en">Water, please.</div><div class="ja">お<ruby>水<rt>みず</rt></ruby>をください。</div></div>
 <div class="foot">self-translate.amplify.app &middot; No account needed</div>`
 
