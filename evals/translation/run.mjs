@@ -3,9 +3,10 @@
 // /api/phrases for a translation, then asks /api/check whether that translation, read back as a
 // learner's answer, still means the English sentence. The verdict is the model's own back-translation
 // judgement, so this measures round-trip agreement, not fluency.
-//   node evals/translation/run.mjs --url https://<app URL> [--lang ja|es] [--max-usd 0.25] [--limit N]
+//   node evals/translation/run.mjs --url https://<app URL> [--lang ja|es|it] [--max-usd 0.25] [--limit N]
 // Writes evals/translation/results.json and results.md. Spends real AWS money: see the estimate it
 // prints first. Paced under the per-IP limit of 20 requests a minute.
+import { LANG_CODES } from '../../shared/languages.ts'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { fileURLToPath } from 'node:url'
@@ -118,9 +119,9 @@ async function main() {
       limit: { type: 'string' },
     },
   })
-  if (!values.url || !['ja', 'es'].includes(values.lang)) {
+  if (!values.url || !LANG_CODES.includes(values.lang)) {
     console.error(
-      'usage: node evals/translation/run.mjs --url https://<app URL> [--lang ja|es] [--max-usd 0.25] [--limit N]',
+      'usage: node evals/translation/run.mjs --url https://<app URL> [--lang ja|es|it] [--max-usd 0.25] [--limit N]',
     )
     process.exit(2)
   }
