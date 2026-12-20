@@ -32,6 +32,17 @@ export function useTranscribe({ anonymous, bcp47 }: { anonymous: boolean; bcp47?
   const [partial, setPartial] = useState('')
   const [secondsLeft, setSecondsLeft] = useState(MAX_RECORD_SECONDS)
   const recorder = useRef<TranscribeRecorder | null>(null)
+  const disposed = useRef(false)
+
+  // Leaving the screen mid-recording releases the microphone and drops the result.
+  useEffect(() => {
+    disposed.current = false
+    return () => {
+      disposed.current = true
+      void recorder.current?.stop()
+      recorder.current = null
+    }
+  }, [])
 
   // A screen with a record button fetches the capture worklet now, so a tap does not wait for it.
   useEffect(warmRecorder, [])
@@ -56,6 +67,10 @@ export function useTranscribe({ anonymous, bcp47 }: { anonymous: boolean; bcp47?
     })
       // Capture is already running here; the socket may still be connecting, and its failure rejects `done`.
       .then((rec) => {
+        if (disposed.current) {
+          void rec.stop()
+          return ''
+        }
         recorder.current = rec
         setSecondsLeft(MAX_RECORD_SECONDS)
         setPhase('recording')
@@ -63,10 +78,12 @@ export function useTranscribe({ anonymous, bcp47 }: { anonymous: boolean; bcp47?
       })
       .then(async (finalText) => {
         recorder.current = null
+        if (disposed.current) return
         await handlers.onFinal(finalText)
       })
       .catch((err: unknown) => {
         recorder.current = null
+        if (disposed.current) return
         setPhase('idle')
         handlers.onError(err)
       })

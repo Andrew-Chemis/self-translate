@@ -27,6 +27,8 @@ interface RequestOptions {
   body?: unknown
   /** Skips the sign-in token, for calls that never need one. */
   anonymous?: boolean
+  /** Stops waiting sooner than `REQUEST_TIMEOUT_MS`. */
+  timeoutMs?: number
 }
 
 async function authHeaders(anonymous: boolean): Promise<Record<string, string>> {
@@ -41,11 +43,11 @@ const REQUEST_TIMEOUT_MS = 65_000
 
 async function request<T>(
   path: string,
-  { method = 'GET', body, anonymous = false }: RequestOptions = {},
+  { method = 'GET', body, anonymous = false, timeoutMs = REQUEST_TIMEOUT_MS }: RequestOptions = {},
 ): Promise<T> {
   let res: Response
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS)
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
     const headers: Record<string, string> = await authHeaders(anonymous)
     if (method === 'POST') headers['content-type'] = 'application/json'
@@ -89,6 +91,9 @@ export function createPhrase(
   })
 }
 
+/** A recording waits no longer than this for its address, so a slow start fails while the learner is still looking. */
+const TRANSCRIBE_URL_TIMEOUT_MS = 8000
+
 /** `language` is a Transcribe code: en-US (the default) or a target language's. */
 export async function getTranscribeUrl(opts: {
   anonymous: boolean
@@ -98,20 +103,27 @@ export async function getTranscribeUrl(opts: {
     method: 'POST',
     body: opts.language ? { language: opts.language } : {},
     anonymous: opts.anonymous,
+    timeoutMs: TRANSCRIBE_URL_TIMEOUT_MS,
   })
   return url
 }
 
+interface ExamplePreviews {
+  previews: Record<string, string>
+  /** Japanese only: the same sentence in kana and in romaji. */
+  readings: Record<string, { kana: string; romaji: string }>
+}
+
 /** The target text of examples the server already holds, by id; an unknown id is left out. */
-export async function getExamplePreviews(
+export function getExamplePreviews(
   ids: readonly string[],
   targetLang: LangCode,
-): Promise<Record<string, string>> {
-  const { previews } = await request<{ previews: Record<string, string> }>(
-    '/api/example-previews',
-    { method: 'POST', body: { ids, targetLang }, anonymous: true },
-  )
-  return previews
+): Promise<ExamplePreviews> {
+  return request<ExamplePreviews>('/api/example-previews', {
+    method: 'POST',
+    body: { ids, targetLang },
+    anonymous: true,
+  })
 }
 
 export function getExample(phraseId: string, targetLang: LangCode): Promise<PhraseResult> {

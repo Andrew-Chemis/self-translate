@@ -11,14 +11,18 @@ interface Delays {
 }
 
 interface Rig {
+  sockets: number
   sent: Uint8Array[]
   events: string[]
   feed(samples: Float32Array): void
 }
 
 /** Browser globals with delays, so the time from tap to a live recorder can be measured. */
-function install(delays: Delays, opts: { socketFails?: boolean } = {}): Rig {
-  const rig: Rig = { sent: [], events: [], feed: () => {} }
+function install(
+  delays: Delays,
+  opts: { socketFails?: boolean; socketClosesOnOpen?: boolean; micDenied?: boolean } = {},
+): Rig {
+  const rig: Rig = { sockets: 0, sent: [], events: [], feed: () => {} }
   const later = <T>(ms: number, value: T) =>
     new Promise<T>((resolve) => setTimeout(() => resolve(value), ms))
 
@@ -71,12 +75,15 @@ function install(delays: Delays, opts: { socketFails?: boolean } = {}): Rig {
     readonly url: string
     constructor(url: string) {
       this.url = url
+      rig.sockets++
       setTimeout(() => {
         if (opts.socketFails) this.onerror?.()
         else {
           this.readyState = 1
           rig.events.push('socket-open')
           this.onopen?.()
+          // Closed by the service between the open and the first message handler.
+          if (opts.socketClosesOnOpen) this.readyState = 3
         }
       }, delays.socket)
     }
@@ -93,7 +100,17 @@ function install(delays: Delays, opts: { socketFails?: boolean } = {}): Rig {
   vi.stubGlobal('AudioWorkletNode', FakeWorkletNode)
   vi.stubGlobal('WebSocket', FakeSocket)
   vi.stubGlobal('navigator', {
-    mediaDevices: { getUserMedia: () => later(delays.mic, { getTracks: () => [track] }) },
+    mediaDevices: {
+      getUserMedia: () =>
+        opts.micDenied
+          ? new Promise((_, reject) =>
+              setTimeout(
+                () => reject(Object.assign(new Error('no'), { name: 'NotAllowedError' })),
+                delays.mic,
+              ),
+            )
+          : later(delays.mic, { getTracks: () => [track] }),
+    },
   })
   return rig
 }
@@ -216,5 +233,54 @@ describe('TranscribeRecorder start', () => {
     }
     expect(urls).toHaveLength(2)
     expect(rig.events.filter((e) => e === 'track-stopped').length).toBeGreaterThanOrEqual(2)
+  })
+
+  it('fails with socket_failed when the socket closes before the recorder attaches to it', async () => {
+    install(SLOW, { socketClosesOnOpen: true })
+    const p = TranscribeRecorder.start({
+      fetchUrl: () => Promise.resolve(URL_OK),
+      onPartial: () => {},
+      maxSeconds: 15,
+    })
+    await vi.advanceTimersByTimeAsync(SLOW.mic)
+    const recorder = await p
+    const settled = recorder.done.then(
+      () => 'resolved',
+      (err: { code: string }) => err.code,
+    )
+    await vi.advanceTimersByTimeAsync(SLOW.socket)
+    await expect(settled).resolves.toBe('socket_failed')
+  })
+
+  it('opens no socket when the microphone is refused', async () => {
+    const rig = install(SLOW, { micDenied: true })
+    const p = TranscribeRecorder.start({
+      fetchUrl: () => Promise.resolve(URL_OK),
+      onPartial: () => {},
+      maxSeconds: 15,
+    })
+    const caught = p.catch((err: { code: string }) => err.code)
+    await vi.advanceTimersByTimeAsync(SLOW.mic + SLOW.socket + 100)
+    await expect(caught).resolves.toBe('mic_denied')
+    expect(rig.sockets).toBe(0)
+  })
+
+  it('gives up eight seconds after a stop that finds no socket', async () => {
+    install(SLOW)
+    const p = TranscribeRecorder.start({
+      fetchUrl: () => new Promise(() => {}),
+      onPartial: () => {},
+      maxSeconds: 15,
+    })
+    await vi.advanceTimersByTimeAsync(SLOW.mic)
+    const recorder = await p
+    const settled = recorder.done.then(
+      () => 'resolved',
+      (err: { code: string }) => err.code,
+    )
+    void recorder.stop()
+    await vi.advanceTimersByTimeAsync(7900)
+    await vi.advanceTimersByTimeAsync(200)
+    await expect(settled).resolves.toBe('socket_failed')
   })
 })
