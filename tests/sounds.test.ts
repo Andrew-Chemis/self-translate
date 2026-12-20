@@ -59,6 +59,22 @@ describe('italian syllables', () => {
     ['chiave', ['chia', 've']],
     ['ghiaccio', ['ghiac', 'cio']],
     ['per favore', ['per', 'fa', 'vo', 're']],
+    ['rosso', ['ros', 'so']],
+    ['posso', ['pos', 'so']],
+    ['passaporto', ['pas', 'sa', 'por', 'to']],
+    ['interessante', ['in', 'te', 'res', 'san', 'te']],
+    ['possibile', ['pos', 'si', 'bi', 'le']],
+    ['aiuto', ['a', 'iu', 'to']],
+    ['gioia', ['gio', 'ia']],
+    ['noia', ['no', 'ia']],
+    ['maiale', ['ma', 'ia', 'le']],
+    ['buio', ['bu', 'io']],
+    ['sdraio', ['sdra', 'io']],
+    ['aiuola', ['a', 'iuo', 'la']],
+    ['più', ['più']],
+    ['giù', ['giù']],
+    ['poiché', ['poi', 'ché']],
+    ['qui', ['qui']],
   ])('%s', (word, syllables) => {
     expect(word.split(' ').flatMap((w) => latinSyllables('it', w))).toEqual(syllables)
   })

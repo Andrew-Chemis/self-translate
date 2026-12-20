@@ -104,7 +104,8 @@ const ITALIAN_BEFORE_LIQUID = new Set('pbfvcgtd')
 
 /**
  * Letters with the digraphs and trigraphs as single consonants: ch and gh, gn, gl before i (gli), qu,
- * and sc before i or e. The i of ci, gi, sci and gli stays a vowel and joins the vowel after it.
+ * and sc before i or e. The i of ci, gi, sci and gli stays a vowel and joins the vowel after it; an i
+ * between two vowels (aiuto, gioia, maiale) is a glide that opens the next syllable.
  */
 function italianLetters(word: string): Letter[] {
   const letters: Letter[] = []
@@ -123,6 +124,8 @@ function italianLetters(word: string): Letter[] {
     } else if (pair === 'sc' && ITALIAN_FRONT.has(chars[i + 2] ?? '')) {
       consonant(pair)
       i++
+    } else if (c === 'i' && letters.at(-1)?.vowel === true && ITALIAN_VOWELS.has(next)) {
+      consonant(c)
     } else {
       letters.push({ text: c, vowel: ITALIAN_VOWELS.has(c) })
     }
@@ -136,7 +139,7 @@ function italianOnsetLength(run: string[]): number {
   for (let prev = run[from - 1]; prev !== undefined; prev = run[from - 1]) {
     const first = run[from] as string
     const liquid = (first === 'r' || first === 'l') && ITALIAN_BEFORE_LIQUID.has(prev)
-    if (prev === 's' || (from === run.length - 1 && liquid)) from--
+    if ((prev === 's' && first !== 's') || (from === run.length - 1 && liquid)) from--
     else break
   }
   return run.length - from
@@ -144,11 +147,11 @@ function italianOnsetLength(run: string[]): number {
 
 const ITALIAN: Rules = {
   letters: italianLetters,
-  /** A strong vowel beside a strong vowel, or an accented weak one, is a hiatus; the rest are diphthongs. */
+  /** A strong vowel beside a strong vowel, or an accented weak one beside a strong one, is a hiatus; the rest (più, giù included) are diphthongs. */
   isHiatus: (a, b) =>
     (ITALIAN_STRONG.has(a) && ITALIAN_STRONG.has(b)) ||
-    ITALIAN_ACCENTED_WEAK.has(a) ||
-    ITALIAN_ACCENTED_WEAK.has(b),
+    (ITALIAN_ACCENTED_WEAK.has(a) && ITALIAN_STRONG.has(b)) ||
+    (ITALIAN_STRONG.has(a) && ITALIAN_ACCENTED_WEAK.has(b)),
   codaLength: (run) => (run.length === 0 ? 0 : run.length - italianOnsetLength(run)),
 }
 
