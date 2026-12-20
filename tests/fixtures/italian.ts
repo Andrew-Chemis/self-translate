@@ -21,10 +21,10 @@ export const ITALIAN: Record<string, { natural: string; literal: string; rows: I
   },
   'I like cats and dogs.': {
     natural: 'Mi piacciono i gatti e i cani.',
-    literal: 'To-me please the cats and the dogs.',
+    literal: 'To-me are-pleasing the cats and the dogs.',
     rows: [
       ['Mi', 'to me', 0],
-      ['piacciono', 'please (I like)', 0],
+      ['piacciono', 'are pleasing (I like)', 0],
       ['i', 'the', 1],
       ['gatti', 'cats', 1],
       ['e', 'and', 2],

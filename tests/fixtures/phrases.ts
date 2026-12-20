@@ -259,9 +259,9 @@ const SPANISH_JAPANESE: Record<string, Record<'ja' | 'es', Lexed>> = {
       ['好き', 'すき', 'suki', 'like', 2],
       ['です', 'です', 'desu', 'is', 2],
     ]),
-    es: L('Me gustan los gatos y los perros.', 'To-me please the cats and the dogs.', [
+    es: L('Me gustan los gatos y los perros.', 'To-me are-pleasing the cats and the dogs.', [
       ['Me', '', '', 'to me', 0],
-      ['gustan', '', '', 'are pleasing', 0],
+      ['gustan', '', '', 'are pleasing (I like)', 0],
       ['los', '', '', 'the', 1],
       ['gatos', '', '', 'cats', 1],
       ['y', '', '', 'and', 2],

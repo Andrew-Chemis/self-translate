@@ -78,6 +78,7 @@ function buildSystemPrompt(lang: LangCode): string {
     `Return "natural": what a native ${l.label} speaker would actually say in that everyday situation, polite-neutral in register. Use the set phrase people use for greetings, farewells and thanks, and plain spoken wording over literal or written-style phrasing.`,
     `Return "literal": a word-for-word rendering of the natural translation in English, keeping the ${l.label} word order, so the learner sees how the sentence is built.`,
     `Return "gloss": one entry per word or particle of the natural translation, in order. "word" is the ${l.label} token, "meaning" is a short English meaning.`,
+    `Where a verb is built differently from its English counterpart, such as one meaning "to be pleasing to" for "like", give its literal sense first and the English way of saying it in parentheses, for example "are pleasing (I like)".`,
     ...(l.registerNote ? [l.registerNote] : []),
     readings,
     chunkRule(l.label, l.hasReadings),
