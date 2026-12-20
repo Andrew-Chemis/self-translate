@@ -116,8 +116,8 @@ function baseline({ firstSession = false, soundCount = 0 }: FeedbackInput): stri
   if (!firstSession) return 'no sound moved up today, so the same ones stay in review.'
   const n = soundCount
   return n > 0
-    ? `Baseline set: ${n} ${n === 1 ? 'sound' : 'sounds'} to track from here.`
-    : 'Baseline set; the sounds you practice are tracked from here.'
+    ? `${n} ${n === 1 ? 'sound' : 'sounds'} now tracked.`
+    : 'the sounds you practice are now tracked.'
 }
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)

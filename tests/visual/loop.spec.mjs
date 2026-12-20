@@ -75,7 +75,7 @@ async function walk(e, { answer }) {
   taps += await answer(page)
   await tap(page.getByRole('button', { name: 'Check', exact: true }))
   await expectIn('the Not heard line', page.locator('.not-heard'))
-  assert.match(await page.locator('.not-heard').innerText(), /^Not heard: /)
+  assert.match(await page.locator('.not-heard').innerText(), /^Not (heard|typed|placed): /)
 
   await tap(page.getByRole('button', { name: /^Drill the first (word|sound) not heard$/ }))
   await expectIn('the drill', page.locator('.drill').getByRole('heading', { name: /^Drill / }))

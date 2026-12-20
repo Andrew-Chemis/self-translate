@@ -280,7 +280,7 @@ export function ProofRun({
   else if (rec !== 'idle') status = 'Checking'
   const total = PROOF_LEARNER_TURNS * 2
   const turnText =
-    phase === 'running' ? `Turn ${Math.min(lines.length + 1, total)} of ${total}` : ''
+    phase === 'running' ? `Turn ${Math.max(1, Math.min(lines.length, total))} of ${total}` : ''
 
   return (
     <section className="card proof" aria-label="Proof">

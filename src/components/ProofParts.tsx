@@ -62,7 +62,7 @@ export function PartnerLine({
           disabled={!line}
           onClick={onToggleEnglish}
         >
-          Show English
+          {showEnglish ? 'Hide English' : 'Show English'}
         </button>
         <button className="btn small" disabled={!line?.audio_mp3} onClick={onHear}>
           Hear it again
@@ -210,10 +210,14 @@ export function ProofResult({
   return (
     <div className="heard">
       <p className="proof-score">
-        {typedProof ? 'Typed proof: ' : ''}
+        {typedProof ? 'Typed proof. ' : ''}
         {counts
-          ? `${proof.score}%. You used ${counts.used} of ${counts.total} of your words.`
+          ? `Used ${counts.used} of ${counts.total} of your words.`
           : `${proof.score}% of your words were used.`}
+      </p>
+      <p className="muted small">
+        The proof counts how many of your own phrases you used, not whether each reply fits the
+        question.
       </p>
       {typedProof && (
         <p className="muted small">
@@ -233,15 +237,21 @@ export function ProofResult({
   )
 }
 
+/** A proof's result in words: "1 of 2", or the stored percent for a proof saved before counts were kept. */
+function usedOf(proof: ProofRecord): string {
+  const counts = wordsUsed(proof.turns)
+  return counts ? `${counts.used} of ${counts.total}` : `${proof.score}%`
+}
+
 function compareLine(proof: ProofRecord, previous: ProofRecord | null, practice: boolean): string {
   if (practice && previous) {
-    return `This try is practice. This week's proof was ${previous.score}% of words used on ${formatDay(previous.created_at)}.`
+    return `This try is practice. This week's proof was ${usedOf(previous)} words used on ${formatDay(previous.created_at)}.`
   }
   if (!previous) return 'First proof: this is your baseline.'
   const when = formatDay(previous.created_at)
-  if (proof.score > previous.score) return `Up from ${previous.score}% on ${when}.`
-  if (proof.score < previous.score) return `Down from ${previous.score}% on ${when}.`
-  return `Same as ${previous.score}% on ${when}.`
+  if (proof.score > previous.score) return `Up from ${usedOf(previous)} on ${when}.`
+  if (proof.score < previous.score) return `Down from ${usedOf(previous)} on ${when}.`
+  return `Same as ${usedOf(previous)} on ${when}.`
 }
 
 /** The proof the next one is compared with, and whether this week's already counts. */

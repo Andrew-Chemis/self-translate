@@ -40,12 +40,19 @@ across the table. An optional check shows what the speech engine heard and names
 did not hear. It shows what a speech engine heard, never a grade. The recording stays in your
 browser and is gone when you close the page.
 
+**Say it back, in your script.** Flip a phrase to Say it and the English sentence becomes the
+prompt: say it, type it, or tap it together from pieces in the target language. The app checks
+whether your sentence means the same as the original, and shows the meaning it understood and
+which of your words it heard, typed or placed. For Japanese, a writing switch shows kanji, kana
+or romaji on every screen.
+
 **Miss, drill, Today, proof.** When a check misses, the app says which words were not heard
 and offers one next step: drill the first sound not heard, or build up from where you
 stopped. What you missed comes back on the Today tab, where a short daily session reviews
 the parts you keep missing, with a streak that counts days, not volume. Once a week, a proof
 is a short conversation with an AI partner who uses your own phrases; it counts how many of
-your words you used and saves that number so you can compare it with the last one. Without a
+your own phrases you used, not whether each reply fits the question, and saves that count so you
+can compare it with the last one. Without a
 microphone the same loop works by typing, typing romaji or tapping pieces into a word bank.
 
 **Come back to your own phrasebook.** With a free account, every sentence is saved
@@ -59,7 +66,8 @@ so anyone deploying their own copy knows the bill before they start.
 
 ## Stance
 
-We show what a speech engine heard, never a grade; a number from a machine would claim
+There is no pronunciation grade. We show what a speech engine heard, and Say it checks
+whether your sentence means the same, not how it sounds; a number from a machine would claim
 more than it knows. It does not clone your voice. It never stores a recording: speech is
 streamed for transcription and dropped. What is kept is words, review dates and proof
 counts: on this device for a visitor, in the account for a learner. Saved sentences are private to the account that made them. It translates from

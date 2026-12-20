@@ -107,15 +107,15 @@ describe('Say it', () => {
     assert.equal(await e.page.locator('.record').count(), 1)
   })
 
-  it('shows Correct with no red words and a Words heard row, without a Meaning row that repeats the grade', async () => {
-    assert.equal(await e.page.locator('.grade').innerText(), 'Correct')
+  it('shows the meaning heading with no red words and a Words heard row, without a Meaning row that repeats the grade', async () => {
+    assert.equal(await e.page.locator('.grade').innerText(), 'Meaning: matches')
     assert.equal(await e.page.locator('.word-miss').count(), 0)
     assert.equal(await e.page.getByText('Meaning', { exact: true }).count(), 0)
     assert.ok(await e.page.getByText('Words heard', { exact: true }).isVisible())
     assert.match(await e.page.locator('.slot').innerText(), /Heard as/)
   })
 
-  it('shows Correct without red words even when one word was missed but the meaning matched', async () => {
+  it('shows the meaning heading without red words even when one word was missed but the meaning matched', async () => {
     e.state.checkResult = {
       back_translation: 'I like cats and dogs.',
       verdict: 'correct',
@@ -125,11 +125,11 @@ describe('Say it', () => {
     e.state.ws.final = '私は猫と犬が好きだ'
     await heardPartial(e)
     await stopAndGrade(e)
-    assert.equal(await e.page.locator('.grade').innerText(), 'Correct')
+    assert.equal(await e.page.locator('.grade').innerText(), 'Meaning: matches')
     assert.equal(await e.page.locator('.word-miss').count(), 0)
   })
 
-  it('grades Close and marks the missed words in red', async () => {
+  it('grades close and marks the missed words in red', async () => {
     e.state.checkResult = {
       back_translation: 'I like cats.',
       verdict: 'close',
@@ -140,18 +140,18 @@ describe('Say it', () => {
     await heardPartial(e)
     await stopAndGrade(e)
     await shot(e, 'sayit-close')
-    assert.equal(await e.page.locator('.grade').innerText(), 'Close')
+    assert.equal(await e.page.locator('.grade').innerText(), 'Meaning: close')
     assert.ok((await e.page.locator('.word-miss').count()) > 0)
   })
 
-  it('grades Not yet when the meaning is off', async () => {
+  it('grades not yet when the meaning is off', async () => {
     e.state.checkResult = { back_translation: 'Hello.', verdict: 'off', note: '' }
     await e.page.locator('.sayit .record').click()
     e.state.ws.final = 'こんにちは'
     await heardPartial(e)
     await stopAndGrade(e)
     await shot(e, 'sayit-not-yet')
-    assert.equal(await e.page.locator('.grade').innerText(), 'Not yet')
+    assert.equal(await e.page.locator('.grade').innerText(), 'Meaning: not yet')
     assert.equal(
       await e.page.getByText('Try again', { exact: true }).count(),
       1,
@@ -183,8 +183,32 @@ describe('Say it', () => {
     await e.page.getByRole('button', { name: 'Check', exact: true }).click()
     await e.page.locator('.grade:not(:empty)').waitFor()
     await shot(e, 'sayit-typed')
-    assert.equal(await e.page.locator('.grade').innerText(), 'Correct')
+    assert.equal(await e.page.locator('.grade').innerText(), 'Meaning: matches')
     assert.deepEqual(await e.rect('.slot'), start)
+  })
+
+  it('fills the box with the tapped pieces and calls them placed', async () => {
+    e.state.checkResult = {
+      back_translation: 'I like cats and dogs.',
+      verdict: 'correct',
+      note: '',
+    }
+    await sayItRadio(e.page).click()
+    const typeIt = e.page.getByRole('button', { name: 'Type it instead' })
+    if (await typeIt.count()) await typeIt.click()
+    for (const piece of ['私は', '猫と犬', 'が好きです']) {
+      await e.page.getByRole('button', { name: `Add: ${piece}` }).click()
+    }
+    assert.equal(
+      await e.page.getByLabel('Type your answer in Japanese').inputValue(),
+      TARGET.slice(0, -1),
+    )
+    await e.page.getByRole('button', { name: 'Check', exact: true }).click()
+    await e.page.locator('.grade:not(:empty)').waitFor()
+    assert.equal(await e.page.locator('.grade').innerText(), 'Built from pieces')
+    await e.page.getByText('Words placed', { exact: true }).waitFor()
+    assert.equal(await e.page.getByText('Words heard', { exact: true }).count(), 0)
+    await shot(e, 'sayit-placed')
   })
 
   it('returns to Learn with See the answer', async () => {
@@ -209,7 +233,9 @@ describe('Say it without a microphone path', () => {
       await e.page.keyboard.press('Enter')
       await e.page.locator('.grade:not(:empty)').waitFor()
       assert.ok(
-        ['Correct', 'Close', 'Not yet'].includes(await e.page.locator('.grade').innerText()),
+        ['Meaning: matches', 'Meaning: close', 'Meaning: not yet'].includes(
+          await e.page.locator('.grade').innerText(),
+        ),
       )
     } finally {
       await e.close()

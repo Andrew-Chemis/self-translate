@@ -60,6 +60,7 @@ export function NotHeard({
   tracking,
   tracked,
   onBuildFrom,
+  verb = 'heard',
   onDrillEnd,
 }: {
   lang: LangCode
@@ -75,6 +76,8 @@ export function NotHeard({
   tracked: boolean
   /** Starts Build up at a chunk; when absent a trailing miss gets the drill instead. */
   onBuildFrom?: ((chunk: number) => void) | undefined
+  /** How the words arrived: spoken, typed or tapped. */
+  verb?: 'heard' | 'typed' | 'placed'
   onDrillEnd: () => void
 }) {
   const l = LANGUAGES[lang]
@@ -133,10 +136,10 @@ export function NotHeard({
       <p className="not-heard">
         {notHeard.length > 0 ? (
           <>
-            Not heard: <strong lang={l.bcp47}>{notHeard.join(' ')}</strong>
+            Not {verb}: <strong lang={l.bcp47}>{notHeard.join(' ')}</strong>
           </>
         ) : (
-          'Every word was heard.'
+          `Every word was ${verb}.`
         )}
       </p>
       <TodayNote show={notHeard.length > 0 && tracked} />

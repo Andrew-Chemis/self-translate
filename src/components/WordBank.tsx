@@ -22,6 +22,7 @@ export function WordBank({
   glue,
   label,
   disabled = false,
+  emptyText = 'Tap the pieces in order.',
   onChange,
 }: {
   tokens: readonly BankToken[]
@@ -31,6 +32,8 @@ export function WordBank({
   glue: string
   label: string
   disabled?: boolean
+  /** What the empty tray says. */
+  emptyText?: string
   onChange: (text: string) => void
 }) {
   const [placed, setPlaced] = useState<string[]>([])
@@ -62,7 +65,7 @@ export function WordBank({
     // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
     <div className="bank" role="group" aria-label={label}>
       <div className="bank-tray">
-        {placed.length === 0 && <span className="muted small">Tap the pieces in order.</span>}
+        {placed.length === 0 && <span className="muted small">{emptyText}</span>}
         {placed.flatMap((id) => {
           const t = byId.get(id)
           return t ? [tile(t, () => update(placed.filter((p) => p !== id)), 'Remove')] : []

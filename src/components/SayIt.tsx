@@ -43,7 +43,14 @@ const VERDICT_GRADE: Record<CheckVerdict, SayItGrade> = {
 const SOURCE_LABEL: Record<AnswerSource, string> = {
   typed: 'You typed',
   voice: 'Heard as',
-  bank: 'You built',
+  bank: 'You placed',
+}
+
+/** The verb for words matched in an answer: heard, typed or placed. */
+const SOURCE_VERB: Record<AnswerSource, 'heard' | 'typed' | 'placed'> = {
+  typed: 'typed',
+  voice: 'heard',
+  bank: 'placed',
 }
 
 /**
@@ -279,6 +286,7 @@ export function SayIt({
           translation={translation}
           seed={english}
           disabled={busy}
+          typedAbove={holdsTyped(typed, fromBank)}
           onChange={(text) => {
             setFromBank(true)
             setTyped(text)
@@ -364,11 +372,11 @@ function Graded({
         )}
         {check && (
           <>
-            <dt>You said</dt>
+            <dt>Meaning we heard</dt>
             <dd lang="en">{check.back_translation}</dd>
           </>
         )}
-        <dt>Words heard</dt>
+        <dt>Words {SOURCE_VERB[source]}</dt>
         <dd className="num">
           {heardCount} of {totalCount}
         </dd>
@@ -401,6 +409,7 @@ function Graded({
         tracking={tracking}
         tracked={saved !== ''}
         onBuildFrom={onBuildFrom}
+        verb={SOURCE_VERB[source]}
         onDrillEnd={() => {}}
       />
       <p className="muted small saved-note">{saved}</p>
@@ -420,18 +429,24 @@ function GradeIcon({ grade }: { grade: SayItGrade | undefined }) {
   )
 }
 
+/** The box already holds text the learner typed, not text built from the tiles. */
+const holdsTyped = (typed: string, fromBank: boolean): boolean => !fromBank && typed.trim() !== ''
+
 /** The word bank for a typed answer: the phrase's chunks and two that are not in it. */
 function AnswerBank({
   lang,
   translation,
   seed,
   disabled,
+  typedAbove,
   onChange,
 }: {
   lang: LangCode
   translation: Translation
   seed: string
   disabled: boolean
+  /** The box above already holds typed text, so the empty tray must not ask for pieces. */
+  typedAbove: boolean
   onChange: (text: string) => void
 }) {
   const { script } = usePrefs()
@@ -449,6 +464,11 @@ function AnswerBank({
       glue={lang === 'ja' ? '' : ' '}
       label="Build your answer from pieces"
       disabled={disabled}
+      emptyText={
+        typedAbove
+          ? 'You typed your answer above. Tapping a piece replaces it.'
+          : 'Tap the pieces in order. They fill the box above.'
+      }
       onChange={onChange}
     />
   )

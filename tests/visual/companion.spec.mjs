@@ -185,7 +185,7 @@ describe('miss, drill, review and proof', () => {
       await f.page.getByRole('button', { name: 'Check', exact: true }).click()
       await f.page.locator('.grade:not(:empty)').waitFor()
       assert.equal(await f.page.locator('.grade').innerText(), 'Built from pieces')
-      assert.equal(await f.page.locator('.not-heard').innerText(), 'Every word was heard.')
+      assert.equal(await f.page.locator('.not-heard').innerText(), 'Every word was placed.')
       await controlsFit(f)
     } finally {
       await f.close()
@@ -231,7 +231,12 @@ describe('miss, drill, review and proof', () => {
     for (const label of ['Improved:', 'Not heard yet:', 'Next:']) {
       await e.page.locator('.feedback').getByText(label).waitFor()
     }
-    await e.page.locator('.feedback').getByRole('button', { name: 'Take the proof' }).waitFor()
+    assert.equal(
+      await e.page.locator('.feedback').getByRole('button').count(),
+      0,
+      'the proof is offered once, in its row',
+    )
+    assert.match(await e.page.locator('.feedback').innerText(), /\d+ sounds? now tracked/)
     assert.match(await e.page.locator('.today-streak').innerText(), /1-day streak/)
     await shot(e, 'companion-today-done')
     const data = await learned(e.page)
@@ -252,7 +257,7 @@ describe('miss, drill, review and proof', () => {
     assert.equal(await e.page.evaluate(() => scrollY), 0)
     await e.page.getByRole('button', { name: 'Take the proof' }).click()
     await e.page.getByRole('button', { name: 'Say your reply' }).waitFor()
-    assert.match(await e.page.locator('.proof-turn').innerText(), /Turn 2 of 6/)
+    assert.match(await e.page.locator('.proof-turn').innerText(), /Turn 1 of 6/)
     assert.equal(await e.page.getByRole('heading', { name: 'Your phrases' }).count(), 1)
     await e.page.getByRole('button', { name: 'Show English' }).click()
     await e.page.locator('.partner-line').getByText('Nice to meet you.').waitFor()
@@ -269,7 +274,7 @@ describe('miss, drill, review and proof', () => {
       }
     }
     assert.equal(heard.size, 3, 'the partner does not repeat one line')
-    await e.page.getByText(/You used \d+ of \d+ of your words/).waitFor()
+    await e.page.getByText(/Used \d+ of \d+ of your words/).waitFor()
     await e.page.getByText(/Up from 50% on /).waitFor()
     await e.page.getByText(/set to retest on [A-Z][a-z]{2} \d+/).waitFor()
     assert.equal(await e.page.getByText(/Proof score/).count(), 0)

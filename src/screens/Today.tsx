@@ -39,7 +39,7 @@ type NextDue = { partId: string; at: string } | null
 function proofHeadline(proof: ProofRecord): string {
   const counts = wordsUsed(proof.turns)
   const text = counts
-    ? `${proof.score}%, ${counts.used} of ${counts.total} words used`
+    ? `${counts.used} of ${counts.total} words used`
     : `${proof.score}% of words used`
   return isTypedProof(proof.turns) ? `typed proof, ${text}` : text
 }
@@ -229,7 +229,7 @@ function planSentence(count: DueCount, { saved }: Loaded, plan: readonly PlanIte
 }
 
 /** The summary of a finished session: one labelled line each, with the proof one tap away. */
-function Summary({ feedback, onProof }: { feedback: Feedback; onProof: () => void }) {
+function Summary({ feedback }: { feedback: Feedback }) {
   return (
     <div className="heard">
       <p>
@@ -243,14 +243,7 @@ function Summary({ feedback, onProof }: { feedback: Feedback; onProof: () => voi
           <strong>Not heard yet:</strong> {feedback.fails}
         </li>
         <li>
-          <strong>Next:</strong>{' '}
-          {feedback.proofNext ? (
-            <button className="btn" onClick={onProof}>
-              Take the proof
-            </button>
-          ) : (
-            feedback.next
-          )}
+          <strong>Next:</strong> {feedback.next}
         </li>
       </ul>
     </div>
@@ -456,24 +449,17 @@ export function Today({
           <strong>{streak > 0 ? `${streak}-day streak.` : 'Start your streak today.'}</strong>
         </p>
         {(stage === 'loading' || stage === 'ready') && (
-          <>
-            <button
-              className="btn primary wide"
-              disabled={stage !== 'ready' || steps === 0}
-              onClick={() => void start()}
-            >
-              Start today&apos;s session
-            </button>
-            <output className="muted today-plan" aria-live="polite">
-              {note}
-            </output>
-            {nothingDue && (
-              <button className="btn" onClick={onSpeak}>
-                Say a sentence
-              </button>
-            )}
-          </>
+          <button
+            className="btn primary wide"
+            disabled={stage !== 'ready'}
+            onClick={nothingDue ? onSpeak : () => void start()}
+          >
+            {nothingDue ? 'Say a sentence' : "Start today's session"}
+          </button>
         )}
+        <output className="muted today-plan" aria-live="polite">
+          {note}
+        </output>
         {running && (
           <RunningStep
             item={item}
@@ -485,7 +471,7 @@ export function Today({
             onNext={() => void advance()}
           />
         )}
-        {stage === 'finished' && feedback && <Summary feedback={feedback} onProof={openProof} />}
+        {stage === 'finished' && feedback && <Summary feedback={feedback} />}
         {stage === 'finished' && !feedback && (
           <p>
             <strong>Done for today.</strong> Come back tomorrow to keep the streak.

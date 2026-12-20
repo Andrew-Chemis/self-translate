@@ -75,7 +75,7 @@ describe('sessionFeedback', () => {
       soundCount: 6,
       now,
     })
-    expect(f.improved).toBe('Baseline set: 6 sounds to track from here.')
+    expect(f.improved).toBe('6 sounds now tracked.')
   })
 
   it('falls back to a new phrase when nothing is scheduled', () => {
