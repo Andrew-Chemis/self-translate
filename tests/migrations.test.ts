@@ -30,6 +30,14 @@ describe('migrations', () => {
     }
   })
 
+  it('widen every language check to Italian in a new migration and leave the old ones alone', () => {
+    const italian = readFileSync(new URL('20261220000001_add_italian.sql', dir), 'utf8')
+    for (const table of ['phrases', 'example_phrases', 'parts', 'attempts', 'proofs'])
+      expect(italian).toMatch(new RegExp(`alter table public\\.${table} drop constraint`))
+    expect(italian.match(/in \('ja', 'es', 'it'\)/g)).toHaveLength(5)
+    expect(files.at(-1)).toBe('20261220000001_add_italian.sql')
+  })
+
   it('keep usage counters and stored examples out of reach of users', () => {
     expect(all).not.toMatch(/create policy[^;]*(usage_daily|example_phrases)/)
     expect(all).not.toMatch(

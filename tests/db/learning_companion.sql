@@ -59,6 +59,29 @@ select public.register_phrase_parts(
   '[{"id":"es:w:hola","lang":"es","kind":"word","surface":"hola","position":0},
     {"id":"es:s:ho","lang":"es","kind":"sound","surface":"ho","position":1}]'::jsonb);
 
+-- Italian: a capitalised word and its digraph syllable register, with an attempt and a proof.
+insert into public.phrases (target_lang, english, natural_text, literal_text, gloss, voice_id, audio_mp3)
+  values ('it', 'Water, please.', 'Acqua, per favore.', 'water, for favour',
+    '[{"word":"Acqua","reading":"","meaning":"water"},{"word":"per","reading":"","meaning":"for"},{"word":"favore","reading":"","meaning":"favour"}]',
+    'Bianca', 'AAAA');
+select public.register_phrase_parts(
+  (select id from public.phrases where target_lang = 'it'),
+  '[{"id":"it:w:acqua","lang":"it","kind":"word","surface":"acqua","position":0},
+    {"id":"it:s:ac","lang":"it","kind":"sound","surface":"ac","position":1},
+    {"id":"it:s:qua","lang":"it","kind":"sound","surface":"qua","position":2}]'::jsonb);
+insert into public.attempts (phrase_id, lang, mode, match_percent, missed_part_ids)
+  values ((select id from public.phrases where target_lang = 'it'), 'it', 'full', 50, '{it:s:qua}');
+insert into public.proofs (lang, week_start, scenario, turns, score, retest_at)
+  values ('it', '2026-12-14', 'Asking where something is', '[{"who":"learner","text":"dov'' la stazione","match":100,"missed":[]}]', 100, now() + interval '7 days');
+do $$ begin
+  begin
+    insert into public.phrases (target_lang, english, natural_text, literal_text, gloss, voice_id, audio_mp3)
+      values ('fr', 'Hello', 'Bonjour', 'hello', '[]', 'Lea', 'AAAA');
+    raise exception 'unknown language accepted';
+  exception when check_violation then null;
+  end;
+end $$;
+
 -- save_part_states: insert, then update, with the key columns untouched.
 select public.save_part_states('[{"part_id":"ja:w:コーヒー","stability":1.5,"difficulty":5,"due_at":"2026-12-20T00:00:00Z","reps":1,"lapses":0,"state":1,"learning_steps":0,"scheduled_days":1,"last_review_at":"2026-12-19T00:00:00Z"}]'::jsonb);
 select public.save_part_states('[{"part_id":"ja:w:コーヒー","stability":3,"difficulty":6,"due_at":"2026-12-25T00:00:00Z","reps":2,"lapses":1,"state":2,"learning_steps":0,"scheduled_days":6,"last_review_at":null},
@@ -99,7 +122,7 @@ do $$ begin
   if (select count(*) from public.attempts) <> 0 then raise exception 'attempts leaked'; end if;
   if (select count(*) from public.daily_sessions) <> 0 then raise exception 'sessions leaked'; end if;
   if (select count(*) from public.proofs) <> 0 then raise exception 'proofs leaked'; end if;
-  if (select count(*) from public.parts) <> 6 then raise exception 'catalog should be readable'; end if;
+  if (select count(*) from public.parts) <> 9 then raise exception 'catalog should be readable'; end if;
   begin
     perform public.register_phrase_parts(
       (select id from public.phrases where target_lang = 'ja' limit 1), '[]'::jsonb);
@@ -125,4 +148,5 @@ do $$ begin
 end $$;
 
 reset role;
+insert into public.example_phrases (target_lang, phrase_id, result) values ('it', 'b-water-please', '{}');
 \echo learning companion checks passed
