@@ -26,7 +26,7 @@ export const WORKED_PAIRS: Record<LangCode, WorkedPair> = {
     target: [['水', 'みず'], ['を'], ['ください。']],
   },
   es: { id: 'b-water-please', english: 'Water, please.', target: [['Agua, por favor.']] },
-  it: { id: 'b-water-please', english: 'Water, please.', target: [['Acqua, per favore.']] },
+  it: { id: 'b-water-please', english: 'Water, please.', target: [["Un'acqua, per favore."]] },
 }
 
 interface SamplePhrase {

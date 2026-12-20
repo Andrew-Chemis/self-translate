@@ -72,10 +72,10 @@ export const ITALIAN: Record<string, { natural: string; literal: string; rows: I
     ],
   },
   'Water, please.': {
-    natural: 'Acqua, per favore.',
-    literal: 'Water, please.',
+    natural: "Un'acqua, per favore.",
+    literal: 'A water, please.',
     rows: [
-      ['Acqua', 'water', 0],
+      ["Un'acqua", 'a water', 0],
       ['per', 'for', 1],
       ['favore', 'favor (please)', 1],
     ],

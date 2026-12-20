@@ -145,7 +145,7 @@ describe('H14 manifest', () => {
 })
 
 describe('H18 static copy matches live', () => {
-  const live = { ja: '水をください。', es: 'Agua, por favor.', it: 'Acqua, per favore.' }
+  const live = { ja: '水をください。', es: 'Agua, por favor.', it: "Un'acqua, per favore." }
   it('passes when each language matches', () => {
     expect(checkWorkedPairs(WORKED_PAIRS, live).status).toBe('PASS')
   })
