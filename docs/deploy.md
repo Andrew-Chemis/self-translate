@@ -102,7 +102,7 @@ Owner actions the scan cannot do for you: commit a real aws-amplify skill log (s
 
 ### Group H, "Second look"
 
-`pnpm grade` records H1 to H19; `pnpm verify --quick` runs the repo-only ones through `check-hackathon`.
+`pnpm grade` records H1 to H20; `pnpm verify --quick` runs the repo-only ones through `check-hackathon`.
 
 | Id  | What                                                                                                                                                                                                                             | Where it runs                                  | Needs the owner                                                          |
 | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------ |
@@ -125,8 +125,13 @@ Owner actions the scan cannot do for you: commit a real aws-amplify skill log (s
 | H17 | `docs/costs.md` equals `node scripts/project-costs.mjs`; each free-plan limit is marked                                                                                                                                          | repo                                           | no                                                                       |
 | H18 | The Try it worked pair in `shared/phrases.ts` equals the live `/api/examples` natural text for its id, in each language; no model call, the examples are cached                                                                  | live; skipped locally                          | `--live`                                                                 |
 | H19 | `docs/sample-quality.md` exists, is dated within 30 days and lists no `off` verdict for a warmed example's own natural text                                                                                                      | repo                                           | `node scripts/warm-examples.mjs <app URL> --check-samples --max-usd <n>` |
+| H20 | No UI copy, README, press release, `docs/article.md` or `public/llms.txt` claims to grade pronunciation (see below)                                                                                                              | repo                                           | no                                                                       |
 
 The GIF is generated from the mock layer, so it spends nothing, but it records the current UI: regenerate it after a UI change (`pnpm run build && node scripts/make-demo-gif.mjs`). The eval and the latency script call the deployed app and spend real money. Both print an estimate from `server/costs.ts` and refuse to run above `--max-usd`. On Haiku 4.5 the eval is about 19 cents and the latency run about 6 cents; on Haiku 5.5 about 5 cents and 2 cents. Pass `--max-usd` to run on 4.5.
+
+### Honesty wording lint (H20)
+
+`node scripts/check-honesty.mjs` (a `pnpm verify --quick` stage) scans `src/**/*.ts(x)` and `shared/**/*.ts` (comment lines skipped, only copy counts), `public/*.html`, `README.md`, `docs/article.md`, `public/llms.txt` and the press release. The app shows the words a speech engine heard, never a grade, so it fails on "pronunciation score", "score your pronunciation", "accent score", "weakest sound", "still fails", and a percent next to "heard" or "recognised" (on the same line, in the next line, or across a tag: `<dt>Words recognised</dt><dd>{percent}%</dd>`). A percent beside "used" is allowed: the proof counts the learner's own words, not sounds. A negation earlier in the same sentence ("this is not a pronunciation score") makes a disclaimer, not a claim. A deliberate use carries `honesty-ok` on its line. Rules: `scripts/lib/honesty.mjs`.
 
 ### Sample phrase quality (H19)
 

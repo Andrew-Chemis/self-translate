@@ -3,6 +3,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { honestyFindings, honestyTargets } from '../lib/honesty.mjs'
 import { git } from '../lib/repo.mjs'
 import { SAMPLE_QUALITY_FILE, parseSampleQuality } from '../lib/sample-quality.mjs'
 import { SERVICE_NAMES, aboutServices, claimedServices, keyOf, rec } from './checks-repo.mjs'
@@ -433,6 +434,21 @@ export function checkCostsDoc(doc, generated, normalize, readBlock) {
   )
 }
 
+/** H20: no copy claims to grade pronunciation; the app shows the words a speech engine heard. */
+export function checkHonesty(root) {
+  const found = honestyFindings(root)
+  return verdict(
+    'H20',
+    found.length === 0,
+    `${honestyTargets(root).length} files scanned, ${found.length} claims`,
+    'no "pronunciation score", accent score, weakest sound, "still fails" or percent of words heard in UI copy, README, press release, llms.txt',
+    found
+      .slice(0, 5)
+      .map((f) => `${f.file}:${f.line} ${f.rule}`)
+      .join('; '),
+  )
+}
+
 /** Every Group H record that needs no browser and no network. */
 export async function secondRepoChecks(root, now = Date.now()) {
   const out = []
@@ -496,6 +512,7 @@ export async function secondRepoChecks(root, now = Date.now()) {
       'service worker and offline shell are checked in the browser tier',
     ),
   )
+  out.push(checkHonesty(root))
   const tests = read(root, 'tests/hostile.test.ts') ?? ''
   out.push(
     rec(

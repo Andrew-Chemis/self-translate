@@ -90,6 +90,11 @@ const stages = [
   { name: 'amplify.jsonc trailing commas', start: node('scripts/check-jsonc.mjs'), phase: 1 },
   { name: 'secrets, account IDs, emails', start: node('scripts/check-secrets.mjs'), phase: 1 },
   { name: 'hackathon rules', start: node('scripts/check-hackathon.mjs'), phase: 1 },
+  {
+    name: 'honesty: no pronunciation-grade claims',
+    start: node('scripts/check-honesty.mjs'),
+    phase: 1,
+  },
   { name: 'prose: history, filler, emojis', start: node('scripts/check-prose.mjs'), phase: 1 },
   { name: 'knip: unused files, exports, dependencies', start: script('knip'), phase: 1 },
   { name: 'pnpm audit --prod (high and critical)', start: audit, phase: 1, full: true },
