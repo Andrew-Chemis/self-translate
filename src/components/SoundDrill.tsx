@@ -179,15 +179,20 @@ export function SoundDrill({
   const recording = phase === 'recording'
   let primaryLabel = 'Say the word'
   let primaryAction = record
+  let primaryTone = 'tone-record'
+  let primaryLive = false
   if (awaitingRating) {
     primaryLabel = 'I said it'
     primaryAction = () => rate(true)
+    primaryTone = 'tone-check'
   } else if (typing) {
     primaryLabel = 'Check the word'
     primaryAction = checkTyped
+    primaryTone = 'tone-check'
   } else if (recording) {
     primaryLabel = 'Stop'
     primaryAction = stop
+    primaryLive = true
   }
   const primaryDisabled = !awaitingRating && (done || busy || (typing && !typed.trim()))
 
@@ -207,7 +212,13 @@ export function SoundDrill({
         failedAll={failedAll}
         rating={awaitingRating}
         onNotYet={() => rate(false)}
-        primary={{ label: primaryLabel, disabled: primaryDisabled, run: primaryAction }}
+        primary={{
+          label: primaryLabel,
+          disabled: primaryDisabled,
+          run: primaryAction,
+          tone: primaryTone,
+          live: primaryLive,
+        }}
         onPlayWord={onPlayWord}
         onToggleTyping={() => setTyping((t) => !t)}
       />
@@ -264,7 +275,7 @@ function DrillActions({
   /** Typed text was checked: the primary button and the last one become the self-rating. */
   rating: boolean
   onNotYet: () => void
-  primary: { label: string; disabled: boolean; run: () => void }
+  primary: { label: string; disabled: boolean; run: () => void; tone: string; live: boolean }
   onPlayWord: (speed: 'slow' | 'normal') => void
   onToggleTyping: () => void
 }) {
@@ -273,7 +284,11 @@ function DrillActions({
       <button className="btn" onClick={() => onPlayWord('slow')} disabled={busy || recording}>
         Hear it slowly
       </button>
-      <button className="btn primary" disabled={primary.disabled} onClick={primary.run}>
+      <button
+        className={`btn tone ${primary.tone}${primary.live ? ' live' : ''}`}
+        disabled={primary.disabled}
+        onClick={primary.run}
+      >
         {primary.label}
       </button>
       <button
@@ -285,7 +300,7 @@ function DrillActions({
         {typing ? 'Say it aloud' : 'Type it instead'}
       </button>
       <button
-        className="btn"
+        className={rating ? 'btn' : 'btn tone tone-compare'}
         style={{ visibility: failedAll || rating ? 'visible' : 'hidden' }}
         disabled={!failedAll && !rating}
         onClick={rating ? onNotYet : () => onPlayWord('normal')}

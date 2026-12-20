@@ -487,7 +487,11 @@ function TypedField({
           }}
         />
       </TranscriptSlot>
-      <button className="btn primary" disabled={disabled || !value.trim()} onClick={onSubmit}>
+      <button
+        className="btn tone tone-check"
+        disabled={disabled || !value.trim()}
+        onClick={onSubmit}
+      >
         Check
       </button>
     </div>

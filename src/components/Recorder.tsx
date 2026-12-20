@@ -37,7 +37,7 @@ export function Recorder({
     <>
       <div className="recorder-row">
         <button
-          className={recording ? 'record active' : 'record'}
+          className={recording ? 'record tone tone-record live' : 'record tone tone-record'}
           disabled={disabled}
           onClick={onClick}
           aria-label={ariaLabel}

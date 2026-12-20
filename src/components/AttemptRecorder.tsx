@@ -302,19 +302,25 @@ export function AttemptRecorder({
         <div className="attempt-actions">
           {state !== 'recording' ? (
             <button
-              className={state === 'recorded' ? 'btn' : 'btn span-all'}
+              className={
+                state === 'recorded' ? 'btn tone tone-record' : 'btn tone tone-record span-all'
+              }
               onClick={() => void start()}
             >
               {state === 'recorded' ? 'Record again' : 'Record yourself'}
             </button>
           ) : (
-            <button className="btn danger span-all" onClick={stop}>
+            <button className="btn tone tone-record live span-all" onClick={stop}>
               Stop
             </button>
           )}
           {state === 'recorded' && (
             <>
-              <button className="btn iconed" aria-pressed={comparing !== 'off'} onClick={compare}>
+              <button
+                className="btn iconed tone tone-compare"
+                aria-pressed={comparing !== 'off'}
+                onClick={compare}
+              >
                 <span className="seg-icon" aria-hidden="true">
                   {comparing === 'off' ? <PlayGlyph /> : <PlayingBars />}
                 </span>
@@ -322,7 +328,7 @@ export function AttemptRecorder({
               </button>
               {check && (
                 <button
-                  className="btn iconed"
+                  className="btn iconed tone tone-check"
                   aria-disabled={heard.status === 'checking'}
                   onClick={() => heard.status !== 'checking' && void checkAttempt()}
                 >

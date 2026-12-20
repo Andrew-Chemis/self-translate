@@ -289,3 +289,9 @@ Append-only. Facts only. Dates are 2026-12-16 unless stated.
 - Decoys: word-bank decoys are dropped when they equal a correct chunk after folding case, accents and punctuation (Spanish and Italian).
 - Header: the 14 px language labels at 320 px are above the 12 px smallest text `docs/accessibility.md` already allows and every target stays 44 px, so no layout change; the dead `.lang-toggle .seg` entry in the 360 px padding list was dropped (the later rule set 5 px anyway).
 - The check prompt takes `registerNote` only as a flag (it widens what counts as correct); its text is a generation rule about Lei and gender, so it is not passed there.
+
+## Action button colours (2026-12-20)
+
+- Record is red, Check is green and Compare is violet (`--record`, `--check`, `--compare` with `-hover`, `-press` and `-ink` in `src/styles.css`, both schemes; ratios in `docs/accessibility.md`). Applied through the `tone` and `tone-record|check|compare` classes on the Learn dock (Record yourself, Record again, Stop, Compare, Check), the Say it record button and typed Check, the sound drill (Say the word, Stop, Check the word, I said it, Compare) and the proof reply (Say your reply, Stop). Other buttons are unchanged, including Send and Take the proof, which stay indigo.
+- The recording state is the `live` class: deepest red in the light scheme, vivid red in the dark scheme, a 3 px outline in the text colour and the pulsing icon. The old red `.record.active` and `btn danger` Stop were replaced.
+- Geometry is unchanged; the visual and axe suites pass at 0 px tolerance. Unverified: how the violet reads next to the indigo brand on a real phone screen, and the owner's choice of hue.

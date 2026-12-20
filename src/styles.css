@@ -17,6 +17,21 @@
   --danger-text: #ffffff;
   --ok: #0a5a29;
   --ok-soft: #ddf3e4;
+  /* Action colours: Record red, Check green, Compare violet. White text on each is 7:1 or better;
+     hover and press deepen the fill, and live is the recording state. */
+  --record: #a30f0f;
+  --record-hover: #8c0b0b;
+  --record-press: #740808;
+  --record-live: #4d0606;
+  --record-ink: #ffffff;
+  --check: #0a5a29;
+  --check-hover: #084a22;
+  --check-press: #06391a;
+  --check-ink: #ffffff;
+  --compare: #6a1f94;
+  --compare-hover: #591a7d;
+  --compare-press: #481566;
+  --compare-ink: #ffffff;
   --notice: var(--brand-soft);
   --highlight: var(--brand-soft);
   --bar-shadow: 0 -8px 24px rgb(13 16 23 / 0.06);
@@ -45,6 +60,19 @@
     --danger-text: #0b0d12;
     --ok: #86e5a7;
     --ok-soft: #12301f;
+    --record: #ff9e96;
+    --record-hover: #ffb4ad;
+    --record-press: #ffc8c3;
+    --record-live: #ff7468;
+    --record-ink: #0b0d12;
+    --check: #86e5a7;
+    --check-hover: #9bedb8;
+    --check-press: #b3f3ca;
+    --check-ink: #0b0d12;
+    --compare: #d9b8ff;
+    --compare-hover: #e5ccff;
+    --compare-press: #efdfff;
+    --compare-ink: #0b0d12;
     --bar-shadow: none;
   }
 }
@@ -190,6 +218,57 @@ h3,
   outline-offset: 2px;
 }
 
+/* One tone per action. The border takes the fill colour so the boundary is as strong as the fill. */
+.tone-record {
+  --t: var(--record);
+  --t-hover: var(--record-hover);
+  --t-press: var(--record-press);
+  --t-ink: var(--record-ink);
+}
+.tone-check {
+  --t: var(--check);
+  --t-hover: var(--check-hover);
+  --t-press: var(--check-press);
+  --t-ink: var(--check-ink);
+}
+.tone-compare {
+  --t: var(--compare);
+  --t-hover: var(--compare-hover);
+  --t-press: var(--compare-press);
+  --t-ink: var(--compare-ink);
+}
+.btn.tone,
+.record.tone {
+  background: var(--t);
+  border-color: var(--t);
+  color: var(--t-ink);
+}
+.btn.tone:hover:not(:disabled, [aria-disabled='true']),
+.record.tone:hover:not(:disabled) {
+  background: var(--t-hover);
+  border-color: var(--t-hover);
+}
+.btn.tone:active:not(:disabled, [aria-disabled='true']),
+.record.tone:active:not(:disabled),
+.btn.tone[aria-pressed='true'] {
+  background: var(--t-press);
+  border-color: var(--t-press);
+}
+/* Recording: the deepest red (light scheme) or the most vivid (dark scheme) with a ring in the text colour. */
+.btn.tone.live,
+.record.tone.live,
+.btn.tone.live:hover:not(:disabled),
+.record.tone.live:hover:not(:disabled) {
+  background: var(--record-live);
+  border-color: var(--record-live);
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
+.btn.tone:disabled,
+.record.tone:disabled {
+  opacity: 0.45;
+}
+
 .link {
   background: none;
   border: 0;
@@ -238,6 +317,10 @@ main:focus {
   border-radius: var(--radius-l);
   background: var(--brand);
   color: var(--brand-text);
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out,
+    opacity 120ms ease-out;
   font: inherit;
   font-size: 18px;
   font-weight: 600;
@@ -250,11 +333,7 @@ main:focus {
   height: 20px;
   flex: none;
 }
-.record.active {
-  background: var(--danger);
-  color: var(--danger-text);
-}
-.record.active .record-icon {
+.record.live .record-icon {
   animation: pulse 1.4s ease-in-out infinite;
 }
 .record:disabled {
@@ -262,7 +341,7 @@ main:focus {
   cursor: wait;
 }
 @media (prefers-reduced-motion: reduce) {
-  .record.active .record-icon {
+  .record.live .record-icon {
     animation: none;
   }
 }

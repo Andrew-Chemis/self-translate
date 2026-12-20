@@ -308,7 +308,7 @@ export function ProofControls(props: ProofControlsProps) {
           <>
             {!typing && (
               <button
-                className="btn primary"
+                className={recording ? 'btn tone tone-record live' : 'btn tone tone-record'}
                 disabled={waiting || !props.canReply}
                 onClick={props.onReply}
               >
