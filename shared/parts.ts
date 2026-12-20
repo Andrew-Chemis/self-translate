@@ -42,13 +42,14 @@ export interface PhrasePart extends Part {
   wordIndex: number
 }
 
-/** The shown form of a word: Japanese as written, Spanish and Italian lowercase without punctuation. */
+/** The shown form of a word: Japanese as written, Spanish and Italian lowercase without punctuation, keeping an apostrophe (dov'è). */
 function wordSurface(lang: LangCode, entry: GlossEntry): string {
   return lang === 'ja'
     ? entry.word.trim()
     : entry.word
         .toLowerCase()
-        .replace(/[^\p{L}\p{N}]/gu, '')
+        .replace(/\u2019/g, "'")
+        .replace(/[^\p{L}\p{N}']/gu, '')
         .trim()
 }
 

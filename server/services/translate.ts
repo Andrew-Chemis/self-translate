@@ -124,7 +124,7 @@ export function parseGlossEntries(value: unknown[]): GlossEntry[] | null {
     const e = (g ?? {}) as Record<string, unknown>
     if (!isString(e.word) || !isString(e.meaning)) return null
     entries.push({
-      word: e.word,
+      word: e.word.replaceAll('\u2019', "'"),
       reading: isString(e.reading) ? e.reading : '',
       romaji: isString(e.romaji) ? e.romaji : '',
       meaning: e.meaning,
@@ -141,7 +141,7 @@ export function parseTranslation(text: string): Translation {
   if (!Array.isArray(o.gloss)) throw new Error('missing gloss')
   const gloss = parseGlossEntries(o.gloss)
   if (!gloss) throw new Error('malformed gloss entry')
-  return { natural: o.natural.trim(), literal: o.literal.trim(), gloss }
+  return { natural: o.natural.trim().replaceAll('\u2019', "'"), literal: o.literal.trim(), gloss }
 }
 
 /** One retry when the model's output cannot be parsed; provider errors and refusals are final. */

@@ -73,6 +73,29 @@ insert into public.attempts (phrase_id, lang, mode, match_percent, missed_part_i
   values ((select id from public.phrases where target_lang = 'it'), 'it', 'full', 50, '{it:s:qua}');
 insert into public.proofs (lang, week_start, scenario, turns, score, retest_at)
   values ('it', '2026-12-14', 'Asking where something is', '[{"who":"learner","text":"dov'' la stazione","match":100,"missed":[]}]', 100, now() + interval '7 days');
+-- Italian: an elided word keeps its apostrophe in the surface and the id, and a capital È at the
+-- start of a sentence registers against its lowercase surface.
+insert into public.phrases (target_lang, english, natural_text, literal_text, gloss, voice_id, audio_mp3)
+  values ('it', 'Where is the bathroom?', 'Dov''è il bagno?', 'where is the bathroom',
+    '[{"word":"Dov''è","reading":"","meaning":"where is"},{"word":"il","reading":"","meaning":"the"},{"word":"bagno","reading":"","meaning":"bathroom"}]',
+    'Bianca', 'AAAA');
+select public.register_phrase_parts(
+  (select id from public.phrases where natural_text = 'Dov''è il bagno?'),
+  '[{"id":"it:w:dov''è","lang":"it","kind":"word","surface":"dov''è","position":0},
+    {"id":"it:s:dov","lang":"it","kind":"sound","surface":"dov","position":1},
+    {"id":"it:s:è","lang":"it","kind":"sound","surface":"è","position":2}]'::jsonb);
+insert into public.phrases (target_lang, english, natural_text, literal_text, gloss, voice_id, audio_mp3)
+  values ('it', 'It is the bathroom.', 'È il bagno.', 'is the bathroom',
+    '[{"word":"È","reading":"","meaning":"is"},{"word":"il","reading":"","meaning":"the"},{"word":"bagno","reading":"","meaning":"bathroom"}]',
+    'Bianca', 'AAAA');
+select public.register_phrase_parts(
+  (select id from public.phrases where natural_text = 'È il bagno.'),
+  '[{"id":"it:w:è","lang":"it","kind":"word","surface":"è","position":0}]'::jsonb);
+do $$ begin
+  if (select count(*) from public.parts where id in ('it:w:dov''è', 'it:w:è')) <> 2 then
+    raise exception 'elided or capital-accent Italian word not registered';
+  end if;
+end $$;
 do $$ begin
   begin
     insert into public.phrases (target_lang, english, natural_text, literal_text, gloss, voice_id, audio_mp3)
@@ -122,7 +145,7 @@ do $$ begin
   if (select count(*) from public.attempts) <> 0 then raise exception 'attempts leaked'; end if;
   if (select count(*) from public.daily_sessions) <> 0 then raise exception 'sessions leaked'; end if;
   if (select count(*) from public.proofs) <> 0 then raise exception 'proofs leaked'; end if;
-  if (select count(*) from public.parts) <> 9 then raise exception 'catalog should be readable'; end if;
+  if (select count(*) from public.parts) <> 13 then raise exception 'catalog should be readable'; end if;
   begin
     perform public.register_phrase_parts(
       (select id from public.phrases where target_lang = 'ja' limit 1), '[]'::jsonb);

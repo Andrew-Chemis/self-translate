@@ -28,6 +28,15 @@ describe('partsOfPhrase', () => {
   })
 })
 
+describe('Italian parts', () => {
+  it('keeps the apostrophe of an elided word and lowercases a capital accent', () => {
+    const ids = partsOfPhrase('it', { gloss: [gloss('Dov\u2019è'), gloss('È')] }).map((p) => p.id)
+    expect(ids).toContain("it:w:dov'è")
+    expect(ids).toContain('it:w:è')
+    expect(ids).toContain('it:s:dov')
+  })
+})
+
 describe('attemptParts', () => {
   it('marks everything heard when the phrase was said whole', () => {
     const r = attemptParts('ja', water, '水をください')
