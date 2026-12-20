@@ -33,6 +33,8 @@ Node.js 24+. Scripts: `dev`, `dev:server`, `build`, `package` (the adapter build
 
 The screenshot suite serves the built `dist/` with `vite preview` and drives it with the Playwright library and a committed mock layer (`tests/visual/mocks.mjs`: backend, Transcribe socket, microphone and a silent MP3 made in code). It needs no `@playwright/test` and downloads no browser: it uses the pre-installed Playwright (set `PLAYWRIGHT_MODULE` to its path if it is not found). Its gate is geometric assertions (nothing moves while a sentence plays, the card keeps its height through Build up, no wrapped button text, layout shift under 0.01); screenshots are written to the ignored `tests/visual/out/`.
 
+Before a deploy, `node scripts/blind-review.mjs` prepares the blind review. It calls no model and spends nothing: it copies the press release (`.kiro/specs/self-translate-blind-prfaq/press-release.md`) and the screenshots from `tests/visual/out/` into a temp folder, writes `PROMPT.md` there from `scripts/blind-review-prompt.md`, and prints both paths. Give that folder to a fresh reviewer that has no other context. It exits 1 with "rebuild screenshots" when the press release is missing or fewer than 20 screenshots (`--min <n>`) are newer than the latest commit or uncommitted edit under `src/` or `shared/`; run `pnpm run build && pnpm run test:visual` first.
+
 After a deploy, `node scripts/warm-examples.mjs <app URL>` fills the example store (every sample phrase, both languages, three at a time); `scripts/first-deploy.sh` runs it after the deployed-commit gate. It exits 1 and lists the ids when any example ends `audio_failed` (the Polly HTTP/2 breakage once warmed 11 of 64) or fewer than all warm, and 3 when only a usage cap stopped some.
 
 ## Deploy your own

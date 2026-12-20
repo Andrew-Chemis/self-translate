@@ -77,12 +77,10 @@ export function honestyTargets(root) {
 
 /** Findings across every target as `{file, line, rule, text}`. */
 export function honestyFindings(root) {
-  return honestyTargets(root).flatMap((file) =>
-    scanHonesty(readFileSync(join(root, file), 'utf8'), { code: /\.tsx?$/.test(file) }).map(
-      (f) => ({
-        file,
-        ...f,
-      }),
-    ),
-  )
+  const out = []
+  for (const file of honestyTargets(root)) {
+    const text = readFileSync(join(root, file), 'utf8')
+    for (const f of scanHonesty(text, { code: /\.tsx?$/.test(file) })) out.push({ file, ...f })
+  }
+  return out
 }

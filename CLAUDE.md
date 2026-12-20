@@ -18,8 +18,10 @@ Gen 3. Read `docs/build-notes.md` first; it is append-only and lists what is unv
 - After a change to copy, HTML or docs: `pnpm grade` (about 16 s, writes the git-ignored `grade-out/`; groups A to H, A to G from the first scan and H "Second look", table in `docs/deploy.md`). After a deploy: `pnpm grade --live <app URL>`, which spends about 1 cent.
 - Owner-run paid steps, never part of verify or a working session: `node evals/translation/run.mjs --url <app URL>` (grader H11) and `node scripts/measure-latency.mjs --url <app URL>` (H16) call the deployed app, print an estimate and refuse to run above `--max-usd`; `pnpm grade --judge bedrock` costs about 2 cents. `node scripts/project-costs.mjs --write` regenerates `docs/costs.md` for free.
 - Security headers come from `shared/securityHeaders.ts` (API, `vite preview`, the `index.html` meta tag) and `scripts/add-headers-route.mjs` (static host); see `docs/deploy.md`.
-- Before each deploy: a blind review. A fresh reviewer with no context reads only the press
-  release (`.kiro/specs/self-translate-blind-prfaq/press-release.md`) and the screenshots, then
+- Before each deploy: a blind review. `node scripts/blind-review.mjs` (no model call; it fails with
+  "rebuild screenshots" when the PNGs are older than `src/`) gathers the press release
+  (`.kiro/specs/self-translate-blind-prfaq/press-release.md`) and the screenshots into a temp folder
+  with a prompt. A fresh reviewer with no context reads only that folder, then
   says what is confusing or missing. Fix, then deploy.
   Also walk `docs/phone-checklist.md` on a real Android Chrome and iPhone Safari.
 - Screenshot refresh: `pnpm run build && pnpm run test:visual` writes PNGs to the ignored
