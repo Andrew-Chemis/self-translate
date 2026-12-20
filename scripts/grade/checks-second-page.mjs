@@ -374,7 +374,7 @@ export async function hostileInput(ctx) {
         }),
       })
     })
-    await e.page.getByRole('button', { name: 'Say your own sentence' }).click()
+    await e.page.locator('.practice .record').waitFor()
     const field = e.page.locator('.slot-field')
     await field.fill('x'.repeat(2000))
     const kept = (await field.inputValue()).length
@@ -399,8 +399,8 @@ export async function hostileInput(ctx) {
       if (await back.count()) await back.first().click()
       else
         await e.page
-          .getByRole('button', { name: 'Say your own sentence' })
-          .click()
+          .locator('.practice .record')
+          .waitFor()
           .catch(() => {})
     }
     return [
@@ -431,7 +431,7 @@ export async function thumbReach(ctx) {
   const e = await openEnv({ ...ctx, w: 390, h: 844 })
   try {
     await e.go('/')
-    await e.page.getByRole('button', { name: 'Say your own sentence' }).click()
+    await e.page.locator('.practice .record').waitFor()
     await e.page.locator('.slot-field').fill('Where is the station?')
     const button = e.page.getByRole('button', { name: /^Translate to/ })
     const box = await button.boundingBox()

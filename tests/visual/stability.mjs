@@ -34,7 +34,7 @@ export function layoutStability(name, vp, browser) {
 
     it('collapses the example list while a phrase is open', async () => {
       assert.equal(await e.page.locator('.examples').count(), 0)
-      assert.equal(await e.page.getByRole('button', { name: '< Examples' }).count(), 1)
+      assert.equal(await e.page.getByRole('button', { name: 'New sentence' }).count(), 1)
     })
 
     it('moves nothing, by 0 px, before, during and after play and from Normal to Slow', async () => {

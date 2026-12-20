@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Records docs/media/demo.gif: the mocked app at phone size, from the Try it list to a graded Say it
+// Records docs/media/demo.gif: the mocked app at phone size, from the Speak screen to a graded Say it
 // answer. Run it after a UI change, then commit the GIF. Needs the built dist/ (pnpm run build).
 // It uses the mock layer from tests/visual, so it makes no network call and spends nothing.
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'

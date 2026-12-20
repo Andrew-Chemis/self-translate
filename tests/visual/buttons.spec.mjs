@@ -23,20 +23,24 @@ async function still(e, name, drive, opts) {
 const idle = (e) => e.page.waitForTimeout(250)
 
 describe('every control keeps its box through its own state changes', { concurrency: true }, () => {
-  it('Try it list: level and shuffle', async () => {
+  it('Speak: level and shuffle, with every other control on the page watched', async () => {
     const e = await makeEnv({ browser, ...MOBILE })
     try {
       await e.go('/')
       await still(
         e,
-        'Try it list',
+        'Speak',
         async () => {
           for (const name of ['Everyday', 'Challenge', 'Beginner']) {
             await e.page.getByRole('radio', { name }).click()
             await idle(e)
           }
+          await e.page.getByRole('button', { name: 'Shuffle' }).click()
+          await idle(e)
         },
-        { scope: '.tryit-pick .segmented' },
+        // A sample row is content: its text, and so its height, is a different phrase after a level change,
+        // and Shuffle and the sign-up line sit under the rows.
+        { skip: 'footer *, .example-btn, .samples .row *, .signup *' },
       )
     } finally {
       await e.close()
@@ -101,7 +105,7 @@ describe('every control keeps its box through its own state changes', { concurre
     const e = await makeEnv({ browser, ...MOBILE })
     try {
       await e.go('/')
-      await e.page.getByRole('button', { name: 'Say your own sentence' }).click()
+      await e.page.locator('.practice .record').waitFor()
       await e.page.locator('textarea').fill('A window seat, please.')
       e.state.phrasesDelay = 1200
       await still(
@@ -137,7 +141,9 @@ describe('every control keeps its box through its own state changes', { concurre
           await e.page.getByRole('button', { name: 'Compare' }).click()
           await e.page.getByText('Playing the target').waitFor()
           await e.page.waitForFunction(
-            () => !document.querySelector('.dock .status-line').textContent,
+            () =>
+              document.querySelector('.dock .status-line').textContent ===
+              'Recorded. Compare it, or check it.',
           )
           await e.page.getByRole('button', { name: 'Check', exact: true }).click()
           await e.page.getByText('Checking what you said').waitFor()
@@ -150,7 +156,7 @@ describe('every control keeps its box through its own state changes', { concurre
     }
   })
 
-  it('History: Play on a row, and the writing switch', async () => {
+  it('History: Play on a row', async () => {
     const e = await makeEnv({ browser, ...MOBILE, signedIn: true })
     try {
       await e.go('/')
@@ -160,17 +166,6 @@ describe('every control keeps its box through its own state changes', { concurre
         await e.page.getByRole('button', { name: 'Play' }).first().click()
         await e.page.waitForTimeout(2200)
       })
-      await still(
-        e,
-        'History writing',
-        async () => {
-          for (const name of ['Kana', 'Romaji', 'Kanji']) {
-            await e.page.getByRole('radio', { name }).click()
-            await idle(e)
-          }
-        },
-        { scope: '.script-toggle' },
-      )
     } finally {
       await e.close()
     }

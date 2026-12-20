@@ -109,30 +109,35 @@ describe('History', () => {
 })
 
 describe('empty states', () => {
-  for (const [name, setup, title, button] of [
-    ['history', 'history', 'Nothing saved yet.', 'Say a new sentence'],
-    ['practice', 'practice', 'No sentences yet.', null],
-  ]) {
-    it(`${name} tells a new user the next step`, async () => {
-      const e = await makeEnv({ browser, ...MOBILE, signedIn: true })
-      try {
-        e.state.rows = []
-        await e.go('/')
-        if (setup === 'history')
-          await e.page.getByRole('button', { name: 'History', exact: true }).click()
-        await e.page.getByText(title).waitFor()
-        await shot(e, `${name}-empty`)
-        if (button) {
-          await e.page.getByRole('button', { name: button }).click()
-          await e.page.getByRole('heading', { name: 'Say a new sentence' }).waitFor()
-        }
-      } finally {
-        await e.close()
-      }
-    })
-  }
+  it('history tells a new user the next step', async () => {
+    const e = await makeEnv({ browser, ...MOBILE, signedIn: true })
+    try {
+      e.state.rows = []
+      await e.go('/')
+      await e.page.getByRole('button', { name: 'History', exact: true }).click()
+      await e.page.getByText('Nothing saved yet.').waitFor()
+      await shot(e, 'history-empty')
+      await e.page.getByRole('button', { name: 'Say a new sentence' }).click()
+      await e.page.getByRole('heading', { name: /Your own sentences/ }).waitFor()
+    } finally {
+      await e.close()
+    }
+  })
 
-  it('review says nothing is due and offers a new sentence', async () => {
+  it('speak shows a signed-in learner with nothing saved a one-line start, no illustration', async () => {
+    const e = await makeEnv({ browser, ...MOBILE, signedIn: true })
+    try {
+      e.state.rows = []
+      await e.go('/')
+      await e.page.getByText('Nothing saved yet. Say a sentence to start.').waitFor()
+      assert.equal(await e.page.locator('.bub').count(), 0)
+      await shot(e, 'speak-signed-in-empty')
+    } finally {
+      await e.close()
+    }
+  })
+
+  it('today says nothing is due and offers a way to say a sentence', async () => {
     const e = await makeEnv({ browser, ...MOBILE, signedIn: true })
     try {
       for (const row of e.state.rows) {
@@ -142,9 +147,11 @@ describe('empty states', () => {
       await e.go('/')
       await e.page.getByRole('button', { name: 'History', exact: true }).click()
       await e.page.getByRole('button', { name: 'Review due in Today' }).click()
-      await e.page.getByText('No sounds are due').waitFor()
-      await shot(e, 'review-empty')
-      assert.equal(await e.page.getByRole('button', { name: 'Practice a phrase' }).count(), 1)
+      await e.page.getByText('Nothing is due yet.').waitFor()
+      await shot(e, 'today-empty')
+      assert.equal(await e.page.locator('.bub').count(), 0, 'no illustration')
+      await e.page.getByRole('button', { name: 'Say a sentence' }).click()
+      await e.page.locator('.practice .record').waitFor()
     } finally {
       await e.close()
     }

@@ -196,23 +196,13 @@ describe('miss, drill, review and proof', () => {
     await e.go('/')
     await seedDue(e.page)
     await e.page.getByRole('button', { name: 'Today', exact: true }).click()
-    await e.page.getByRole('button', { name: 'Try it', exact: true }).click()
-    await e.page.locator('.due-line').getByText('due in Today').waitFor()
-    assert.equal(
-      await e.page.locator('.due-line').evaluate((n) => getComputedStyle(n).visibility),
-      'visible',
-    )
+    await e.page.getByRole('button', { name: 'Speak', exact: true }).click()
+    await e.page.locator('.practice .record').waitFor()
+    assert.equal(await e.page.locator('.due-line').count(), 0, 'the first screen has no due line')
     assert.equal(await e.page.locator('.nav-dot').evaluate((n) => getComputedStyle(n).opacity), '1')
     await e.page.getByRole('button', { name: 'Today', exact: true }).click()
-    await e.page
-      .locator('.today-tally')
-      .getByText(/sounds?: \d+ steady, \d+ learning, \d+ not heard yet/)
-      .waitFor()
     await e.page.getByText('Kept on this device.').waitFor()
-    assert.match(
-      await e.page.locator('.today-streak').innerText(),
-      /^Start your streak today\. A day counts when you finish the session, however short\./,
-    )
+    assert.match(await e.page.locator('.today-streak').innerText(), /^Start your streak today\.$/)
     await e.page.getByRole('button', { name: "Start today's session" }).click()
     await e.page.getByRole('button', { name: 'Hear it slowly' }).waitFor()
     assert.match(
@@ -255,7 +245,7 @@ describe('miss, drill, review and proof', () => {
     await e.page.getByRole('button', { name: 'Take the proof' }).click()
     await e.page.getByRole('heading', { name: /^Proof: / }).waitFor()
     assert.equal(
-      await e.page.getByRole('heading', { name: /^Today in/ }).count(),
+      await e.page.getByRole('heading', { name: 'Today' }).count(),
       0,
       'Today is replaced',
     )
@@ -347,19 +337,19 @@ describe('miss, drill, review and proof', () => {
 })
 
 describe('Signed in home', () => {
-  it('lands on Today when something is due, with Today first and Try it second', async () => {
+  it('lands on Today when something is due, behind a Speak tab and four tabs in all', async () => {
     const f = await makeEnv({ browser, ...MOBILE, signedIn: true })
     try {
       await f.go('/')
-      await f.page.getByRole('heading', { name: /^Today in/ }).waitFor()
+      await f.page.getByRole('heading', { name: 'Today', exact: true }).waitFor()
       const names = await f.page.locator('.tabbar .nav').allInnerTexts()
-      assert.deepEqual(names, ['Today', 'Try it', 'Practice', 'History', 'Account'])
-      await f.page.getByRole('button', { name: 'Practice', exact: true }).click()
-      await f.page.getByRole('button', { name: /^Review \d+ due in Today$/ }).click()
-      await f.page.getByRole('heading', { name: /^Today in/ }).waitFor()
+      assert.deepEqual(names, ['Speak', 'Today', 'History', 'Account'])
+      await f.page.getByRole('button', { name: 'Speak', exact: true }).click()
+      await f.page.getByRole('button', { name: /^\d+ saved · \d+ due · \d+-day streak$/ }).click()
+      await f.page.getByRole('heading', { name: 'Today', exact: true }).waitFor()
       await f.page.getByRole('button', { name: 'History', exact: true }).click()
       await f.page.getByRole('button', { name: 'Review due in Today' }).click()
-      await f.page.getByRole('heading', { name: /^Today in/ }).waitFor()
+      await f.page.getByRole('heading', { name: 'Today', exact: true }).waitFor()
       assert.equal(await f.page.locator('.progress').count(), 0)
     } finally {
       await f.close()

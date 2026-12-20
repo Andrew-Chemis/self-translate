@@ -230,8 +230,8 @@ async function coreLoop({ browser, mocks, base, budget, live }) {
       await e.page.waitForSelector(RESULT)
     })
     const second = await afterExample(e, { tag })
-    await e.page.getByRole('button', { name: '< Examples' }).click()
-    await e.page.getByRole('button', { name: 'Say your own sentence' }).click()
+    await e.page.getByRole('button', { name: 'New sentence' }).click()
+    await e.page.locator('.practice .record').waitFor()
     await e.page.locator('.slot-field').fill("Sorry I'm late, the bus didn't come.")
     budget.spend('translate')
     const translateMs = await timed(async () => {

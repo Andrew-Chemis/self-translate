@@ -11,6 +11,7 @@ after(async () => {
 })
 
 const buttons = ['Record again', 'Compare', 'Check']
+const RECORDED = 'Recorded. Compare it, or check it.'
 
 async function boxes(e) {
   return e.page.evaluate(() =>
@@ -89,9 +90,12 @@ for (const size of [MOBILE, { ...MOBILE, w: 320, h: 640 }]) {
       await e.page.getByText('Playing the target').waitFor()
       assert.deepEqual(await boxes(e), rest, 'unchanged while the target plays')
       await e.page.waitForFunction(() => window.seen.length >= 3)
-      await e.page.waitForFunction(() => !document.querySelector('.dock .status-line').textContent)
+      await e.page.waitForFunction(
+        (text) => document.querySelector('.dock .status-line').textContent === text,
+        RECORDED,
+      )
       const seen = await e.page.evaluate(() => window.seen.filter(Boolean))
-      assert.deepEqual(seen, ['Playing your recording', 'Playing the target'])
+      assert.deepEqual(seen, ['Playing your recording', 'Playing the target', RECORDED])
       const played = await e.page.evaluate(() => window.played)
       assert.equal(played.length, 2, 'the recording and the target each played once')
       assert.notEqual(played[0], played[1])
@@ -103,9 +107,12 @@ for (const size of [MOBILE, { ...MOBILE, w: 320, h: 640 }]) {
       await e.page.getByRole('button', { name: 'Compare' }).click()
       await e.page.getByText('Playing your recording').waitFor()
       await e.page.getByRole('button', { name: 'Compare' }).click()
-      await e.page.waitForFunction(() => !document.querySelector('.dock .status-line').textContent)
+      await e.page.waitForFunction(
+        (text) => document.querySelector('.dock .status-line').textContent === text,
+        RECORDED,
+      )
       await e.page.waitForTimeout(400)
-      assert.equal(await status(), '')
+      assert.equal(await status(), RECORDED)
     })
 
     it('keeps its box while checking', async () => {

@@ -20,7 +20,7 @@ export async function shot(e, name) {
 
 export const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
 
-/** Opens the first Try it example and waits for the card. */
+/** Opens the first sample example and waits for the card. */
 export async function openExample(e, index = 0) {
   await e.go('/')
   await e.page.locator('.example-btn').nth(index).click()

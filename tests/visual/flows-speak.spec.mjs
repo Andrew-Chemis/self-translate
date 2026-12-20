@@ -83,9 +83,9 @@ describe('Speak', () => {
     const e = await makeEnv({ browser, ...MOBILE })
     try {
       await e.go('/')
-      const before = await e.rect('.example-btn')
+      const rowBefore = await e.rect('.example-btn')
       await e.page.locator('.example-target:not(:empty)').first().waitFor()
-      assert.deepEqual(await e.rect('.example-btn'), before)
+      assert.deepEqual(await e.rect('.example-btn'), rowBefore)
       assert.equal(await e.page.locator('.example-target:not(:empty)').count(), 3)
       assert.deepEqual(e.state.previewCalls, ['ja'])
     } finally {

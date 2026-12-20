@@ -143,7 +143,7 @@ describe('toggle matrix', { concurrency: true }, () => {
   matrix('toggles on your own sentence', {
     open: async (e) => {
       await e.go('/')
-      await e.page.getByRole('button', { name: 'Say your own sentence' }).click()
+      await e.page.locator('.practice .record').waitFor()
       await e.page.locator('textarea').fill('A window seat, please.')
       await e.page.getByRole('button', { name: 'Translate to Japanese' }).click()
       await e.page.waitForSelector('.phrase .result')

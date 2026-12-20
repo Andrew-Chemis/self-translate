@@ -14,8 +14,20 @@ export const axeAvailable = source !== null
 
 /** The states a visitor can reach without an account; the third item marks a state a live run skips: it spends on a model-backed example, or needs the signed-in mock backend. */
 export const STATES = [
-  ['try-list', async (e) => e.go('/'), false],
+  ['speak', async (e) => e.go('/'), false],
   ['example-learn', async (e) => openExample(e), true],
+  [
+    'example-recorded',
+    async (e) => {
+      await openExample(e)
+      await e.page.getByRole('button', { name: 'Record yourself' }).click()
+      await e.page.getByText('Recording ·').waitFor()
+      await e.page.waitForTimeout(500)
+      await e.page.getByRole('button', { name: 'Stop' }).click()
+      await e.page.getByRole('button', { name: 'Compare' }).waitFor()
+    },
+    true,
+  ],
   [
     'say-it-recording',
     async (e) => {
@@ -27,11 +39,11 @@ export const STATES = [
     true,
   ],
   [
-    'own-sentence',
+    'speak-typed',
     async (e) => {
       await e.go('/')
-      await e.page.getByRole('button', { name: 'Say your own sentence' }).click()
-      await e.page.waitForSelector('.record')
+      await e.page.locator('textarea').fill('A window seat, please.')
+      await e.page.getByRole('button', { name: 'Translate to Japanese' }).waitFor()
     },
     false,
   ],
@@ -58,7 +70,7 @@ export const STATES = [
     async (e) => {
       await e.go('/')
       await e.page.getByRole('button', { name: 'Today', exact: true }).click()
-      await e.page.getByText('No sounds are due').waitFor()
+      await e.page.getByText('Nothing is due yet.').waitFor()
     },
     false,
   ],
@@ -96,12 +108,12 @@ export const STATES = [
   ],
   // Signed-in states run on the mock backend only, so a live run skips them (the third item).
   [
-    'practice',
+    'speak-signed-in',
     async (e) => {
       e.state.signedIn = true
       await e.go('/')
-      await e.page.getByRole('button', { name: 'Practice', exact: true }).click()
-      await e.page.getByRole('button', { name: /Review \d+ due/ }).waitFor()
+      await e.page.getByRole('button', { name: 'Speak', exact: true }).click()
+      await e.page.getByRole('button', { name: /\d+ saved/ }).waitFor()
     },
     true,
   ],
@@ -128,12 +140,12 @@ export const STATES = [
     true,
   ],
   [
-    'practice-empty',
+    'speak-signed-in-empty',
     async (e) => {
       e.state.signedIn = true
       e.state.rows = []
       await e.go('/')
-      await e.page.getByText('No sentences yet.').waitFor()
+      await e.page.getByText('Nothing saved yet. Say a sentence to start.').waitFor()
     },
     true,
   ],
@@ -149,7 +161,7 @@ export const STATES = [
     true,
   ],
   [
-    'review-empty',
+    'today-empty-signed-in',
     async (e) => {
       e.state.signedIn = true
       for (const row of e.state.rows) {
@@ -159,7 +171,7 @@ export const STATES = [
       await e.go('/')
       await e.page.getByRole('button', { name: 'History', exact: true }).click()
       await e.page.getByRole('button', { name: 'Review due in Today' }).click()
-      await e.page.getByText('No sounds are due').waitFor()
+      await e.page.getByText('Nothing is due yet.').waitFor()
     },
     true,
   ],
