@@ -195,6 +195,7 @@ export async function makeEnv({
     speechFail: false,
     speechDelay: 0,
     phrasesAudioFailed: false,
+    phrasesUnsaved: false,
     transcribeUrlError: null,
     transcribeUrlDelay: 0,
     phrasesDelay: 0,
@@ -315,7 +316,8 @@ export async function makeEnv({
       const [s, m, c] = state.phrasesError
       return json(r, apiError(c, m), s)
     }
-    const saved = { saved: state.signedIn, id: state.signedIn ? 'p5' : null }
+    const kept = state.signedIn && !state.phrasesUnsaved
+    const saved = { saved: kept, id: kept ? 'p5' : null }
     const res =
       b.english === MEANT_ENGLISH
         ? meantResult(b.targetLang, saved)
@@ -338,7 +340,17 @@ export async function makeEnv({
     state.speechCalls.push(b)
     const id = 'a1b2c3d4-0000-4000-8000-a1b2c3d4e5f6'
     const saved = state.signedIn ? { saved: true, id } : {}
-    json(r, phraseResult(b.english, b.targetLang, saved))
+    const spoken = phraseResult(b.english, b.targetLang, saved)
+    // The server speaks the sentence it was sent, which a corrected one differs from the sample's.
+    if (spoken.natural !== b.natural) {
+      Object.assign(spoken, {
+        natural: b.natural,
+        literal: b.literal,
+        gloss: b.gloss,
+        timings: null,
+      })
+    }
+    json(r, spoken)
   })
   await page.route('**/api/check', async (r) => {
     state.checkCalls++

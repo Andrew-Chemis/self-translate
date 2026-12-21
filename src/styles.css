@@ -1876,6 +1876,17 @@ table.costs tr.total td {
   text-decoration: underline dashed 2px;
   text-underline-offset: 5px;
 }
+.word-moved {
+  display: inline-block;
+  padding: 0 6px;
+  margin-right: 4px;
+  border-radius: var(--radius-s);
+  line-height: 1.9;
+  color: var(--text);
+  background: color-mix(in srgb, var(--ok) 8%, transparent);
+  text-decoration: underline dotted 3px;
+  text-underline-offset: 5px;
+}
 .cmp-legend {
   margin: 8px 0 0;
 }
@@ -1886,6 +1897,53 @@ table.costs tr.total td {
 }
 .cmp-legend i.dashed {
   border-bottom: 2px dashed var(--compare);
+}
+.cmp-legend i.dotted {
+  border-bottom: 3px dotted var(--ok);
+}
+.cmp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cmp-head .btn {
+  flex: none;
+}
+.heard-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.heard-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+}
+.heard-top .btn {
+  padding: 0 8px;
+}
+.read-as {
+  margin: 12px 0 0;
+}
+.meant-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 4px 0 0;
+}
+.meant-line p {
+  min-width: 0;
+  margin: 0;
+}
+.meant-line .btn {
+  flex: none;
+}
+.meant-heard {
+  margin: 4px 0 0;
 }
 .missing-line {
   margin: 12px 0 0;

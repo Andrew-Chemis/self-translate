@@ -34,6 +34,8 @@ interface RecordInput {
 }
 
 export interface Recorded {
+  /** The parts rated as missed. */
+  missed: Part[]
   /** The reviewed part that comes back soonest (a missed one if any), or null when none was rated. */
   nextDue: { partId: string; at: string } | null
 }
@@ -67,7 +69,10 @@ async function recordAttempt(store: LearnStore, input: RecordInput): Promise<Rec
   })
   if (planWasEmpty) await countEmptyDay(store, now)
   const missed = states.filter((_, i) => reviewed[i]?.outcome === 'again')
-  return { nextDue: soonest(missed.length > 0 ? missed : states) }
+  return {
+    missed: reviewed.filter((r) => r.outcome === 'again').map((r) => r.part),
+    nextDue: soonest(missed.length > 0 ? missed : states),
+  }
 }
 
 /**
@@ -118,6 +123,41 @@ export function recordFullAttempt(
     matchPercent: input.matchPercent,
     reviewed,
     now,
+  })
+}
+
+/**
+ * A sentence held against the natural way to say it: the words left out are Again and the others
+ * Good. Text says nothing about sounds, so only words are rated.
+ */
+export function recordMeantAttempt(
+  store: LearnStore,
+  input: {
+    lang: LangCode
+    phraseKey: string
+    translation: MatchTarget
+    /** Gloss indices of the words the learner did not say. */
+    missedWords: ReadonlySet<number>
+    matchPercent: number
+    now?: Date
+  },
+): Promise<Recorded> {
+  const words = partsOfPhrase(input.lang, input.translation).filter((p) => p.kind === 'word')
+  const missed = new Set(words.filter((p) => input.missedWords.has(p.wordIndex)).map((p) => p.id))
+  const unique = new Map(words.map((p) => [p.id, p]))
+  return recordAttempt(store, {
+    lang: input.lang,
+    mode: 'full',
+    phraseKey: input.phraseKey,
+    translation: input.translation,
+    matchPercent: input.matchPercent,
+    reviewed: [...unique.values()].map(
+      ({ position: _position, wordIndex: _wordIndex, ...part }): Reviewed => ({
+        part,
+        outcome: missed.has(part.id) ? 'again' : 'good',
+      }),
+    ),
+    now: input.now ?? new Date(),
   })
 }
 

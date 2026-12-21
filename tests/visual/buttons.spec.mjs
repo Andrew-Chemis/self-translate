@@ -150,18 +150,12 @@ describe('every control keeps its box through its own state changes', { concurre
       await e.page.getByRole('button', { name: 'No, I meant something else' }).click()
       await e.page.getByLabel('What did you mean? (in English)').fill(MEANT_ENGLISH)
       e.state.phrasesDelay = 1200
-      // The comparison and the card are new content below the button.
-      await still(
-        e,
-        'Show me how to say it',
-        async () => {
-          await e.page.getByRole('button', { name: 'Show me how to say it' }).click()
-          await e.page.getByText('Finding how to say it').waitFor()
-          await e.page.locator('.compare').waitFor()
-          await idle(e)
-        },
-        { skip: 'footer *, .phrase *, .dock *, .compare *, .missing-line *' },
-      )
+      // Once answered the form becomes one line, so it is watched only while the answer is awaited.
+      await still(e, 'Show me how to say it', async () => {
+        await e.page.getByRole('button', { name: 'Show me how to say it' }).click()
+        await e.page.getByText('Finding how to say it').waitFor()
+        await e.page.waitForTimeout(400)
+      })
       await e.page.waitForSelector('.phrase .result')
       await still(e, 'compare card', async () => {
         await e.page.getByRole('radio', { name: 'Slow' }).click()

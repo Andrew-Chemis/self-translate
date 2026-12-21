@@ -5,6 +5,8 @@ import { hasJapanese } from '../../shared/sounds.ts'
 import { getMeaning } from '../lib/api.ts'
 import { errorCodeOf, errorMessage } from '../lib/errors.ts'
 import { NO_SPEECH_MESSAGE } from '../lib/phrases.ts'
+import { typedLang } from '../lib/script.ts'
+import { useAlive } from '../lib/useAlive.ts'
 import { PHASE_LABEL, useTranscribe } from '../lib/useTranscribe.ts'
 import { HeardResult, type Heard } from '../components/HeardResult.tsx'
 import { Notice } from '../components/Notice.tsx'
@@ -16,15 +18,8 @@ const LABEL = { ...PHASE_LABEL, working: 'Finding the meaning' }
 interface Failure {
   message: string
   code: string
-  /** The text to send again; empty when sending it again would not help. */
-  retry: string
-}
-
-/** The language of what is typed so far, so a screen reader does not read the English hint in it. */
-function typedLang(lang: LangCode, text: string): string | undefined {
-  if (!text) return undefined
-  if (lang !== 'ja') return LANGUAGES[lang].bcp47
-  return hasJapanese(text) ? LANGUAGES.ja.bcp47 : 'ja-Latn'
+  /** Whether sending the text again could help. */
+  retry: boolean
 }
 
 /**
@@ -58,6 +53,7 @@ export function TargetSpeak({
     anonymous,
     bcp47: lang.bcp47,
   })
+  const alive = useAlive()
   const open = heard !== null
   useEffect(() => onOpen(open), [open, onOpen])
 
@@ -66,25 +62,24 @@ export function TargetSpeak({
     setFailure(null)
     try {
       const meaning = await getMeaning(value, targetLang, { anonymous })
+      if (!alive.current) return
       if (meaning.understood) {
-        const { english, natural, literal, gloss } = meaning
-        setHeard({ english, typed, translation: { natural, literal, gloss } })
+        const { english, natural, literal, gloss, corrected } = meaning
+        const translation = { natural, literal, gloss }
+        setHeard({ raw: value, english, typed, translation, corrected })
         window.scrollTo?.(0, 0)
       } else {
         setRejected(value)
         setFailure({
           message: `We couldn't make out a ${lang.label} sentence.`,
           code: '',
-          retry: '',
+          retry: false,
         })
       }
     } catch (err) {
+      if (!alive.current) return
       const code = errorCodeOf(err)
-      setFailure({
-        message: errorMessage(err),
-        code,
-        retry: code.startsWith('cap_') ? '' : value,
-      })
+      setFailure({ message: errorMessage(err), code, retry: !code.startsWith('cap_') })
     }
     setPhase('idle')
   }
@@ -103,7 +98,7 @@ export function TargetSpeak({
         if (!value || (targetLang === 'ja' && !hasJapanese(value))) {
           setText('')
           setPhase('idle')
-          setFailure({ message: NO_SPEECH_MESSAGE, code: '', retry: '' })
+          setFailure({ message: NO_SPEECH_MESSAGE, code: '', retry: false })
           return
         }
         setText(value)
@@ -111,7 +106,7 @@ export function TargetSpeak({
         await submit(value, false)
       },
       onError: (err) =>
-        setFailure({ message: errorMessage(err), code: errorCodeOf(err), retry: '' }),
+        setFailure({ message: errorMessage(err), code: errorCodeOf(err), retry: false }),
     })
   }
 
@@ -127,6 +122,12 @@ export function TargetSpeak({
           setText('')
           setSpoken('')
           window.scrollTo?.(0, 0)
+        }}
+        onRetake={() => {
+          setHeard(null)
+          window.scrollTo?.(0, 0)
+          // Typed text stays to be edited; speech is recorded again, from this same tap.
+          if (!heard.typed) startRecording()
         }}
       />
     )
@@ -165,7 +166,10 @@ export function TargetSpeak({
             maxLength={MAX_ENGLISH_CHARS}
             readOnly={busy}
             placeholder={`Or type it in ${lang.label}${lang.hasReadings ? ' or romaji' : ''}`}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              setText(e.target.value)
+              setFailure(null)
+            }}
           />
           <span className="muted small counter" aria-live="off">
             {text.length} / {MAX_ENGLISH_CHARS}
@@ -183,9 +187,7 @@ export function TargetSpeak({
         <Notice
           kind="error"
           onRetry={
-            failure.retry && !busy
-              ? () => void submit(failure.retry, failure.retry !== spoken)
-              : undefined
+            failure.retry && value && !busy ? () => void submit(value, value !== spoken) : undefined
           }
         >
           {failure.message}

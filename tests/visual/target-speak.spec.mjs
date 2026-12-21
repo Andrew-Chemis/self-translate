@@ -2,7 +2,7 @@
 // comparison, the typed path with no microphone and no account, and what cannot be made out.
 import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
-import { MEANT_ENGLISH } from '../fixtures/spoken.ts'
+import { MEANT_ENGLISH, meaningFixture, meantResult } from '../fixtures/spoken.ts'
 import {
   LEARN_KEY,
   MOBILE,
@@ -39,6 +39,20 @@ async function equalAnswers(e) {
   const no = await e.rect('.answers .btn', 1)
   assert.deepEqual([no.y, no.w, no.h], [yes.y, yes.w, yes.h])
   assert.ok(yes.h >= 44 && yes.y + yes.h <= (await e.rect('.tabbar')).y)
+}
+
+/** The Play button of the comparison is on screen, clear of the record bar. */
+async function playInView(e) {
+  const play = e.page.locator('.compare').getByRole('button', { name: 'Play it' })
+  const box = await play.boundingBox()
+  const dock = await e.page.locator('.dock').boundingBox()
+  assert.ok(box.y >= 0 && box.y + box.height <= dock.y, `Play it at ${box.y}, dock at ${dock.y}`)
+}
+
+/** A meaning answer whose natural way to say it is not what was said. */
+function corrected(lang) {
+  const { natural, literal, gloss } = meantResult(lang)
+  return { ...meaningFixture(lang), corrected: { natural, literal, gloss } }
 }
 
 describe('the direction switch', () => {
@@ -94,7 +108,13 @@ describe('speaking the target language', () => {
       await e.page.getByText('Is that what you meant to say?').waitFor()
       await shot(e, 'target-confirm')
       assert.deepEqual(e.state.heardCalls, [{ heard: '水をください', targetLang: 'ja' }])
-      assert.equal(await e.page.getByText('Heard as').count(), 1)
+      assert.equal(await e.page.getByText('Heard as', { exact: true }).count(), 1)
+      assert.equal(await e.page.getByRole('button', { name: 'Try again' }).count(), 1)
+      const retake = await e.rect('.heard-top .btn')
+      const writing = await e.rect('.heard-top [role=radio]')
+      assert.ok(retake.h >= 44)
+      assert.equal(writing.y, retake.y, 'Try again and the writing switch share a row')
+      await e.page.getByText('Yes keeps it on this device to practice.').waitFor()
       assert.equal(
         await e.page.getByText('Machine translation of what the speech check heard.').count(),
         1,
@@ -129,7 +149,10 @@ describe('speaking the target language', () => {
       await openConfirm(e)
       await e.page.getByRole('button', { name: 'No, I meant something else' }).click()
       const field = e.page.getByLabel('What did you mean? (in English)')
-      assert.equal(await field.inputValue(), 'Water, please.')
+      assert.equal(await field.inputValue(), '')
+      assert.equal(await field.getAttribute('placeholder'), 'Type what you meant in English')
+      assert.equal(await field.evaluate((el) => el === document.activeElement), true, 'focus')
+      assert.equal(await e.page.locator('.meant-heard').innerText(), 'You typed: 水をください')
       const show = e.page.getByRole('button', { name: 'Show me how to say it' })
       assert.equal(await show.isDisabled(), true)
       await shot(e, 'target-denied')
@@ -140,8 +163,12 @@ describe('speaking the target language', () => {
       await shot(e, 'target-compare')
       assert.match(
         await e.page.locator('.missing-line').innerText(),
-        /^Missing: 氷なしで \(koori nashi de, ice without with\)\. It goes to Today\.$/,
+        /^Missing: 氷なしで \(koori nashi de, without ice\)\. It goes to Today\.$/,
       )
+      assert.equal(await field.count(), 0, 'the form is one line once answered')
+      assert.equal(await e.page.locator('.meant-line').count(), 1)
+      await playInView(e)
+      await e.page.locator('.compare').getByRole('button', { name: 'Play it' }).click()
       assert.equal(await e.page.locator('.compare .word-missing').count(), 1)
       assert.equal(await e.page.locator('.compare .word-hit').count(), 4)
       assert.equal(
@@ -149,11 +176,95 @@ describe('speaking the target language', () => {
         1,
       )
       const data = await stored(e)
-      assert.ok(data.attempt.missed_part_ids.includes('ja:w:氷'))
-      assert.ok(!data.attempt.missed_part_ids.includes('ja:w:水'))
+      assert.deepEqual(data.attempt.missed_part_ids, ['ja:w:氷', 'ja:w:なし', 'ja:w:で'])
       assert.ok(data.deck.includes('own:氷なしで水をください。'))
       await e.page.getByRole('button', { name: 'Today', exact: true }).click()
       await e.page.getByRole('heading', { name: 'Today' }).waitFor()
+    } finally {
+      await e.close()
+    }
+  })
+
+  it('after Yes, shows a more natural way and keeps that sentence, not the one said', async () => {
+    const e = await makeEnv({ browser, ...MOBILE })
+    try {
+      e.state.meaning = corrected('ja')
+      await openConfirm(e)
+      await e.page.getByRole('button', { name: "Yes, that's it" }).click()
+      await e.page.getByText('A more natural way').waitFor()
+      await e.page.getByText('It goes to Today.').waitFor()
+      await e.page.waitForSelector('.phrase .result .playbar')
+      await shot(e, 'target-natural')
+      assert.equal(e.state.speechCalls[0].natural, '氷なしで水をください。')
+      await playInView(e)
+      const data = await stored(e)
+      assert.deepEqual(data.deck, ['own:氷なしで水をください。'])
+      assert.deepEqual(data.attempt.missed_part_ids, ['ja:w:氷', 'ja:w:なし', 'ja:w:で'])
+    } finally {
+      await e.close()
+    }
+  })
+
+  it('shows romaji as typed, with the reading on its own line', async () => {
+    const e = await makeEnv({ browser, ...MOBILE })
+    try {
+      await openConfirm(e, 'Japanese', 'mizu o kudasai')
+      assert.equal(await e.page.locator('.heard-target').innerText(), 'mizu o kudasai')
+      assert.equal(await e.page.getByText('Read as', { exact: true }).count(), 1)
+      assert.match(await e.page.locator('.heard-read').innerText(), /水/)
+      await shot(e, 'target-romaji')
+      await e.page.getByRole('button', { name: 'Edit' }).click()
+      assert.equal(await e.page.locator('.practice textarea').inputValue(), 'mizu o kudasai')
+      assert.equal(await stored(e), null, 'nothing is recorded')
+    } finally {
+      await e.close()
+    }
+  })
+
+  it('records again on Try again after a misrecognition, and saves nothing', async () => {
+    const e = await makeEnv({ browser, ...MOBILE })
+    try {
+      await openTarget(e)
+      e.state.ws.partial = '水を'
+      e.state.ws.final = '水をください'
+      await e.page.getByRole('button', { name: 'Speak Japanese' }).click()
+      await e.page.getByText('Listening ·').waitFor()
+      await e.page.getByRole('button', { name: 'Stop recording' }).click()
+      await e.page.getByRole('button', { name: 'Try again' }).click()
+      await e.page.getByText('Listening ·').waitFor()
+      assert.equal(await stored(e), null)
+    } finally {
+      await e.close()
+    }
+  })
+
+  it('records the misses once the voice is made, for a learner whose first try had none', async () => {
+    const e = await makeEnv({ browser, ...MOBILE, signedIn: true })
+    try {
+      e.state.phrasesAudioFailed = true
+      // With no voice the phrase is not saved yet, so it has no id to record against.
+      e.state.phrasesUnsaved = true
+      await openCompare(e)
+      assert.equal(await e.page.getByText('It goes to Today.').count(), 0)
+      await e.page.getByRole('button', { name: 'Retry audio' }).click()
+      await e.page.getByText('It goes to Today.').waitFor()
+    } finally {
+      await e.close()
+    }
+  })
+
+  it('drops an answer that arrives after the screen is left', async () => {
+    const e = await makeEnv({ browser, ...MOBILE })
+    try {
+      await openTarget(e)
+      e.state.phrasesDelay = 800
+      await e.page.locator('.practice textarea').fill('水')
+      await e.page.getByRole('button', { name: 'Show the meaning' }).click()
+      await e.page.getByRole('button', { name: 'Today', exact: true }).click()
+      await e.page.waitForTimeout(1200)
+      await e.page.getByRole('heading', { name: 'Today' }).waitFor()
+      assert.equal(await e.page.getByText('Is that what you meant to say?').count(), 0)
+      assert.deepEqual(e.state.unhandled, [])
     } finally {
       await e.close()
     }
@@ -184,6 +295,7 @@ describe('speaking the target language', () => {
         missing.map((t) => t.trim()),
         ['senza (missing)', 'ghiaccio, (missing)'],
       )
+      await playInView(e)
     } finally {
       await e.close()
     }
