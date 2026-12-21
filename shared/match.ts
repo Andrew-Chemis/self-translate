@@ -276,6 +276,26 @@ export function scoreMatch(lang: LangCode, target: MatchTarget, transcript: stri
     : matchLatin(lang, target.natural, transcript)
 }
 
+const tokenCount = (texts: readonly string[]): number =>
+  texts.reduce((n, t) => n + latinTokens(t).length, 0)
+
+/**
+ * The gloss entry a word of a match belongs to, or -1. Japanese words are the entries themselves;
+ * Spanish and Italian entries can hold several words, so both are walked by their tokens.
+ */
+export function glossIndexOf(
+  words: readonly MatchedWord[],
+  at: number,
+  gloss: readonly GlossEntry[],
+): number {
+  if (at < 0) return -1
+  if (words.length === gloss.length) return at
+  const entries = gloss.map((g) => g.word)
+  if (tokenCount(words.map((w) => w.text)) !== tokenCount(entries)) return -1
+  let left = tokenCount(words.slice(0, at).map((w) => w.text))
+  return entries.findIndex((entry) => (left -= latinTokens(entry).length) < 0)
+}
+
 /** The target words the transcript did not cover, in order. */
 export function notHeardWords(words: readonly MatchedWord[]): string[] {
   return words.filter((w) => w.matched === false).map((w) => w.text)

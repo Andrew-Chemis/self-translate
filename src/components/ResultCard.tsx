@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
 import type { GlossEntry, Timings, Translation } from '../../shared/types.ts'
 import { buildStatus, type BuildState } from '../lib/buildup.ts'
-import { arrowTarget } from '../lib/keys.ts'
 import { usePlayback, type Playback } from '../lib/playback.ts'
 import {
   chunkForms,
@@ -20,8 +19,6 @@ import { PlayGlyph, PlayingBars } from './Icons.tsx'
 import { MachineNote } from './MachineNote.tsx'
 import { Segmented } from './Segmented.tsx'
 import { StatusLine } from './StatusLine.tsx'
-
-type Tab = 'natural' | 'literal' | 'gloss'
 
 /** The audio could not be made; the card offers a retry instead of the play buttons. */
 export interface AudioFailure {
@@ -99,11 +96,11 @@ export function ResultCard(props: ResultCardProps) {
   }, [focusOnMount])
 
   return (
-    // A named group of the tabs and controls; a fieldset would add its own border and min-width.
+    // A named group of the sentence and its controls; a fieldset would add its own border and min-width.
     // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
     <div className="result" aria-label="Translation result" role="group">
       <div className="result-main">
-        <ResultTabs
+        <ResultStage
           playback={playback}
           translation={translation}
           script={shownScript}
@@ -139,13 +136,13 @@ export function ResultCard(props: ResultCardProps) {
               )}
             </div>
           )}
-        </ResultTabs>
+        </ResultStage>
       </div>
       <div className="result-side">
         {timed && chunks.length > 0 && (
           <div className="buildup">
             <p className="muted small" id="chunks-label">
-              Word order, one piece at a time. Tap a word to hear it.
+              Word order, one piece at a time. Tap a piece to hear it.
               {timings.estimated ? ' Timings are approximate for this phrase.' : ''}
             </p>
             <ChunkList
@@ -197,15 +194,10 @@ export function ResultCard(props: ResultCardProps) {
   )
 }
 
-const TABS: Array<[Tab, string]> = [
-  ['natural', 'Natural'],
-  ['literal', 'Literal'],
-  ['gloss', 'Words'],
-]
-
 type LanguageConfig = (typeof LANGUAGES)[LangCode]
 
-function ResultTabs({
+/** The sentence, what its words mean and the order they come in, then the play controls. */
+function ResultStage({
   playback,
   translation,
   script,
@@ -227,71 +219,68 @@ function ResultTabs({
   /** The machine note and the play bar, which share the stage with the sentence. */
   children: React.ReactNode
 }) {
-  const [tab, setTab] = useState<Tab>('natural')
-  const tabRefs = useRef<Array<HTMLButtonElement | null>>([])
+  const [tapped, setTapped] = useState(-1)
   return (
-    <>
-      <div className="tabs" role="tablist" aria-label="Translation views">
-        {TABS.map(([id, label], i) => (
-          <button
-            key={id}
-            ref={(el) => {
-              tabRefs.current[i] = el
-            }}
-            role="tab"
-            id={`tab-${id}`}
-            aria-selected={tab === id}
-            aria-controls={`panel-${id}`}
-            tabIndex={tab === id ? 0 : -1}
-            className={tab === id ? 'tab active' : 'tab'}
-            onClick={() => setTab(id)}
-            onKeyDown={(e) => {
-              const to = arrowTarget(e.key, i, TABS.length)
-              if (to === null) return
-              e.preventDefault()
-              tabRefs.current[to]?.focus()
-              setTab((TABS[to] as [Tab, string])[0])
-            }}
-          >
-            {label}
-          </button>
-        ))}
+    <div className="stage">
+      <div className="sentence target" ref={sentenceRef} tabIndex={-1} lang={tag}>
+        <SentenceView
+          playback={playback}
+          translation={translation}
+          script={script}
+          ruby={lang.hasReadings && script === 'kanji'}
+          timed={timed}
+          onPlayWord={(i) => {
+            setTapped(i)
+            onPlayWord(i)
+          }}
+        />
       </div>
+      {timed && (
+        <WordMeaning
+          playback={playback}
+          translation={translation}
+          tapped={tapped}
+          script={script}
+          tag={tag}
+        />
+      )}
+      <p className="literal">
+        Word for word: <span lang="en">{translation.literal}</span>
+      </p>
+      {/* Without audio there are no pieces below, so the words are listed here. */}
+      {!timed && <GlossList translation={translation} script={script} lang={lang} tag={tag} />}
+      {children}
+    </div>
+  )
+}
 
-      <div className="stage">
-        <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="panel">
-          {(tab === 'natural' || tab === 'literal') && (
-            <div className="sentence target" ref={sentenceRef} tabIndex={-1} lang={tag}>
-              <SentenceView
-                playback={playback}
-                translation={translation}
-                script={script}
-                ruby={lang.hasReadings && script === 'kanji'}
-                timed={timed}
-                onPlayWord={onPlayWord}
-              />
-            </div>
-          )}
-          {tab === 'literal' && (
-            <p className="literal" lang="en">
-              {translation.literal}
-            </p>
-          )}
-          {tab === 'gloss' && (
-            <GlossList
-              playback={playback}
-              translation={translation}
-              script={script}
-              lang={lang}
-              tag={tag}
-              timed={timed}
-              onPlayWord={onPlayWord}
-            />
-          )}
-        </div>
-        {children}
-      </div>
-    </>
+/** What the sounding word means, or the last one tapped. One line, always mounted. */
+function WordMeaning({
+  playback,
+  translation,
+  tapped,
+  script,
+  tag,
+}: {
+  playback: Playback
+  translation: Translation
+  tapped: number
+  script: Script
+  tag: string
+}) {
+  const activeWord = usePlayback(playback, (p) => p.activeWord)
+  const entry = translation.gloss[activeWord >= 0 ? activeWord : tapped]
+  return (
+    <p className="word-meaning">
+      {entry ? (
+        <>
+          <strong lang={tag}>{displayWord(entry, script)}</strong>{' '}
+          <span lang="en">{entry.meaning}</span>
+        </>
+      ) : (
+        'Tap a word to hear it and see what it means.'
+      )}
+    </p>
   )
 }
 
@@ -355,41 +344,23 @@ function SentenceView({
 }
 
 function GlossList({
-  playback,
   translation,
   script,
   lang,
   tag,
-  timed,
-  onPlayWord,
 }: {
-  playback: Playback
   translation: Translation
   script: Script
   lang: LanguageConfig
   tag: string
-  timed: boolean
-  onPlayWord: (index: number) => void
 }) {
-  const activeWord = usePlayback(playback, (p) => p.activeWord)
   return (
     <ul className="gloss">
       {translation.gloss.map((g, i) => (
-        <li key={`${g.word}-${i}`} className={i === activeWord ? 'now' : undefined}>
-          {timed ? (
-            <button
-              className="gloss-word word-btn"
-              lang={tag}
-              aria-label={`${displayWord(g, script)}. Hear it`}
-              onClick={() => onPlayWord(i)}
-            >
-              {displayWord(g, script)}
-            </button>
-          ) : (
-            <span className="gloss-word" lang={tag}>
-              {displayWord(g, script)}
-            </span>
-          )}
+        <li key={`${g.word}-${i}`}>
+          <span className="gloss-word" lang={tag}>
+            {displayWord(g, script)}
+          </span>
           {lang.hasReadings && (
             <span className="gloss-reading">
               <OtherForms forms={otherForms(g, script)} bcp47={lang.bcp47} />

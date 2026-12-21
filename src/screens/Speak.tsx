@@ -80,6 +80,18 @@ function usePreviews(
   return out
 }
 
+/** A visitor's practice on a sample is kept on the device; an account keeps the learner's own sentences. */
+const sampleTracking = (anonymous: boolean, id: string) =>
+  anonymous
+    ? { learnKey: id }
+    : {
+        footer: (
+          <p className="muted small">
+            Practice on a sample is not saved. Say your own sentence to see it again in Today.
+          </p>
+        ),
+      }
+
 /**
  * The one screen for saying a sentence, for a visitor and a signed-in learner alike: the record
  * button, the typed field and, under them, sample phrases that open a cached example.
@@ -182,8 +194,8 @@ export function Speak({
             timings={active.timings}
             getAudio={() => Promise.resolve(active.audio_mp3)}
             focusOnMount
-            anonymous
-            learnKey={activeId ?? undefined}
+            anonymous={anonymous}
+            {...sampleTracking(anonymous, view.id)}
             onBack={back}
           />
         )}

@@ -12,6 +12,12 @@ export function errorMessage(err: unknown): string {
   return err instanceof Error && err.message ? err.message : FALLBACK
 }
 
+/** As `errorMessage`, with the way on that needs no microphone when the microphone is what failed. */
+export function speechErrorMessage(err: unknown, instead: string): string {
+  const micFailed = err instanceof RecorderError && err.code.startsWith('mic_')
+  return micFailed ? `${err.message} ${instead}` : errorMessage(err)
+}
+
 /** The API error code, or an empty string for any other error. */
 export function errorCodeOf(err: unknown): string {
   return err instanceof ApiRequestError ? err.code : ''

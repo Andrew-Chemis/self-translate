@@ -3,7 +3,7 @@ import { LANGUAGES, MAX_ENGLISH_CHARS, MAX_RECORD_SECONDS } from '../../shared/l
 import type { LangCode } from '../../shared/languages.ts'
 import { hasJapanese } from '../../shared/sounds.ts'
 import { getMeaning } from '../lib/api.ts'
-import { errorCodeOf, errorMessage } from '../lib/errors.ts'
+import { errorCodeOf, errorMessage, speechErrorMessage } from '../lib/errors.ts'
 import { NO_SPEECH_MESSAGE } from '../lib/phrases.ts'
 import { typedLang } from '../lib/script.ts'
 import { useAlive } from '../lib/useAlive.ts'
@@ -85,6 +85,7 @@ export function TargetSpeak({
   }
 
   const startRecording = () => {
+    const before = text
     setFailure(null)
     setRejected('')
     setText('')
@@ -105,8 +106,15 @@ export function TargetSpeak({
         setSpoken(value)
         await submit(value, false)
       },
-      onError: (err) =>
-        setFailure({ message: errorMessage(err), code: errorCodeOf(err), retry: false }),
+      onError: (err) => {
+        // Nothing was heard, so what was typed before the tap comes back.
+        setText((now) => now || before)
+        setFailure({
+          message: speechErrorMessage(err, 'You can type it instead.'),
+          code: errorCodeOf(err),
+          retry: false,
+        })
+      },
     })
   }
 

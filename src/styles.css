@@ -205,7 +205,6 @@ h3,
   width: 100%;
 }
 .btn,
-.tab,
 .nav {
   white-space: nowrap;
 }
@@ -408,37 +407,12 @@ textarea {
   height: 20px;
 }
 
-.tabs {
-  display: flex;
-  gap: 4px;
-  margin: 12px 0 0;
-  border-bottom: 1px solid var(--border);
-}
-.tab {
-  flex: 1;
-  min-height: 44px;
-  background: none;
-  border: 0;
-  border-bottom: 3px solid transparent;
-  color: var(--muted);
-  font: inherit;
-  font-size: 15px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.tab.active {
-  color: var(--text);
-  border-bottom-color: var(--text);
-}
 /* The one filled surface: the sentence, its machine note and the play controls. */
 .stage {
   background: var(--surface-2);
   border-radius: var(--radius-l);
   padding: 16px;
   margin: 12px 0 0;
-}
-.panel {
-  padding: 0;
 }
 
 .english {
@@ -469,6 +443,17 @@ rt {
 .literal {
   color: var(--muted);
   margin: 4px 0;
+}
+/* One line whatever the word, so a tap or playback never moves the controls under it. */
+.word-meaning {
+  color: var(--muted);
+  margin: 8px 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.word-meaning strong {
+  color: var(--text);
 }
 
 .gloss {
@@ -664,7 +649,6 @@ rt {
   text-align: left;
   cursor: pointer;
 }
-.gloss li.now .gloss-word,
 .chunk.now {
   background: var(--highlight);
   border-radius: var(--radius-s);
@@ -868,9 +852,6 @@ table.costs td {
   min-width: 0;
   padding: 6px 1px;
   border-radius: var(--radius-s);
-}
-.gloss-word.word-btn {
-  display: inline-block;
 }
 .chunk-other {
   display: block;

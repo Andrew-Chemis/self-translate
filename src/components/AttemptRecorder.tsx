@@ -106,6 +106,7 @@ export function AttemptRecorder({
   getTarget,
   getRate = DEFAULT_RATE,
   onCompare,
+  onRecord,
   check,
   dock = true,
   buildCue = '',
@@ -117,6 +118,8 @@ export function AttemptRecorder({
   getRate?: () => number
   /** Called when the target and the attempt play back to back. */
   onCompare?: () => void
+  /** Stops the app's own audio, so the microphone does not hear it. */
+  onRecord?: () => void
   /** Docks the buttons above the tab bar on phones; off where another bar holds that place. */
   dock?: boolean
   /** The Build up step shown in the status line while it runs, so a phone sees it. */
@@ -191,6 +194,8 @@ export function AttemptRecorder({
   }
 
   const start = async () => {
+    if (comparing !== 'off') stopCompare()
+    onRecord?.()
     setError('')
     setHeard({ status: 'none' })
     setAfterDrill(false)

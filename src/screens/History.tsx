@@ -115,12 +115,14 @@ function Row({
 
 function Detail({
   row,
+  error,
   onBack,
   onChange,
   onDelete,
   onError,
 }: {
   row: PhraseRow
+  error: string
   onBack: () => void
   onChange: (next: PhraseRow) => void
   onDelete: (id: string) => void
@@ -155,6 +157,11 @@ function Detail({
           </button>
         )}
       </div>
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
       <PhraseSession
         english={row.english}
         targetLang={row.target_lang}
@@ -269,7 +276,11 @@ export function History({
     return (
       <Detail
         row={opened}
-        onBack={() => setOpenId(null)}
+        error={list.error}
+        onBack={() => {
+          setError('')
+          setOpenId(null)
+        }}
         onChange={replaceRow}
         onDelete={(id) => {
           list.removeRow(id)

@@ -17,7 +17,7 @@ export interface LearnTracking {
   trackFull(
     transcript: string,
     percent: number,
-    opts: { typed: boolean; assembled?: boolean; missed: boolean },
+    opts: { typed: boolean; assembled?: boolean; missed: boolean; accepted?: boolean },
   ): Promise<string>
   /** Saves the end of a drill on one part. */
   trackDrill(part: Part, passed: boolean): Promise<void>
@@ -36,7 +36,7 @@ export function useLearnTracking(target: TrackingTarget | undefined): LearnTrack
     return { learn, key: target.learnKey, store: learn.learnStore(target.anonymous) }
   }
   return {
-    async trackFull(transcript, percent, { typed, assembled = false, missed }) {
+    async trackFull(transcript, percent, { typed, assembled = false, missed, accepted = false }) {
       try {
         const t = await load()
         if (!t || !target) return ''
@@ -49,11 +49,12 @@ export function useLearnTracking(target: TrackingTarget | undefined): LearnTrack
           drilled: drilled.current,
           typed,
           assembled,
+          accepted,
         })
         drilled.current = new Set()
         const at = recorded.nextDue?.at
         return missed && at
-          ? `Progress saved. The misses come back ${describeDue(at, new Date())}, then in Today's session.`
+          ? `Progress saved. The misses come back ${describeDue(at, new Date())}.`
           : 'Progress saved.'
       } catch {
         return ''

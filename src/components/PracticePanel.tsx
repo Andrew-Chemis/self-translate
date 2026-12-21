@@ -16,7 +16,8 @@ import {
   isRepeat,
   type LastTranslation,
 } from '../lib/translateGate.ts'
-import { errorCodeOf, errorMessage } from '../lib/errors.ts'
+import { errorCodeOf, errorMessage, speechErrorMessage } from '../lib/errors.ts'
+import { ownPhraseKey } from '../lib/learnKey.ts'
 import { useLatest } from '../lib/useLatest.ts'
 import { PHASE_LABEL, useTranscribe, type TranscribePhase } from '../lib/useTranscribe.ts'
 import { PhraseSession } from './PhraseSession.tsx'
@@ -57,15 +58,12 @@ export function ResultView({
   anonymous,
   onResult,
   onBack,
-  learnKey,
   focus = true,
 }: {
   result: PhraseResult
   anonymous: boolean
   onResult: (next: PhraseResult) => void
   onBack?: (() => void) | undefined
-  /** The key a visitor's progress on this phrase is kept under. */
-  learnKey?: string | undefined
   /** Scroll to the card and focus its sentence when it appears. */
   focus?: boolean
 }) {
@@ -100,7 +98,7 @@ export function ResultView({
         getAudio={() => Promise.resolve(result.audio_mp3)}
         focusOnMount={focus}
         {...(onBack ? { onBack } : {})}
-        learnKey={learnKey}
+        learnKey={anonymous ? ownPhraseKey(result.natural) : undefined}
         anonymous={anonymous}
         practiceId={result.saved && result.id ? result.id : undefined}
         footer={result.saved && result.id ? <SavedControls id={result.id} /> : null}
@@ -213,13 +211,16 @@ export function PracticePanel({
     setFailure(null)
     const now = latest.current
     if (now.phase === 'recording' || now.phase === 'finishing') return
-    const sentence = sentenceToTranslate(now.text, targetLang, now.translated)
+    // A switch during the first translation asks again for the new language.
+    const sentence =
+      now.phase === 'working' ? now.text : sentenceToTranslate(now.text, targetLang, now.translated)
     if (sentence) void now.submit(sentence)
     else now.setPhase('idle')
   }, [targetLang, latest])
   /* oxlint-enable react/set-state-in-effect */
 
   const startRecording = () => {
+    const before = text
     setFailure(null)
     setTranslated(null)
     setText('')
@@ -237,7 +238,12 @@ export function PracticePanel({
         if (outcome.text) setTranscriptTick((n) => n + 1)
       },
       onError: (err) => {
-        setFailure({ message: errorMessage(err), code: errorCodeOf(err) })
+        // Nothing was heard, so what was typed before the tap comes back.
+        setText((now) => now || before)
+        setFailure({
+          message: speechErrorMessage(err, 'You can type your sentence instead.'),
+          code: errorCodeOf(err),
+        })
       },
     })
   }
