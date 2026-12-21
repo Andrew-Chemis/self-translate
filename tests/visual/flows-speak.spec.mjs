@@ -320,18 +320,22 @@ describe('Empty states lead to Speak', () => {
   })
 })
 
-describe('Phrase tabs and playback', () => {
-  it('shows the Literal and Words tabs and the word that sounds during playback', async () => {
+describe('Phrase meanings and playback', () => {
+  it('shows the literal order, the meaning of a tapped word and the word that sounds during playback', async () => {
     const e = await makeEnv({ browser, ...MOBILE })
     try {
       await openExample(e)
-      await e.page.getByRole('tab', { name: 'Literal' }).click()
-      await e.page.locator('.literal').waitFor()
-      await shot(e, 'example-literal')
-      await e.page.getByRole('tab', { name: 'Words' }).click()
-      await e.page.locator('.gloss').waitFor()
-      await shot(e, 'example-words')
-      await e.page.getByRole('tab', { name: 'Natural' }).click()
+      assert.match(await e.page.locator('.literal').innerText(), /^Word for word: \S/)
+      const line = e.page.locator('.word-meaning')
+      const bar = await e.rect('.playbar')
+      assert.equal(await line.innerText(), 'Tap a word for its meaning.')
+      await e.page.locator('.sentence-word').nth(2).click()
+      await e.page.waitForFunction(
+        () => document.querySelector('.word-meaning strong')?.textContent === '猫',
+      )
+      assert.match(await line.innerText(), /cats?/)
+      assert.deepEqual(await e.rect('.playbar'), bar, 'a tapped word moves nothing')
+      await shot(e, 'example-meaning')
       await e.page.getByRole('radio', { name: 'Slow' }).click()
       await e.page.locator('.sentence-word.now').first().waitFor({ timeout: 8000 })
       await shot(e, 'example-highlight')

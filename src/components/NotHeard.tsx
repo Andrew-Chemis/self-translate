@@ -7,15 +7,14 @@ import {
   type MatchedWord,
   type MatchTarget,
 } from '../../shared/match.ts'
-import { partsOfPhrase, type Part } from '../../shared/parts.ts'
+import { partsOfPhrase, soundPart, type Part } from '../../shared/parts.ts'
 import { firstMiss, missedSounds, type MissedSound } from '../../shared/sounds.ts'
 import type { Timings } from '../../shared/types.ts'
 import { audioErrorMessage, type PhraseAudio } from '../lib/audio.ts'
 import { useOpenToday } from '../lib/nav.tsx'
 import { usePrefs } from '../lib/prefs.tsx'
-import { chunkForms } from '../lib/script.ts'
+import { chunkForms } from '../../shared/script.ts'
 import { playInMode } from '../lib/speed.ts'
-import { soundPart } from '../../shared/parts.ts'
 import type { LearnTracking } from '../lib/useLearnTracking.ts'
 import { Notice } from './Notice.tsx'
 import { SoundDrill } from './SoundDrill.tsx'
@@ -62,7 +61,7 @@ function Headline({
   bcp47: string
 }) {
   if (words.length === 0) return <p className="not-heard">{`Every word was ${verb}.`}</p>
-  if (accepted) return <p className="not-heard">Right, in other words than the answer.</p>
+  if (accepted) return <p className="not-heard">Right, said another way.</p>
   return (
     <p className="not-heard">
       Not {verb}: <strong lang={bcp47}>{words.join(' ')}</strong>

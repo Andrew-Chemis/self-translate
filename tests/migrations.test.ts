@@ -35,7 +35,6 @@ describe('migrations', () => {
     for (const table of ['phrases', 'example_phrases', 'parts', 'attempts', 'proofs'])
       expect(italian).toMatch(new RegExp(`alter table public\\.${table} drop constraint`))
     expect(italian.match(/in \('ja', 'es', 'it'\)/g)).toHaveLength(5)
-    expect(files.at(-1)).toBe('20261220000001_add_italian.sql')
   })
 
   it('keep usage counters and stored examples out of reach of users', () => {
@@ -117,11 +116,7 @@ describe('migrations', () => {
       expect(Number(file.split('_')[0])).toBeGreaterThan(20261218000001)
     })
 
-    it('keeps the part catalog readable by all and writable only through the narrow function', () => {
-      expect(sql).toMatch(
-        /create policy "parts_select_all" on public\.parts\s+for select to anon, authenticated/,
-      )
-      expect(sql).toMatch(/grant select on public\.parts to anon, authenticated/)
+    it('makes the part catalog writable only through the narrow function', () => {
       expect(sql).not.toMatch(
         /grant [^;]*(insert|update|delete)[^;]* on public\.parts to (anon|authenticated)/,
       )

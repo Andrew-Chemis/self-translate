@@ -68,7 +68,7 @@ export function Privacy({ onBack }: { onBack: () => void }) {
       <h3>Help and contact</h3>
       <p>
         Found a bug or a bad translation? Open an issue in the project&apos;s GitHub repository:{' '}
-        <a href={ISSUES_URL} rel="noopener noreferrer" target="_blank">
+        <a className="link foot-link" href={ISSUES_URL} rel="noopener noreferrer" target="_blank">
           open an issue
         </a>
         . Please do not paste private information into an issue.

@@ -6,15 +6,15 @@ Tracks launch work; it designs nothing. Inputs: [intent](../self-translate-blind
 
 ## Wave 1: fix what is wrong
 
-- [ ] 1. Words from private sentences are no longer public (F-37, F-34)
+- [x] 1. Words from private sentences are no longer public (F-37, F-34)
   - direct, codebase cleanup
-- [ ] 2. Per-visitor daily limit and the sentence cap enforced in the database (F-41, F-42)
+- [x] 2. Per-visitor daily limit and the sentence cap enforced in the database (F-41, F-42)
   - direct, codebase cleanup
 - [x] 3. `spa_fallback`, so password reset opens (F-31)
   - direct
-- [ ] 4. A visitor's own sentences and a learner's sample practice reach Today (F-24, F-27)
+- [x] 4. A visitor's own sentences and a learner's sample practice reach Today (F-24, F-27)
   - direct
-- [ ] 5. Meaning on tap; a correct answer stores no misses (F-12, F-21)
+- [x] 5. Meaning on tap; a correct answer stores no misses (F-12, F-21)
   - direct
 - [x] 6. Privacy and Costs pages say what is true (F-39, F-44)
   - direct
@@ -23,10 +23,10 @@ Tracks launch work; it designs nothing. Inputs: [intent](../self-translate-blind
 
 ## Wave 2: simplify
 
-- [ ] 8. Weekly proof and streak appear after the first finished session
+- [x] 8. Weekly proof and streak appear after the first finished session
   - direct
-- [ ] 9. One translation view; no Check in the Learn dock
-  - direct, after the owner's decision
+- [x] 9. One translation view; no Check in the Learn dock
+  - direct; the owner chose "Hide until useful" on 2026-12-21
 
 ## Wave 3: owner
 

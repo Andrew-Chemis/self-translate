@@ -6,7 +6,7 @@ import {
   otherForms,
   scriptLang,
   sentenceParts,
-} from '../src/lib/script.ts'
+} from '../shared/script.ts'
 import type { GlossEntry } from '../shared/types.ts'
 import { gloss } from './fixtures/phrases.ts'
 

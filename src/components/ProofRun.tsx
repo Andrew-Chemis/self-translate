@@ -25,6 +25,7 @@ import type { DeckPhrase, ProofRecord } from '../lib/learnTypes.ts'
 import { NO_SPEECH_MESSAGE, transcriptOutcome } from '../lib/phrases.ts'
 import { RecorderError } from '../lib/recorder.ts'
 import { usePrefs } from '../lib/prefs.tsx'
+import { useAlive } from '../lib/useAlive.ts'
 import { useTranscribe } from '../lib/useTranscribe.ts'
 import {
   PartnerLine,
@@ -124,6 +125,7 @@ export function ProofRun({
   const [result, setResult] = useState<ProofRecord | null>(null)
   const [saveState, setSaveState] = useState<SaveState>('saving')
   const audioRef = useRef<PhraseAudio | null>(null)
+  const open = useAlive()
   const heading = useRef<HTMLHeadingElement | null>(null)
   const {
     phase: rec,
@@ -181,7 +183,8 @@ export function ProofRun({
   )
 
   const play = (line: ProofTurnResult) => {
-    if (!line.audio_mp3) return
+    // The reply can arrive after the learner left the proof; it is saved, not spoken.
+    if (!line.audio_mp3 || !open.current) return
     audioRef.current?.dispose()
     const audio = new PhraseAudio(() => Promise.resolve(line.audio_mp3))
     audioRef.current = audio

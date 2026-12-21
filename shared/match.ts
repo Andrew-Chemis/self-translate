@@ -39,7 +39,7 @@ export function katakanaToHiragana(text: string): string {
 }
 
 /** Letters, digits and marks only: spaces, punctuation and symbols are dropped. */
-function stripPunctuation(text: string): string {
+export function stripPunctuation(text: string): string {
   return text.replace(/[^\p{L}\p{N}\p{M}]/gu, '')
 }
 
@@ -87,33 +87,37 @@ export function tokenKey(token: string, strict: boolean): string {
   return strict && FINAL_ACCENT.test(t) ? foldAccents(t.slice(0, -1)) + t.slice(-1) : foldAccents(t)
 }
 
-/** Which elements of `a` belong to one longest common subsequence of `a` and `b`. */
-export function lcsMarks<T>(a: readonly T[], b: readonly T[]): boolean[] {
-  const rows = a.length + 1
-  const cols = b.length + 1
-  const table: number[][] = Array.from({ length: rows }, () =>
-    Array.from<number>({ length: cols }).fill(0),
+/** Index pairs of one longest common subsequence of `a` and `b`, with `same` deciding a match. */
+export function lcsPairs<A, B>(
+  a: readonly A[],
+  b: readonly B[],
+  same: (x: A, y: B) => boolean,
+): Array<[number, number]> {
+  const table = Array.from({ length: a.length + 1 }, () =>
+    Array.from<number>({ length: b.length + 1 }).fill(0),
   )
   for (let i = a.length - 1; i >= 0; i--) {
     for (let j = b.length - 1; j >= 0; j--) {
-      table[i]![j] =
-        a[i] === b[j] ? table[i + 1]![j + 1]! + 1 : Math.max(table[i + 1]![j]!, table[i]![j + 1]!)
+      table[i]![j] = same(a[i]!, b[j]!)
+        ? table[i + 1]![j + 1]! + 1
+        : Math.max(table[i + 1]![j]!, table[i]![j + 1]!)
     }
   }
-  const marks = Array.from<boolean>({ length: a.length }).fill(false)
+  const pairs: Array<[number, number]> = []
   let i = 0
   let j = 0
   while (i < a.length && j < b.length) {
-    if (a[i] === b[j]) {
-      marks[i] = true
-      i++
-      j++
-    } else if (table[i + 1]![j]! >= table[i]![j + 1]!) {
-      i++
-    } else {
-      j++
-    }
+    if (same(a[i]!, b[j]!)) pairs.push([i++, j++])
+    else if (table[i + 1]![j]! >= table[i]![j + 1]!) i++
+    else j++
   }
+  return pairs
+}
+
+/** Which elements of `a` belong to one longest common subsequence of `a` and `b`. */
+export function lcsMarks<T>(a: readonly T[], b: readonly T[]): boolean[] {
+  const marks = a.map(() => false)
+  for (const [i] of lcsPairs(a, b, (x, y) => x === y)) marks[i] = true
   return marks
 }
 

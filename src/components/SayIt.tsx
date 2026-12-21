@@ -18,6 +18,7 @@ import type { PhraseAudio } from '../lib/audio.ts'
 import { usePrefs } from '../lib/prefs.tsx'
 import { gradeAttempt, gradeText, type AnswerSource, type SayItOutcome } from '../lib/sayIt.ts'
 import { useLearnTracking, type LearnTracking } from '../lib/useLearnTracking.ts'
+import { scrollToView } from '../lib/scroll.ts'
 import { CheckNote } from './CheckNote.tsx'
 import { NotHeard } from './NotHeard.tsx'
 import { WordBank } from './WordBank.tsx'
@@ -73,7 +74,7 @@ function storeResult(
 }
 
 function trackResult(tracking: LearnTracking, result: SayItOutcome, from: AnswerSource) {
-  const accepted = result.grade === 'correct'
+  const accepted = result.check?.verdict === 'correct'
   const missed = !accepted && result.match.words.some((w) => w.matched === false)
   return tracking.trackFull(result.heard, result.match.percent, {
     typed: from !== 'voice',
@@ -215,8 +216,7 @@ export function SayIt({
   const gradeRow = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
     if (!outcome) return
-    const quiet = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-    gradeRow.current?.scrollIntoView?.({ behavior: quiet ? 'auto' : 'smooth', block: 'start' })
+    scrollToView(gradeRow.current, 'start')
   }, [outcome])
 
   const busy = phase !== 'idle' && phase !== 'recording'
@@ -378,7 +378,7 @@ function Graded({
         tracked={saved !== ''}
         onBuildFrom={onBuildFrom}
         verb={SOURCE_VERB[source]}
-        accepted={grade === 'correct'}
+        accepted={check?.verdict === 'correct'}
         onDrillEnd={() => {}}
       >
         <CheckNote
@@ -386,22 +386,20 @@ function Graded({
           count={`${heardCount} of ${totalCount} words ${SOURCE_VERB[source]}.`}
         />
       </NotHeard>
-      {(check || !meaningRepeatsGrade) && (
-        <dl className="kv">
-          {!meaningRepeatsGrade && (
-            <>
-              <dt>Meaning</dt>
-              <dd>{check ? MEANING_TEXT[check.verdict] : 'not checked'}</dd>
-            </>
-          )}
-          {check && (
-            <>
-              <dt>{source === 'voice' ? 'Meaning we heard' : 'Meaning we read'}</dt>
-              <dd lang="en">{check.back_translation}</dd>
-            </>
-          )}
-        </dl>
-      )}
+      <dl className="kv">
+        {!meaningRepeatsGrade && (
+          <>
+            <dt>Meaning</dt>
+            <dd>{check ? MEANING_TEXT[check.verdict] : 'not checked'}</dd>
+          </>
+        )}
+        {check && (
+          <>
+            <dt>{source === 'voice' ? 'Meaning we heard' : 'Meaning we read'}</dt>
+            <dd lang="en">{check.back_translation}</dd>
+          </>
+        )}
+      </dl>
       {check?.note && <p className="muted small">{check.note}</p>}
       <WordMarks
         words={match.words}

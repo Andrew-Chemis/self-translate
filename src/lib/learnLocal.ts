@@ -53,8 +53,26 @@ function defaultStorage(): Storage2 | null {
   }
 }
 
-/** No audio is stored for the visitor's own sentences, so playing one makes it again, for one sentence slot. */
-async function deckAudio(p: StoredPhrase): Promise<string> {
+const MAX_SPOKEN = 4
+const spokenAudio = new Map<string, Promise<string>>()
+
+/**
+ * No audio is stored for the visitor's own sentences, so the first play on a page makes it again,
+ * for one sentence slot. Every item of a session that uses the sentence then shares it.
+ */
+function deckAudio(p: StoredPhrase): Promise<string> {
+  const id = `${p.lang}:${p.key}`
+  const known = spokenAudio.get(id)
+  if (known) return known
+  const audio = fetchAudio(p)
+  spokenAudio.set(id, audio)
+  audio.catch(() => spokenAudio.delete(id))
+  const [oldest] = spokenAudio.keys()
+  if (spokenAudio.size > MAX_SPOKEN && oldest) spokenAudio.delete(oldest)
+  return audio
+}
+
+async function fetchAudio(p: StoredPhrase): Promise<string> {
   if (!p.key.startsWith(OWN_KEY_PREFIX)) return (await getExample(p.key, p.lang)).audio_mp3
   const { natural, literal, gloss } = p.translation
   const spoken = { english: p.english, natural, literal, gloss, target_lang: p.lang }
@@ -109,7 +127,7 @@ export function createLocalStore(storage: Storage2 | null = defaultStorage()): L
     },
     async due(lang, now, limit) {
       const { states, parts, deck } = read()
-      const held = partIds(deck)
+      const held = partIds(deck.filter((p) => p.lang === lang))
       const due = Object.values(states).filter(
         (s) =>
           parts[s.part_id]?.lang === lang &&
@@ -122,7 +140,7 @@ export function createLocalStore(storage: Storage2 | null = defaultStorage()): L
     },
     async dueCount(lang, now) {
       const { states, parts, deck } = read()
-      const held = partIds(deck)
+      const held = partIds(deck.filter((p) => p.lang === lang))
       return Object.values(states).filter(
         (s) =>
           parts[s.part_id]?.lang === lang &&

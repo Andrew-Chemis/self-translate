@@ -195,6 +195,8 @@ export class TranscribeRecorder {
       return
     }
     this.socket = socket
+    // The wait for the socket is over; endStream sets its own time for the held audio.
+    clearTimeout(this.deadline)
     socket.onmessage = (e: MessageEvent<ArrayBuffer>) => this.handleFrame(e.data)
     socket.onerror = () =>
       this.fail(
@@ -357,7 +359,7 @@ export function warmRecorder(): void {
 }
 
 /** Opens the Transcribe socket, after checking the server sent an address that belongs to it. */
-export async function openTranscribeSocket(url: string): Promise<WebSocket> {
+async function openTranscribeSocket(url: string): Promise<WebSocket> {
   if (!isTranscribeUrl(url)) {
     throw new RecorderError(
       'url_failed',

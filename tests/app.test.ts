@@ -284,6 +284,15 @@ describe('POST /api/phrases', () => {
 })
 
 describe('POST /api/transcribe-url', () => {
+  it('still records an answer to check once the sentences are used up, but not English', async () => {
+    const { app } = setup()
+    expect((await post(app, '/api/phrases', { english: 'Hi', targetLang: 'ja' })).status).toBe(200)
+    expect((await post(app, '/api/transcribe-url', { sentence: true })).status).toBe(429)
+    const target = { language: 'ja-JP', sentence: true }
+    expect((await post(app, '/api/transcribe-url', target)).status).toBe(429)
+    expect((await post(app, '/api/transcribe-url', { language: 'ja-JP' })).status).toBe(200)
+  })
+
   it('returns a short-lived presigned URL without consuming sentence quota', async () => {
     const { app } = setup()
     for (let i = 0; i < 2; i++) {
@@ -348,7 +357,7 @@ describe('POST /api/transcribe-url', () => {
   it('refuses once the caller is already over their sentence cap', async () => {
     const { app } = setup()
     await post(app, '/api/phrases', { english: 'Hi', targetLang: 'ja' })
-    const res = await post(app, '/api/transcribe-url', {})
+    const res = await post(app, '/api/transcribe-url', { sentence: true })
     expect(res.status).toBe(429)
   })
 
@@ -817,6 +826,27 @@ describe('POST /api/check', () => {
     const res = await post(app, '/api/check', ok)
     expect(res.status).toBe(502)
     expect(await deps.usage.usedToday(null, 'check')).toBe(0)
+  })
+
+  it('caps anonymous sentences per IP per day across translation and speech', async () => {
+    const { deps } = setup()
+    deps.config.anonymousSentencePerIpDaily = 1
+    const capped = createApp(deps)
+    const sentence = { english: 'Hello', targetLang: 'ja' }
+    expect((await post(capped, '/api/phrases', sentence)).status).toBe(200)
+    const res = await post(capped, '/api/phrases', sentence)
+    expect(res.status).toBe(429)
+    expect((await res.json()).error.code).toBe('cap_ip')
+    expect((await post(capped, '/api/phrases', sentence, 'good-jwt')).status).toBe(200)
+  })
+
+  it('gives the per-IP use back when the check fails', async () => {
+    const { deps } = setup()
+    deps.config.anonymousCheckPerIpDaily = 1
+    vi.mocked(deps.check).mockRejectedValueOnce(new ApiError('check_failed', 502, 'down'))
+    const app = createApp(deps)
+    expect((await post(app, '/api/check', ok)).status).toBe(502)
+    expect((await post(app, '/api/check', ok)).status).toBe(200)
   })
 
   it('caps anonymous checks per IP per day, but not signed-in ones', async () => {

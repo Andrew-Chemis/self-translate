@@ -8,8 +8,8 @@ import {
 } from '../../shared/languages.ts'
 import { hasJapanese } from '../../shared/sounds.ts'
 import type { Meaning, Translation } from '../../shared/types.ts'
-import { callModel, parseJsonObject, type MessagesClient } from './model.ts'
-import { TRANSLATION_SCHEMA, chunkRule, parseTranslation, supportsEffort } from './translate.ts'
+import { callModel, modelRequest, parseJsonObject, type MessagesClient } from './model.ts'
+import { TRANSLATION_SCHEMA, chunkRule, readingsRule, translationFrom } from './translate.ts'
 
 export const MEANING_SCHEMA = {
   type: 'object',
@@ -36,32 +36,31 @@ function buildMeaningSystemPrompt(lang: LangCode): string {
     ...(registerNote ? [`For "corrected" only: ${registerNote}`] : []),
     `Return "literal": a word-for-word rendering in English, keeping the ${label} word order.`,
     `Return "gloss": one entry per word or particle of "natural", in order. "word" is the ${label} token, "meaning" is a short English meaning.`,
-    hasReadings
-      ? 'For each gloss entry give the kana reading in "reading" and the Hepburn romaji in "romaji".'
-      : 'Leave "reading" and "romaji" as empty strings.',
+    readingsRule(hasReadings),
     chunkRule(label, hasReadings),
     'The rules for "literal" and "gloss" hold for "corrected" too.',
   ].join('\n')
 }
 
+/** Two glossed sentences and the English, each word with its readings. */
+const MEANING_ANSWER_TOKENS = 8000
+
+/** Two sentences take longer to write than one, and no speech follows. */
+const MEANING_TIMEOUT_MS = 45_000
+
 export function buildMeaningRequest(modelId: string, text: string, lang: LangCode) {
-  return {
-    model: modelId,
-    max_tokens: 8000,
+  return modelRequest(modelId, {
     system: buildMeaningSystemPrompt(lang),
     // Angle brackets are escaped, so typed tags reach the model as characters inside a JSON string.
-    messages: [{ role: 'user', content: JSON.stringify({ text }).replaceAll('<', '\\u003c') }],
-    output_config: {
-      // Claude 4.5 models reject effort.
-      ...(supportsEffort(modelId) ? { effort: 'low' } : {}),
-      format: { type: 'json_schema', schema: MEANING_SCHEMA },
-    },
-  }
+    user: JSON.stringify({ text }).replaceAll('<', '\\u003c'),
+    schema: MEANING_SCHEMA,
+    answerTokens: MEANING_ANSWER_TOKENS,
+  })
 }
 
 /** A translation within what /api/speech accepts, so a Yes can always be spoken. */
-function parseSpeakable(raw: string): Translation {
-  const translation = parseTranslation(raw)
+function parseSpeakable(o: Record<string, unknown>): Translation {
+  const translation = translationFrom(o)
   const { natural, literal, gloss } = translation
   if (
     natural.length > MAX_NATURAL_CHARS ||
@@ -79,9 +78,9 @@ function parseMeaning(raw: string, lang: LangCode): Meaning {
   if (typeof o.understood !== 'boolean') throw new Error('missing understood')
   if (!o.understood) return { understood: false }
   if (typeof o.english !== 'string' || o.english.trim() === '') throw new Error('missing english')
-  const translation = parseSpeakable(raw)
+  const translation = parseSpeakable(o)
   if (lang === 'ja' && !hasJapanese(translation.natural)) return { understood: false }
-  const corrected = parseSpeakable(JSON.stringify(o.corrected ?? {}))
+  const corrected = parseSpeakable((o.corrected ?? {}) as Record<string, unknown>)
   if (lang === 'ja' && !hasJapanese(corrected.natural)) throw new Error('correction not Japanese')
   return {
     understood: true,
@@ -102,6 +101,7 @@ export function meaningOf(
     request: buildMeaningRequest(modelId, text, lang),
     parse: (raw) => parseMeaning(raw, lang),
     attempts: 2,
+    timeoutMs: MEANING_TIMEOUT_MS,
     messages: {
       unavailable: 'The translation service did not answer. Please try again in a moment.',
       refused: 'The model declined to translate that sentence. Try saying it another way.',

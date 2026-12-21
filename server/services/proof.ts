@@ -1,10 +1,9 @@
 import { LANGUAGES } from '../../shared/languages.ts'
 import { PROOF_LEARNER_TURNS, type ProofTurnInput } from '../../shared/proof.ts'
 import type { MessagesClient } from './model.ts'
-import { callModel, parseJsonObject } from './model.ts'
-import { supportsEffort } from './translate.ts'
+import { callModel, modelRequest, parseJsonObject } from './model.ts'
 
-const PROOF_MAX_TOKENS = 900
+const PROOF_ANSWER_TOKENS = 900
 const MAX_LINE_CHARS = 200
 
 export const PROOF_SCHEMA = {
@@ -58,26 +57,17 @@ function buildSystemPrompt(input: ProofTurnInput): string {
 }
 
 export function buildProofRequest(modelId: string, input: ProofTurnInput) {
-  return {
-    model: modelId,
-    max_tokens: PROOF_MAX_TOKENS,
+  return modelRequest(modelId, {
     system: buildSystemPrompt(input),
-    messages: [
-      {
-        role: 'user',
-        content: JSON.stringify({
-          scenario: input.scenario,
-          turns: input.turns,
-          reply: input.reply,
-          targetWords: input.parts,
-        }),
-      },
-    ],
-    output_config: {
-      ...(supportsEffort(modelId) ? { effort: 'low' } : {}),
-      format: { type: 'json_schema', schema: PROOF_SCHEMA },
-    },
-  }
+    user: JSON.stringify({
+      scenario: input.scenario,
+      turns: input.turns,
+      reply: input.reply,
+      targetWords: input.parts,
+    }),
+    schema: PROOF_SCHEMA,
+    answerTokens: PROOF_ANSWER_TOKENS,
+  })
 }
 
 export interface ProofModelOutput {

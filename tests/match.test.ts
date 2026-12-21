@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  glossIndexOf,
   katakanaToHiragana,
   lcsMarks,
   normalizeKana,
@@ -217,5 +218,19 @@ describe('Spanish match', () => {
 
   it('scores an unrelated transcript at 0', () => {
     expect(scoreMatch('es', target, 'buenos dias').percent).toBe(0)
+  })
+})
+
+describe('glossIndexOf', () => {
+  const words = ['Me', 'gustan', 'los', 'gatos.'].map((text) => ({ text, matched: false }))
+
+  it('finds the entry a word belongs to when an entry holds several words', () => {
+    const entries = [gloss('Me gustan', 0), gloss('los', 1), gloss('gatos', 1)]
+    expect(words.map((_, i) => glossIndexOf(words, i, entries))).toEqual([0, 0, 1, 2])
+  })
+
+  it('gives none when the entries do not cover the sentence', () => {
+    expect(glossIndexOf(words, 1, [gloss('gustan', 0)])).toBe(-1)
+    expect(glossIndexOf(words, -1, [])).toBe(-1)
   })
 })

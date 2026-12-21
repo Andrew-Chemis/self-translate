@@ -284,15 +284,8 @@ export function PhraseSession(props: PhraseSessionProps) {
               dock={!reviewMode}
               buildCue={buildStatus(build, buildDone)}
               building={build !== null}
-              {...(hasSteps ? { onBuildFrom: startBuild } : {})}
-              check={{
-                lang: props.targetLang,
-                target: props.translation,
-                timings,
-                anonymous,
-                savedId: practiceId,
-                learnKey: practiceId ?? learnKey,
-              }}
+              lang={props.targetLang}
+              onSayIt={() => changeMode('say')}
             />
           }
         />

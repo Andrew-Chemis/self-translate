@@ -67,8 +67,6 @@ describe('accessibility (criteria checked by hand, see docs/accessibility.md)', 
         await e.page.getByRole('radio', { name }).click()
         await openExample(e)
         assert.deepEqual(await latinTags(e.page, tag), [])
-        await e.page.getByRole('tab', { name: 'Words' }).click()
-        assert.deepEqual(await latinTags(e.page, tag), [])
       } finally {
         await e.close()
       }

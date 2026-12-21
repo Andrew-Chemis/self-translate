@@ -345,3 +345,23 @@ Append-only. Facts only. Dates are 2026-12-16 unless stated.
 - A proof compares word counts ("Used 1 of your 1 word"); one saved without its words shows its date and no share.
 - Geometry changed on purpose, no tolerance loosened: the No form becomes one line with "Change" once answered; the comparison has a "Play it" button in its second row; the confirm screen's first row holds "Try again" or "Edit"; a check result starts with the words not heard, above the meaning rows; the proof has one more line when there is no microphone.
 - Unverified live: how well the model returns `corrected` unchanged for a sentence that is already fine (each needless change shows as a difference and can record a miss), its latency at the longer output, and "Try again" starting a recording on iOS Safari.
+
+## Codebase cleanup (2026-12-21)
+
+- Saved words: `20261221000001_private_parts_and_limits.sql` stops anyone reading the parts catalog beyond their own progress, refuses progress on a word that is not in one of the caller's phrases (whether the insert was accepted used to reveal other learners' words), and removes a word with the last row that holds it. Tested on a local PostgreSQL 16, not on the live backend. A simpler design would drop the catalog, since a part's id holds its language, kind and surface; it was left because it also changes the due queries.
+- The database limits a learner to 300 phrases itself, with a lock so parallel inserts cannot pass the count. The server still counts first, for its message and for a lower `MAX_SAVED_PHRASES`.
+- Anonymous sentences are capped per connection (`CAP_ANONYMOUS_PER_IP_DAILY`, 40, per server instance), because one visitor could use up the pool of all visitors. Speaking the target language spends two.
+- Every model request goes through `modelRequest`, which adds 2,000 tokens for thinking on Haiku 5.5: thinking counts toward `max_tokens`, and a check allowed 300. The thinking a call really uses is not measured.
+- The meaning call has 45 s, because it writes two glossed sentences and no speech follows. Letting the model leave out `corrected` when nothing needs correcting would save up to half its output; that needs a run on the live model.
+- Grading: a meaning check of "off" is never correct, even when 85% of the words match, because one dropped negation keeps the match high.
+
+## Launch fixes and simplification (2026-12-21)
+
+- The owner chose "Hide until useful" on the question of too many features. The week dots, the streak and the weekly proof show only after a first finished practice (`Loaded.started` in `Today.tsx`). The Natural, Literal and Words tabs are one stage: the sentence, the meaning of the tapped or sounding word, the word-for-word line, then the controls; the word list shows only when the audio failed, because then there are no pieces below. Check is gone from the Learn dock: a recording there leads to Compare and to Say it, where the answer is hidden and the same check runs. `checkAttempt.ts` went with it.
+- A visitor's own English sentences are kept in the device deck (`own:<text>`), as those from the target language already were. A signed-in learner's practice on a sample is not saved, and the card says so; it counts against their own allowance, not the visitors' pool.
+- When the meaning check says an answer is right, the words it did without are not misses: nothing is rated Again and no drill is offered. This rests on the check's verdict, not on the combined grade. Trade-off: a dropped particle in an answer the check accepts is not brought back either.
+- Recording and switching mode stop the app's own audio. A microphone failure names typing as the way on and gives back what was typed before the tap.
+- A drill or build up is offered in Spanish and Italian when a gloss entry holds several words (`glossIndexOf`).
+- `spa_fallback` in `amplify.jsonc`: the live site answered 404 for `/reset-password` on 2026-12-21, so no reset link could have worked.
+- Checked on the live site at 8b11cc9 with no account and Chromium: a sample opens and plays, a typed sentence translates in 2.4 s, a typed answer is checked, Today opens. Unverified: every signed-in flow, the reset link after a deploy, and real phones.
+- Amazon Transcribe may store audio to improve the service unless the AWS organization sets an AI services opt-out policy. That is an owner step in the management account; the app cannot set it.

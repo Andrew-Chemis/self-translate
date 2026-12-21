@@ -1,8 +1,8 @@
-import { locateWords } from '../../shared/align.ts'
-import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
-import { moraRomaji } from '../../shared/romaji.ts'
-import { hasJapanese } from '../../shared/sounds.ts'
-import type { GlossEntry } from '../../shared/types.ts'
+import { locateWords } from './align.ts'
+import { LANGUAGES, type LangCode } from './languages.ts'
+import { moraRomaji } from './romaji.ts'
+import { hasJapanese } from './sounds.ts'
+import type { GlossEntry } from './types.ts'
 
 /** Japanese writing: kanji as written, kana readings, or romaji. */
 export type Script = 'kanji' | 'kana' | 'romaji'
@@ -46,27 +46,6 @@ export function otherForms(entry: Readable, script: Script): string[] {
 
 const PUNCTUATION = /^[\p{P}\p{S}\s]+$/u
 
-/**
- * The sentence in the chosen script, built from the gloss. Kanji keeps `natural` verbatim.
- * Kana gets a space between chunks, romaji a space between words; punctuation stays attached.
- */
-export function buildSentence(
-  natural: string,
-  gloss: ReadonlyArray<GlossEntry>,
-  script: Script,
-): string {
-  if (script === 'kanji' || gloss.length === 0) return natural
-  let out = ''
-  gloss.forEach((entry, i) => {
-    const text = displayWord(entry, script)
-    const prev = gloss[i - 1]
-    const boundary = script === 'romaji' || (prev !== undefined && prev.chunk !== entry.chunk)
-    if (i > 0 && boundary && !PUNCTUATION.test(text)) out += ' '
-    out += text
-  })
-  return out
-}
-
 interface SentencePart {
   text: string
   /** Index of the gloss entry this text is, or null for text between words. */
@@ -95,7 +74,10 @@ export function naturalParts(
   return parts
 }
 
-/** The sentence as parts in the chosen script: verbatim `natural` for kanji, else the gloss. */
+/**
+ * The sentence as parts in the chosen script: verbatim `natural` for kanji, else the gloss. Kana
+ * gets a space between chunks, romaji a space between words; punctuation stays attached.
+ */
 export function sentenceParts(
   natural: string,
   gloss: ReadonlyArray<GlossEntry>,
@@ -115,6 +97,18 @@ export function sentenceParts(
     parts.push({ text, word: i })
   })
   return parts.length > 0 ? parts : [{ text: natural, word: null }]
+}
+
+/** The sentence in the chosen script as one string; kanji keeps `natural` verbatim. */
+export function buildSentence(
+  natural: string,
+  gloss: ReadonlyArray<GlossEntry>,
+  script: Script,
+): string {
+  if (script === 'kanji') return natural
+  return sentenceParts(natural, gloss, script)
+    .map((part) => part.text)
+    .join('')
 }
 
 function joinTexts(texts: string[], separator: string): string {

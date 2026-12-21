@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { isPartDue, reviewPart } from '../src/lib/fsrs.ts'
 import {
   planSession,
@@ -12,6 +12,9 @@ import type { LearnStore } from '../src/lib/learnTypes.ts'
 import { LEARN_KEY } from '../src/lib/learnKey.ts'
 import { createLocalStore } from '../src/lib/learnLocal.ts'
 import { gloss } from './fixtures/phrases.ts'
+
+const retryAudio = vi.hoisted(() => vi.fn(async () => ({ audio_mp3: 'AAAA' })))
+vi.mock('../src/lib/api.ts', async (original) => ({ ...(await original<object>()), retryAudio }))
 
 function memory() {
   const data = new Map<string, string>()
@@ -54,6 +57,22 @@ describe('reviewPart', () => {
 })
 
 describe('recording attempts', () => {
+  it('leaves the words a right answer did without unrated', async () => {
+    const store = createLocalStore(memory())
+    const r = await recordFullAttempt(store, {
+      lang: 'ja',
+      phraseKey: 'b-when',
+      translation: itsu,
+      transcript: 'い',
+      matchPercent: 40,
+      accepted: true,
+      now: t0,
+    })
+    expect(r.missed).toEqual([])
+    expect((await store.states(['ja:s:つ'])).size).toBe(0)
+    expect((await store.states(['ja:s:い'])).get('ja:s:い')?.reps).toBe(1)
+  })
+
   it('rates missed parts Again right away and keeps the attempt', async () => {
     const store = createLocalStore(memory())
     const r = await recordFullAttempt(store, {
@@ -357,6 +376,17 @@ describe('the device deck', () => {
     for (let i = 0; i < 40; i++) await store.remember(sentence(`palabra${i}`))
     expect(await store.states(['es:w:uno'])).toEqual(new Map())
     expect(await store.due('es', later, 10)).toEqual([])
+  })
+
+  it('makes the audio of a sentence once for all the items that play it, and again after a failure', async () => {
+    const store = createLocalStore(memory())
+    await store.remember(sentence('tres'))
+    retryAudio.mockRejectedValueOnce(new Error('down'))
+    const deck = async () => (await store.recentPhrases('es', 1))[0]!
+    await expect((await deck()).getAudio()).rejects.toThrow('down')
+    expect(await (await deck()).getAudio()).toBe('AAAA')
+    expect(await (await deck()).getAudio()).toBe('AAAA')
+    expect(retryAudio).toHaveBeenCalledTimes(2)
   })
 
   it('leaves a word with no phrase out of what is due, as the count does', async () => {

@@ -11,8 +11,9 @@ import {
   scriptLang,
   sentenceParts,
   type Script,
-} from '../lib/script.ts'
+} from '../../shared/script.ts'
 import type { SpeedMode } from '../lib/speed.ts'
+import { scrollToView } from '../lib/scroll.ts'
 import { Notice } from './Notice.tsx'
 import { Ruby } from './Ruby.tsx'
 import { PlayGlyph, PlayingBars } from './Icons.tsx'
@@ -254,7 +255,7 @@ function ResultStage({
   )
 }
 
-/** What the sounding word means, or the last one tapped. One line, always mounted. */
+/** What the sounding word means, or the last one tapped. Always mounted. */
 function WordMeaning({
   playback,
   translation,
@@ -278,7 +279,7 @@ function WordMeaning({
           <span lang="en">{entry.meaning}</span>
         </>
       ) : (
-        'Tap a word to hear it and see what it means.'
+        'Tap a word for its meaning.'
       )}
     </p>
   )
@@ -400,11 +401,7 @@ function ChunkList({
   const from = build?.from
   useEffect(() => {
     if (from === undefined) return
-    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    list.current?.children[from]?.scrollIntoView?.({
-      block: 'nearest',
-      behavior: calm ? 'auto' : 'smooth',
-    })
+    scrollToView(list.current?.children[from], 'nearest')
   }, [from])
   return (
     <ol className="chunks" ref={list} aria-labelledby="chunks-label">

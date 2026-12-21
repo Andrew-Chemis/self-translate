@@ -283,4 +283,23 @@ describe('TranscribeRecorder start', () => {
     await vi.advanceTimersByTimeAsync(200)
     await expect(settled).resolves.toBe('socket_failed')
   })
+
+  it('does not hold a socket that opened late to the time given for the wait', async () => {
+    install({ ...SLOW, socket: 7000 })
+    const p = TranscribeRecorder.start({
+      fetchUrl: () => Promise.resolve(URL_OK),
+      onPartial: () => {},
+      maxSeconds: 15,
+    })
+    await vi.advanceTimersByTimeAsync(SLOW.mic)
+    const recorder = await p
+    const settled = recorder.done.then(
+      () => 'resolved',
+      (err: { code: string }) => err.code,
+    )
+    void recorder.stop()
+    await vi.advanceTimersByTimeAsync(8200)
+    const early = await Promise.race([settled, Promise.resolve('waiting')])
+    expect(early).not.toBe('socket_failed')
+  })
 })

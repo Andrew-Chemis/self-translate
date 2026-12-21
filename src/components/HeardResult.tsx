@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { LANGUAGES, MAX_ENGLISH_CHARS, type LangCode } from '../../shared/languages.ts'
+import { stripPunctuation } from '../../shared/match.ts'
 import { hasJapanese } from '../../shared/sounds.ts'
 import type { PhraseResult, Translation } from '../../shared/types.ts'
 import { createPhrase, retryAudio } from '../lib/api.ts'
@@ -9,16 +10,17 @@ import { errorCodeOf, errorMessage } from '../lib/errors.ts'
 import { ownPhraseKey } from '../lib/learnKey.ts'
 import { resultTranslation } from '../lib/phrases.ts'
 import { usePrefs } from '../lib/prefs.tsx'
-import { scriptLang, sentenceParts, typedLang, type Script } from '../lib/script.ts'
+import { scriptLang, sentenceParts, typedLang, type Script } from '../../shared/script.ts'
 import { playInMode } from '../lib/speed.ts'
 import { useAlive } from '../lib/useAlive.ts'
+import { scrollToView } from '../lib/scroll.ts'
 import { BackChevron } from './BackChevron.tsx'
 import { CheckIcon, PlayGlyph } from './Icons.tsx'
+import { FailureNotice, type Failure } from './FailureNotice.tsx'
 import { Notice } from './Notice.tsx'
 import { ResultView } from './PracticePanel.tsx'
 import { Ruby } from './Ruby.tsx'
 import { ScriptSwitch } from './ScriptSwitch.tsx'
-import { SignUpPrompt } from './SignUpPrompt.tsx'
 import { StatusLine } from './StatusLine.tsx'
 import { WordMarks } from './WordMarks.tsx'
 
@@ -32,11 +34,6 @@ export interface Heard {
   translation: Translation
   /** The natural way to say the English; the same sentence when it was already fine. */
   corrected: Translation
-}
-
-interface Failure {
-  message: string
-  code: string
 }
 
 const failureOf = (err: unknown): Failure => ({
@@ -133,12 +130,12 @@ export function HeardResult({
         { ...heard.corrected, english: heard.english, target_lang: targetLang },
         { anonymous },
       )
+      // Yes promised to keep it, so it is kept even when the learner has left the screen.
+      void recordSaid(result, heard, anonymous).then(setRecorded)
       if (!alive.current) return
       setKept(result)
       window.scrollTo?.(0, 0)
-      void recordSaid(result, heard, anonymous).then((saved) => alive.current && setRecorded(saved))
     } catch (err) {
-      if (!alive.current) return
       setFailure(failureOf(err))
     }
     setBusy(false)
@@ -208,18 +205,13 @@ export function HeardResult({
               anonymous ? 'keeps it on this device' : 'saves it'
             } to practice.`}
       </StatusLine>
-      {failure && <Notice kind="error">{failure.message}</Notice>}
-      {anonymous && failure?.code === 'cap_anonymous' && <SignUpPrompt onSignUp={onSignUp} />}
+      <FailureNotice failure={failure} anonymous={anonymous} onSignUp={onSignUp} />
     </div>
   )
 }
 
 /** A sentence's letters and digits, so added punctuation does not count as a rewrite. */
-const letters = (text: string): string =>
-  text
-    .normalize('NFKC')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\p{M}]/gu, '')
+const letters = (text: string): string => stripPunctuation(text.normalize('NFKC').toLowerCase())
 
 /** What was heard or typed, as it was, how it was read if that differs, and its English. */
 function HeardStage({
@@ -302,8 +294,9 @@ function Meant({
   const [failure, setFailure] = useState<Failure | null>(null)
   const [saved, setSaved] = useState(false)
   const recorded = useRef(false)
+  // The phrase on screen; a late audio retry of an earlier one is dropped.
+  const current = useRef<PhraseResult | null>(null)
   const field = useRef<HTMLTextAreaElement | null>(null)
-  const alive = useAlive()
   const value = text.trim()
   const open = result === null
 
@@ -314,11 +307,11 @@ function Meant({
 
   // A signed-in phrase has no id until it is saved, which a failed voice delays until the retry.
   const keep = (next: PhraseResult) => {
-    if (!alive.current) return
+    current.current = next
     setResult(next)
     if (recorded.current || !keyOf(next, anonymous)) return
     recorded.current = true
-    void recordSaid(next, heard, anonymous).then((misses) => alive.current && setSaved(misses))
+    void recordSaid(next, heard, anonymous).then(setSaved)
   }
 
   const show = async () => {
@@ -326,13 +319,11 @@ function Meant({
     setFailure(null)
     try {
       const next = await createPhrase(value, targetLang, { anonymous })
-      if (!alive.current) return
       setAsked(value)
       setSaved(false)
       recorded.current = false
       keep(next)
     } catch (err) {
-      if (!alive.current) return
       setFailure(failureOf(err))
     }
     setBusy(false)
@@ -348,7 +339,13 @@ function Meant({
           <p>
             <span className="muted">You meant:</span> <span lang="en">{asked}</span>
           </p>
-          <button className="btn small" onClick={() => setResult(null)}>
+          <button
+            className="btn small"
+            onClick={() => {
+              current.current = null
+              setResult(null)
+            }}
+          >
             Change
           </button>
         </div>
@@ -383,8 +380,7 @@ function Meant({
           <StatusLine className="center">{busy ? 'Finding how to say it' : ''}</StatusLine>
         </>
       )}
-      {failure && <Notice kind="error">{failure.message}</Notice>}
-      {anonymous && failure?.code === 'cap_anonymous' && <SignUpPrompt onSignUp={onSignUp} />}
+      <FailureNotice failure={failure} anonymous={anonymous} onSignUp={onSignUp} />
       {result && (
         <>
           <Comparison
@@ -394,7 +390,12 @@ function Meant({
             naturalLabel="To say that"
             recorded={saved}
           />
-          <ResultView result={result} anonymous={anonymous} onResult={keep} focus={false} />
+          <ResultView
+            result={result}
+            anonymous={anonymous}
+            onResult={(next) => current.current === result && keep(next)}
+            focus={false}
+          />
         </>
       )}
     </div>
@@ -468,11 +469,8 @@ function Comparison({
   const panel = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
-    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     // A frame later the record bar of the card below has its height, which the scroll clears.
-    const frame = requestAnimationFrame(() => {
-      panel.current?.scrollIntoView?.({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' })
-    })
+    const frame = requestAnimationFrame(() => scrollToView(panel.current, 'nearest'))
     panel.current?.focus({ preventScroll: true })
     return () => cancelAnimationFrame(frame)
   }, [])

@@ -1,10 +1,9 @@
 import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
 import type { CheckResult, CheckVerdict } from '../../shared/types.ts'
 import type { MessagesClient } from './model.ts'
-import { callModel, parseJsonObject } from './model.ts'
-import { supportsEffort } from './translate.ts'
+import { callModel, modelRequest, parseJsonObject } from './model.ts'
 
-export const CHECK_MAX_TOKENS = 300
+export const CHECK_ANSWER_TOKENS = 300
 
 export const CHECK_SCHEMA = {
   type: 'object',
@@ -38,22 +37,12 @@ export function buildCheckRequest(
   transcript: string,
   lang: LangCode,
 ) {
-  return {
-    model: modelId,
-    max_tokens: CHECK_MAX_TOKENS,
+  return modelRequest(modelId, {
     system: buildCheckSystemPrompt(lang),
-    messages: [
-      {
-        role: 'user',
-        content: JSON.stringify({ English: english, Transcript: transcript }),
-      },
-    ],
-    output_config: {
-      // Claude 4.5 models reject effort.
-      ...(supportsEffort(modelId) ? { effort: 'low' } : {}),
-      format: { type: 'json_schema', schema: CHECK_SCHEMA },
-    },
-  }
+    user: JSON.stringify({ English: english, Transcript: transcript }),
+    schema: CHECK_SCHEMA,
+    answerTokens: CHECK_ANSWER_TOKENS,
+  })
 }
 
 const VERDICTS = new Set<string>(['correct', 'close', 'off'])

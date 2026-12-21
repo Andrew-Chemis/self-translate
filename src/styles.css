@@ -444,13 +444,9 @@ rt {
   color: var(--muted);
   margin: 4px 0;
 }
-/* One line whatever the word, so a tap or playback never moves the controls under it. */
 .word-meaning {
   color: var(--muted);
   margin: 8px 0 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .word-meaning strong {
   color: var(--text);
@@ -1183,17 +1179,9 @@ table.costs td {
   justify-content: center;
   gap: 6px;
 }
-.seg-icon.pulsing {
-  animation: pulse 1.4s ease-in-out infinite;
-}
 .btn[aria-disabled='true'] {
   opacity: 0.5;
   cursor: progress;
-}
-@media (prefers-reduced-motion: reduce) {
-  .seg-icon.pulsing {
-    animation: none;
-  }
 }
 
 table.costs thead th {
@@ -1526,16 +1514,8 @@ table.costs tr.total td {
   min-width: 44px;
 }
 
-.check-result,
 .grade-row {
   scroll-margin-top: 12px;
-}
-.check-result h3 {
-  margin: 4px 0;
-}
-.check-result h3:focus-visible {
-  outline: 2px solid var(--brand);
-  outline-offset: 2px;
 }
 .not-heard {
   min-height: 1.5em;

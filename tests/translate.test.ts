@@ -5,13 +5,13 @@ import {
   TRANSLATION_SCHEMA,
   buildRequest,
   parseTranslation,
-  supportsEffort,
   usesRuntimeEndpoint,
   createBedrockClient,
   translate,
   type MessageLike,
   type MessagesClient,
 } from '../server/services/translate.ts'
+import { supportsEffort } from '../server/services/model.ts'
 
 const good = {
   natural: 'トイレはどこですか？',

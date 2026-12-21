@@ -1,4 +1,4 @@
-import type { Script } from '../lib/script.ts'
+import type { Script } from '../../shared/script.ts'
 import { Segmented } from './Segmented.tsx'
 
 /** How Japanese is written: as it is, in kana, or in romaji. */
