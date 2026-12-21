@@ -208,6 +208,8 @@ describe('the urgency order of due parts', () => {
       ReturnType<typeof part>,
       ReturnType<typeof part>,
     ]
+    const translation = { natural: 'あいう', literal: '', gloss: [gloss('あいう', 0)] }
+    await store.remember({ ...phrase, translation, getAudio: async () => '' })
     await store.saveReviews([a, b, c], [state(a.id, 0), state(b.id, 5), state(c.id, 2)], null)
     const due = await store.due('ja', t0, 2)
     expect(due.map((d) => d.part.surface)).toEqual(['い', 'う'])
@@ -323,5 +325,57 @@ describe('a typed drill', () => {
     const spoken = await rate(false)
     const typed = await rate(true)
     expect(typed && spoken && typed.stability < spoken.stability).toBe(true)
+  })
+})
+
+describe('the device deck', () => {
+  const sentence = (word: string) => ({
+    key: `own:${word}`,
+    lang: 'es' as const,
+    english: word,
+    translation: { natural: word, literal: word, gloss: [gloss(word, 0)] },
+    timings: null,
+    getAudio: async () => '',
+  })
+  const miss = (store: LearnStore, word: string) =>
+    recordFullAttempt(store, {
+      lang: 'es',
+      phraseKey: `own:${word}`,
+      translation: sentence(word).translation,
+      transcript: 'x',
+      matchPercent: 0,
+      typed: true,
+      now: t0,
+    })
+  const later = new Date(t0.getTime() + 86_400_000)
+
+  it('drops the progress of words no kept phrase holds', async () => {
+    const store = createLocalStore(memory())
+    await store.remember(sentence('uno'))
+    await miss(store, 'uno')
+    expect(await store.dueCount('es', later)).toBe(1)
+    for (let i = 0; i < 40; i++) await store.remember(sentence(`palabra${i}`))
+    expect(await store.states(['es:w:uno'])).toEqual(new Map())
+    expect(await store.due('es', later, 10)).toEqual([])
+  })
+
+  it('leaves a word with no phrase out of what is due, as the count does', async () => {
+    const store = createLocalStore(memory())
+    await miss(store, 'dos')
+    expect(await store.dueCount('es', later)).toBe(0)
+    expect(await store.due('es', later, 10)).toEqual([])
+  })
+
+  it('does not report a save that storage refused', async () => {
+    const full = {
+      getItem: () => null,
+      setItem: () => {
+        throw new Error('QuotaExceededError')
+      },
+    }
+    for (const store of [createLocalStore(full), createLocalStore(null)]) {
+      await expect(store.remember(sentence('tres'))).rejects.toThrow('could not be kept')
+      await expect(miss(store, 'tres')).rejects.toThrow('could not be kept')
+    }
   })
 })

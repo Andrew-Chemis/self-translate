@@ -15,7 +15,7 @@ import { chunkForms, type Script } from './script.ts'
  * (`moved`), only in the natural sentence (`missing`) or only in the learner's (`extra`). Null for
  * punctuation.
  */
-export type UnitStatus = 'kept' | 'moved' | 'missing' | 'extra' | null
+type UnitStatus = 'kept' | 'moved' | 'missing' | 'extra' | null
 
 /** One piece of a sentence: a run of Japanese words in one chunk, or a Spanish or Italian word. */
 export interface CompareUnit {
