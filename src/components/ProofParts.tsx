@@ -232,7 +232,7 @@ export function ProofResult({
         {saveState === 'failed' && 'Not saved. Your result is shown below.'}
       </p>
       <ProofLog lines={lines} scored={scored} words={words} lang={lang} />
-      <CheckNote />
+      <CheckNote source={typedProof ? 'typed' : 'voice'} />
     </div>
   )
 }

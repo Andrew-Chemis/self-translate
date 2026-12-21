@@ -63,7 +63,7 @@ describe('miss, drill, review and proof', () => {
     await e.page.getByRole('heading', { name: 'What the check heard' }).waitFor()
     await settle(e.page)
     const dockStatus = await e.page.locator('.dock .status-line').innerText()
-    assert.match(dockStatus, /Heard 7 of 8 words\. Not heard: と/)
+    assert.match(dockStatus, /Not heard: と\. Heard 7 of 8 words\./)
     assert.match(await e.page.locator('.not-heard').innerText(), /Not heard: と/)
     assert.equal(
       await e.page.evaluate(() => document.activeElement?.textContent),
@@ -92,7 +92,7 @@ describe('miss, drill, review and proof', () => {
     await e.page.locator('.drill textarea').fill('と')
     await e.page.getByRole('button', { name: 'Check the word' }).click()
     await e.page.getByRole('button', { name: 'I said it' }).click()
-    await e.page.getByText('Marked as said.').waitFor()
+    await e.page.getByText('Marked as said, from your own rating.').waitFor()
     const watched = await still()
     assert.deepEqual(watched.bad, [], 'typing and rating move no drill control')
     await shot(e, 'companion-drill')
@@ -150,7 +150,7 @@ describe('miss, drill, review and proof', () => {
       await f.page.getByRole('button', { name: 'Add: と' }).click()
       await f.page.getByRole('button', { name: 'Check the word' }).click()
       await f.page.getByRole('button', { name: 'Not yet' }).click()
-      await f.page.getByText('Marked not yet.').waitFor()
+      await f.page.getByText('Marked not yet, so it stays in your review.').waitFor()
       await controlsFit(f)
       await f.page.waitForFunction(
         (key) => JSON.parse(localStorage.getItem(key) ?? '{}').attempts?.length === 2,
@@ -219,7 +219,7 @@ describe('miss, drill, review and proof', () => {
         await e.page.locator('.drill textarea').fill('はじめまして')
         await e.page.getByRole('button', { name: 'Check the word' }).click()
         await e.page.getByRole('button', { name: 'I said it' }).click()
-        await e.page.getByText('Marked as said.').waitFor()
+        await e.page.getByText('Marked as said, from your own rating.').waitFor()
         await e.page.getByRole('button', { name: 'Next item' }).click()
       } else {
         await e.page.getByRole('button', { name: 'Next item' }).click()

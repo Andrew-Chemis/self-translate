@@ -98,8 +98,8 @@ function statusText(s: {
 function outcomeLine(match: MatchResult): string {
   const { heard, total } = countWords(match)
   const missed = notHeardWords(match.words)
-  const head = `Heard ${heard} of ${total} words.`
-  return missed.length > 0 ? `${head} Not heard: ${missed.join(' ')}` : head
+  const count = `Heard ${heard} of ${total} words.`
+  return missed.length > 0 ? `Not heard: ${missed.join(' ')}. ${count}` : count
 }
 
 export function AttemptRecorder({
@@ -389,10 +389,6 @@ export function AttemptRecorder({
           <h3 ref={resultHeading} tabIndex={-1}>
             What the check heard
           </h3>
-          <p>
-            Heard as: <strong lang={LANGUAGES[check.lang].bcp47}>{heard.heard || 'nothing'}</strong>
-          </p>
-          <WordMarks words={heard.match.words} lang={LANGUAGES[check.lang].bcp47} showMisses />
           <NotHeard
             key={drillKey}
             lang={check.lang}
@@ -409,7 +405,15 @@ export function AttemptRecorder({
               beforeRef.current = countWords(heard.match)
               setAfterDrill(true)
             }}
-          />
+          >
+            <CheckNote
+              count={`${countWords(heard.match).heard} of ${countWords(heard.match).total} words heard.`}
+            />
+          </NotHeard>
+          <p>
+            Heard as: <strong lang={LANGUAGES[check.lang].bcp47}>{heard.heard || 'nothing'}</strong>
+          </p>
+          <WordMarks words={heard.match.words} lang={LANGUAGES[check.lang].bcp47} showMisses />
           {heard.before && (
             <p>
               Before: {heard.before.heard} of {heard.before.total} words. Now:{' '}
@@ -418,7 +422,6 @@ export function AttemptRecorder({
           )}
           <p className="muted small saved-note">{saved}</p>
           {afterDrill && <p>Now record the whole phrase again.</p>}
-          <CheckNote />
         </div>
       )}
     </div>
