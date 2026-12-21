@@ -293,8 +293,8 @@ export function Speak({
           value={direction}
           onSelect={setDirection}
           options={[
-            { value: 'english', label: 'From English' },
-            { value: 'target', label: `From ${lang.label}` },
+            { value: 'english', label: 'Say it in English' },
+            { value: 'target', label: `Try it in ${lang.label}` },
           ]}
         />
       )}

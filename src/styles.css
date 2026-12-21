@@ -1778,7 +1778,7 @@ table.costs tr.total td {
   line-height: 16px;
 }
 
-/* The direction switch at the top of Speak, and the screens of the From <Language> direction. */
+/* The direction switch at the top of Speak, and the screens of the target-language direction. */
 .direction {
   display: flex;
   width: 100%;
@@ -1786,6 +1786,14 @@ table.costs tr.total td {
 }
 .direction .seg {
   flex: 1;
+}
+@media (max-width: 360px) {
+  /* Text spacing at 320 px does not fit on one line, so it wraps instead of clipping. */
+  .direction .seg {
+    padding-block: 4px;
+    white-space: normal;
+    line-height: 1.3;
+  }
 }
 .panel-row {
   display: flex;

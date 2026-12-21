@@ -63,7 +63,7 @@ describe('the direction switch', () => {
       await e.page.locator('.example-target:not(:empty)').first().waitFor()
       const box = await e.rect('.direction')
       const half = await e.rect('.direction .seg', 1)
-      await e.page.getByRole('radio', { name: 'From Japanese' }).click()
+      await e.page.getByRole('radio', { name: 'Try it in Japanese' }).click()
       await e.page.getByRole('button', { name: 'Speak Japanese' }).waitFor()
       await shot(e, 'target-speak-idle')
       assert.deepEqual(await e.rect('.direction'), box)
@@ -74,6 +74,11 @@ describe('the direction switch', () => {
         true,
       )
       assert.deepEqual(await wrappedButtons(e.page), [])
+      for (const nth of [1, 2, 0]) {
+        await e.page.locator('.lang-toggle [role=radio]').nth(nth).click()
+        assert.deepEqual(await wrappedButtons(e.page), [], `language ${nth}`)
+        assert.equal((await e.rect('.direction')).h, box.h, `language ${nth}`)
+      }
       await e.go('/')
       await e.page.getByRole('button', { name: 'Speak Japanese' }).waitFor()
       await e.page
@@ -85,7 +90,7 @@ describe('the direction switch', () => {
         await e.page.locator('.practice textarea').getAttribute('placeholder'),
         'Or type it in Italian',
       )
-      await e.page.getByRole('radio', { name: 'From English' }).click()
+      await e.page.getByRole('radio', { name: 'Say it in English' }).click()
       await e.page.getByRole('button', { name: 'Translate to Italian' }).waitFor()
     } finally {
       await e.close()

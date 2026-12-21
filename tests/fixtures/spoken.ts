@@ -1,4 +1,4 @@
-// The From <Language> direction: what the learner says (the "Water, please." entry of the lexicon)
+// The target-language direction: what the learner says (the "Water, please." entry of the lexicon)
 // and the sentence for what they meant, which is not a sample phrase and so is kept here.
 import type { LangCode } from '../../shared/languages.ts'
 import type { Meaning, PhraseResult, Translation } from '../../shared/types.ts'

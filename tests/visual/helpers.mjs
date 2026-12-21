@@ -29,14 +29,14 @@ export async function openExample(e, index = 0) {
   await settle(e.page) // the scroll to the top of the card settles
 }
 
-/** Opens Speak in the From <Language> direction. */
+/** Opens Speak in the Try it in <Language> direction. */
 export async function openTarget(e, language = 'Japanese') {
   await e.go('/')
   // A signed-in learner with something due is taken to Today unless they have moved.
   await e.page.getByRole('button', { name: 'Speak', exact: true }).click()
   if (language !== 'Japanese')
     await e.page.getByRole('radio', { name: language, exact: true }).click()
-  await e.page.getByRole('radio', { name: `From ${language}` }).click()
+  await e.page.getByRole('radio', { name: `Try it in ${language}` }).click()
   await e.page.getByRole('button', { name: `Speak ${language}` }).waitFor()
 }
 

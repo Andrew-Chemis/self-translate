@@ -27,12 +27,13 @@ has three views: a natural translation, a literal version that keeps the target
 language's word order in English, and a word-by-word list with kana and romaji for
 Japanese. Play the audio at normal speed or slowly. You can type instead of speaking.
 
-**Or start in their language.** Switch Speak to "From Japanese" (or Spanish, or Italian) and
-say what you can, with no prompt. The app shows what the speech check heard and what it means in
-English, and asks whether that is what you meant. Yes keeps it as a phrase. No asks for the
-English you had in mind, then sets your sentence beside one that says it, with the missing words
-marked and sent to Today. The meaning is a machine translation of the words heard, never a
-judgement of how they sounded.
+**Or start in their language.** Switch Speak to "Try it in Japanese" (or Spanish, or Italian)
+and say what you can, with no prompt. The app shows what the speech check heard and what it means
+in English, and asks whether that is what you meant. Yes is about meaning: it keeps a natural way
+to say it, and shows your sentence beside that one when they differ. No asks for the English you
+had in mind, then sets your sentence beside one that says it. Missing words are marked and sent to
+Today, and words in another order are marked as that. The meaning is a machine translation of the
+words heard, never a judgement of how they sounded.
 
 **Build it up by ear.** This is the part we have not seen elsewhere. Each word in the
 list is tied to its moment in the audio, so tapping a word plays just that word, and the
@@ -58,7 +59,7 @@ and offers one next step: drill the first sound not heard, or build up from wher
 stopped. What you missed comes back on the Today tab, where a short daily session reviews
 the parts you keep missing, with a streak that counts days, not volume. Once a week, a proof
 is a short conversation with an AI partner who uses your own phrases; it counts how many of
-your own phrases you used, not whether each reply fits the question, and saves that count so you
+your own words you used, not whether each reply fits the question, and saves that count so you
 can compare it with the last one. Without a
 microphone the same loop works by typing, typing romaji or tapping pieces into a word bank.
 
@@ -77,8 +78,9 @@ There is no pronunciation grade. We show what a speech engine heard, and Say it 
 whether your sentence means the same, not how it sounds; a number from a machine would claim
 more than it knows. It does not clone your voice. It never stores a recording: speech is
 streamed for transcription and dropped. What is kept is words, review dates and proof
-counts: on this device for a visitor, in the account for a learner. Saved sentences are private to the account that made them. It translates from
-English only. Every result says it is machine translation and not checked by a person.
+counts: on this device for a visitor, in the account for a learner. Saved sentences are private to the account that made them. It is for English speakers: you start
+from an English sentence, or try one in Japanese, Spanish or Italian and read what it means in
+English. Every result says it is machine translation and not checked by a person.
 There are no ads, no trackers and no native app to install.
 
 ## Pricing
@@ -129,7 +131,8 @@ whole account from the Account page.
 **Why is there a daily limit?** Each sentence costs a little to translate and speak, and
 sign-up is open to everyone. Limits reset at midnight UTC.
 
-**Which languages?** Japanese, Spanish and Italian, from English.
+**Which languages?** Japanese, Spanish and Italian, for English speakers. Start from an English
+sentence, or try one in any of the three and read it back in English.
 
 ## Internal FAQ
 
@@ -180,6 +183,6 @@ will tap can run out of budget after cold starts; and the weekly keep-alive leav
 margin against the Basic plan's 7-day pause. The video and article need real cost
 numbers, which need a week of real use.
 
-**What is out of scope?** Native apps and store listings, pronunciation scoring, source
-languages other than English, voice cloning, payments, data export, and a fourth target
+**What is out of scope?** Native apps and store listings, pronunciation scoring, learners
+whose own language is not English, voice cloning, payments, data export, and a fourth target
 language before the judging window closes on 2027-02-12.
