@@ -21,7 +21,15 @@ import { readProofInput } from './routes/proof.ts'
 import { utcDay } from './time.ts'
 import { API_CSP, SECURITY_HEADERS } from '../shared/securityHeaders.ts'
 import { SAMPLE_PHRASES } from '../shared/phrases.ts'
-import { isLangCode, LANGUAGES, MAX_ENGLISH_CHARS, type LangCode } from '../shared/languages.ts'
+import {
+  isLangCode,
+  LANGUAGES,
+  MAX_ENGLISH_CHARS,
+  MAX_GLOSS_ENTRIES,
+  MAX_LITERAL_CHARS,
+  MAX_NATURAL_CHARS,
+  type LangCode,
+} from '../shared/languages.ts'
 import { parseGlossEntries } from './services/translate.ts'
 import type { ProofTurnInput, ProofTurnResult } from '../shared/proof.ts'
 import type {
@@ -57,8 +65,6 @@ declare const BUILD_COMMIT: string | undefined
 const COMMIT = typeof BUILD_COMMIT === 'string' ? BUILD_COMMIT : 'dev'
 
 const MAX_TRANSCRIPT_CHARS = 600
-const MAX_NATURAL_CHARS = 600
-const MAX_GLOSS_ENTRIES = 100
 
 function readGloss(value: unknown): GlossEntry[] | null {
   if (!Array.isArray(value) || value.length > MAX_GLOSS_ENTRIES) return null
@@ -294,7 +300,7 @@ export function createApp(deps: AppDeps): Hono {
       english.length > MAX_ENGLISH_CHARS ||
       !natural ||
       natural.length > MAX_NATURAL_CHARS ||
-      literal.length > 2 * MAX_NATURAL_CHARS ||
+      literal.length > MAX_LITERAL_CHARS ||
       !gloss ||
       !isLangCode(body.targetLang)
     ) {

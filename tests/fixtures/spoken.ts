@@ -9,7 +9,8 @@ export const MEANT_ENGLISH = 'Water, please, with no ice.'
 
 export function meaningFixture(lang: LangCode): Meaning {
   const { natural, literal, gloss: entries } = LEX[HEARD_ENGLISH]![lang]
-  return { understood: true, english: HEARD_ENGLISH, natural, literal, gloss: entries }
+  const said = { natural, literal, gloss: entries }
+  return { understood: true, english: HEARD_ENGLISH, ...said, corrected: said }
 }
 
 type Row = [word: string, meaning: string, chunk: number, reading?: string, romaji?: string]

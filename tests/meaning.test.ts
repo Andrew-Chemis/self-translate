@@ -23,6 +23,11 @@ const answer = (word: string, extra: object = {}) =>
     natural: word,
     literal: 'water please',
     gloss: [gloss(word, 0, { meaning: 'water' })],
+    corrected: {
+      natural: word,
+      literal: 'water please',
+      gloss: [gloss(word, 0, { meaning: 'water' })],
+    },
     ...extra,
   })
 
@@ -81,6 +86,7 @@ describe('what something said in the target language means', () => {
         english: 'Water, please.',
         natural: said[lang].word,
         gloss: [{ word: said[lang].word, chunk: 0 }],
+        corrected: { natural: said[lang].word },
       })
       expect(speak).not.toHaveBeenCalled()
       expect(await usage.usedToday(null, 'sentence')).toBe(1)
@@ -93,6 +99,24 @@ describe('what something said in the target language means', () => {
       const res = await post({ heard: 'zzz', targetLang: 'ja' })
       expect(await res.json()).toEqual({ understood: false })
     }
+  })
+
+  it.each([
+    ['natural', { natural: '水'.repeat(601) }],
+    ['literal', { literal: 'a'.repeat(1201) }],
+    ['gloss', { gloss: Array.from({ length: 101 }, () => gloss('水', 0)) }],
+    [
+      'corrected',
+      { corrected: { natural: '水'.repeat(601), literal: '', gloss: [gloss('水', 0)] } },
+    ],
+    ['missing correction', { corrected: undefined }],
+  ])('rejects an answer /api/speech could not speak: %s', async (_name, extra) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const { post, create } = setup(text(answer('水', extra)))
+    const res = await post({ heard: '水', targetLang: 'ja' })
+    expect(res.status).toBe(502)
+    expect(create).toHaveBeenCalledTimes(2)
   })
 
   it('stops at the anonymous cap', async () => {
