@@ -110,6 +110,21 @@ do $$ begin
   if (select reps from public.learner_parts where part_id = 'ja:w:コーヒー') <> 2 then raise exception 'state not updated'; end if;
 end $$;
 
+-- A batch that still holds a word of a deleted phrase saves the rest.
+insert into public.phrases (target_lang, english, natural_text, literal_text, gloss, voice_id, audio_mp3)
+  values ('es', 'Bye', 'Adiós', 'bye', '[]', 'Lucia', 'AAAA');
+select public.register_phrase_parts(
+  (select id from public.phrases where natural_text = 'Adiós'),
+  '[{"id":"es:w:adiós","lang":"es","kind":"word","surface":"adiós","position":0}]'::jsonb);
+select public.save_part_states('[{"part_id":"es:w:adiós","stability":1,"difficulty":4,"due_at":"2026-12-20T00:00:00Z","reps":1,"lapses":0,"state":1,"learning_steps":0,"scheduled_days":1,"last_review_at":null}]'::jsonb);
+delete from public.phrases where natural_text = 'Adiós';
+select public.save_part_states('[{"part_id":"es:w:adiós","stability":1,"difficulty":4,"due_at":"2026-12-20T00:00:00Z","reps":5,"lapses":0,"state":1,"learning_steps":0,"scheduled_days":1,"last_review_at":null},
+  {"part_id":"ja:s:こ","stability":1,"difficulty":4,"due_at":"2026-12-20T00:00:00Z","reps":7,"lapses":0,"state":1,"learning_steps":0,"scheduled_days":1,"last_review_at":null}]'::jsonb);
+do $$ begin
+  if (select reps from public.learner_parts where part_id = 'ja:s:こ') <> 7 then raise exception 'the rest of the batch was not saved'; end if;
+end $$;
+delete from public.learner_parts where part_id = 'es:w:adiós';
+
 -- The direct PostgREST-style upsert that the grant refuses stays refused.
 do $$ begin
   begin
