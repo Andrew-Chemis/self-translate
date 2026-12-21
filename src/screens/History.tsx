@@ -195,18 +195,18 @@ function useHistoryList(lang: LangCode) {
 
   // The filters change what the database returns, so a change starts the list over.
   useEffect(() => {
-    let current = true
-    listId.current += 1
+    const id = ++listId.current
+    const current = () => id === listId.current
     listPhrases({ offset: 0, practiceAgainOnly, lang })
       .then((page) => {
-        if (!current) return
+        if (!current()) return
         setError('')
         setRows(page.rows)
         setHasMore(page.hasMore)
       })
-      .catch((err: unknown) => current && setError((err as Error).message))
+      .catch((err: unknown) => current() && setError((err as Error).message))
     return () => {
-      current = false
+      listId.current += 1
     }
   }, [practiceAgainOnly, lang])
 
@@ -223,7 +223,7 @@ function useHistoryList(lang: LangCode) {
         })
         setHasMore(page.hasMore)
       })
-      .catch((err: unknown) => setError((err as Error).message))
+      .catch((err: unknown) => id === listId.current && setError((err as Error).message))
       .finally(() => setLoadingMore(false))
   }
 

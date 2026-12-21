@@ -384,22 +384,20 @@ function Graded({
           count={`${heardCount} of ${totalCount} words ${SOURCE_VERB[source]}.`}
         />
       </NotHeard>
-      {(check || !meaningRepeatsGrade) && (
-        <dl className="kv">
-          {!meaningRepeatsGrade && (
-            <>
-              <dt>Meaning</dt>
-              <dd>{check ? MEANING_TEXT[check.verdict] : 'not checked'}</dd>
-            </>
-          )}
-          {check && (
-            <>
-              <dt>{source === 'voice' ? 'Meaning we heard' : 'Meaning we read'}</dt>
-              <dd lang="en">{check.back_translation}</dd>
-            </>
-          )}
-        </dl>
-      )}
+      <dl className="kv">
+        {!meaningRepeatsGrade && (
+          <>
+            <dt>Meaning</dt>
+            <dd>{check ? MEANING_TEXT[check.verdict] : 'not checked'}</dd>
+          </>
+        )}
+        {check && (
+          <>
+            <dt>{source === 'voice' ? 'Meaning we heard' : 'Meaning we read'}</dt>
+            <dd lang="en">{check.back_translation}</dd>
+          </>
+        )}
+      </dl>
       {check?.note && <p className="muted small">{check.note}</p>}
       <WordMarks
         words={match.words}

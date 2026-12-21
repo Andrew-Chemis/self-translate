@@ -148,7 +148,20 @@ do $$ begin
   exception when raise_exception then null;
   end;
 end $$;
+-- Progress on a word that is only in another learner's phrase is refused.
+do $$ begin
+  begin
+    insert into public.learner_parts (part_id, due_at) values ('ja:w:コーヒー', now());
+    raise exception 'another learner''s word accepted';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
 -- u2's own state rows do not touch u1's.
+insert into public.phrases (target_lang, english, natural_text, literal_text, gloss, voice_id, audio_mp3)
+  values ('ja', 'Coffee', 'コーヒー', 'coffee', '[]', 'Kazuha', 'AAAA');
+select public.register_phrase_parts(
+  (select id from public.phrases),
+  '[{"id":"ja:w:コーヒー","lang":"ja","kind":"word","surface":"コーヒー","position":0}]'::jsonb);
 select public.save_part_states('[{"part_id":"ja:w:コーヒー","stability":9,"difficulty":1,"due_at":"2027-01-01T00:00:00Z","reps":9,"lapses":0,"state":2,"learning_steps":0,"scheduled_days":9,"last_review_at":null}]'::jsonb);
 select public.save_daily_session('2026-12-19', 1, 1, 1, true);
 select pg_temp.as_user('u1');

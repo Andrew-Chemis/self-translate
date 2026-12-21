@@ -246,7 +246,9 @@ export function Speak({
     </section>
   )
 
-  const progress = (
+  const idleStatus = anonymous ? (
+    `No account. Up to ${MAX_RECORD_SECONDS} seconds, or type below.`
+  ) : (
     <Suspense fallback={null}>
       <ProgressLine key={targetLang} lang={targetLang} onToday={onToday} />
     </Suspense>
@@ -259,7 +261,7 @@ export function Speak({
           key={targetLang}
           targetLang={targetLang}
           anonymous={anonymous}
-          progress={progress}
+          idleStatus={idleStatus}
           onSignUp={onSignUp}
           onOpen={setResultOpen}
         />
@@ -276,9 +278,7 @@ export function Speak({
             <p className="speak-line">Say it in English. Hear it, then learn to say it.</p>
           </>
         }
-        idleStatus={
-          anonymous ? `No account. Up to ${MAX_RECORD_SECONDS} seconds, or type below.` : progress
-        }
+        idleStatus={idleStatus}
         statusClass={anonymous ? 'start' : 'start tall'}
         below={samples}
       />

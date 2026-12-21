@@ -25,6 +25,7 @@ import type { DeckPhrase, ProofRecord } from '../lib/learnTypes.ts'
 import { NO_SPEECH_MESSAGE, transcriptOutcome } from '../lib/phrases.ts'
 import { RecorderError } from '../lib/recorder.ts'
 import { usePrefs } from '../lib/prefs.tsx'
+import { useAlive } from '../lib/useAlive.ts'
 import { useTranscribe } from '../lib/useTranscribe.ts'
 import {
   PartnerLine,
@@ -124,7 +125,7 @@ export function ProofRun({
   const [result, setResult] = useState<ProofRecord | null>(null)
   const [saveState, setSaveState] = useState<SaveState>('saving')
   const audioRef = useRef<PhraseAudio | null>(null)
-  const open = useRef(true)
+  const open = useAlive()
   const heading = useRef<HTMLHeadingElement | null>(null)
   const {
     phase: rec,
@@ -140,7 +141,6 @@ export function ProofRun({
 
   useEffect(() => {
     let live = true
-    open.current = true
     void (async () => {
       const [found, proofs] = await Promise.all([
         store.recentPhrases(lang, 6).catch(() => []),
@@ -163,7 +163,6 @@ export function ProofRun({
     })()
     return () => {
       live = false
-      open.current = false
       audioRef.current?.dispose()
     }
   }, [store, lang])

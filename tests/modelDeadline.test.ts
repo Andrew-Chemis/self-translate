@@ -4,6 +4,7 @@ import {
   canRetryParse,
   FUNCTION_LIMIT_MS,
   MODEL_TIMEOUT_MS,
+  modelRequest,
   sdkRetriesFor,
   SPEECH_BUDGET_MS,
   type MessagesClient,
@@ -29,7 +30,7 @@ function slowClient(takesMs: number) {
 
 const call = (deadline = Date.now() + FUNCTION_LIMIT_MS) => ({
   scope: 'translate' as const,
-  request: {},
+  request: modelRequest('m', { system: '', user: '', schema: {}, answerTokens: 1 }),
   parse: (t: string): string => {
     JSON.parse(t)
     return t
@@ -85,5 +86,11 @@ describe('model deadline', () => {
       'bad',
     )
     expect(seen[0]).toEqual({ timeout: MODEL_TIMEOUT_MS, maxRetries: 0 })
+  })
+
+  it('gives a call without speech its own time, inside the function limit', async () => {
+    const { client, seen } = slowClient(14_000)
+    await expect(callModel(client, { ...call(), timeoutMs: 50_000 })).rejects.toThrow('bad')
+    expect(seen.map((o) => o?.timeout)).toEqual([50_000, FUNCTION_LIMIT_MS - 14_000])
   })
 })

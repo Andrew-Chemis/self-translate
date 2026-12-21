@@ -81,10 +81,12 @@ export interface MessageLike {
 interface ModelCall<T> {
   /** Log prefix and the stem of the error code. */
   scope: 'translate' | 'check' | 'proof'
-  request: Record<string, unknown>
+  request: ReturnType<typeof modelRequest>
   parse(text: string): T
   /** Parse failures are retried until this many attempts have been made. */
   attempts: number
+  /** Time for one request; defaults to what leaves room for the speech that follows. */
+  timeoutMs?: number
   /** Epoch ms by which the whole function must finish; defaults to the limit from now. */
   deadline?: number
   /** User-facing text for each failure. */
@@ -108,7 +110,10 @@ export async function callModel<T>(client: MessagesClient, call: ModelCall<T>): 
     try {
       // oxlint-disable-next-line eslint/no-await-in-loop -- a retry must wait for the failed attempt
       message = await client.messages.create(call.request, {
-        timeout: MODEL_TIMEOUT_MS,
+        timeout: Math.min(
+          call.timeoutMs ?? MODEL_TIMEOUT_MS,
+          Math.max(1000, deadline - Date.now()),
+        ),
         maxRetries: sdkRetriesFor(deadline - Date.now()),
       })
     } catch (err) {

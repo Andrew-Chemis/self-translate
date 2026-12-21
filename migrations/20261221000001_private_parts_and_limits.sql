@@ -13,6 +13,19 @@ create policy "parts_select_own" on public.parts
     )
   );
 
+-- A learner keeps progress only on words of their own phrases. Without this, whether an insert is
+-- accepted would tell them which words other learners have saved.
+drop policy "learner_parts_insert_own" on public.learner_parts;
+create policy "learner_parts_insert_own" on public.learner_parts
+  for insert to authenticated with check (
+    (select auth.uid()) = owner_id
+    and exists (
+      select 1 from public.phrase_parts f
+      join public.phrases p on p.id = f.phrase_id
+      where f.part_id = learner_parts.part_id and p.owner_id = (select auth.uid())
+    )
+  );
+
 -- Covers the foreign key and the check in prune_parts.
 create index learner_parts_part_idx on public.learner_parts (part_id);
 
@@ -28,6 +41,9 @@ begin
     where p.id = g.part_id
       and not exists (select 1 from public.learner_parts l where l.part_id = p.id)
       and not exists (select 1 from public.phrase_parts f where f.part_id = p.id);
+  return null;
+exception when foreign_key_violation then
+  -- Another learner has just taken up one of these words, so they stay.
   return null;
 end;
 $$;
@@ -100,11 +116,18 @@ grant insert (target_lang, english, natural_text, literal_text, gloss, timings, 
 alter table public.phrases
   add constraint phrases_voice_id_len check (char_length(voice_id) <= 40) not valid;
 
+-- The server accepts a literal of up to 1200 characters.
+alter table public.phrases drop constraint phrases_literal_text_len;
+alter table public.phrases
+  add constraint phrases_literal_text_len check (char_length(literal_text) <= 1200) not valid;
+
 create function public.limit_saved_phrases() returns trigger
   language plpgsql
   set search_path = ''
   as $$
 begin
+  -- One insert at a time for a learner, so parallel requests cannot each count the same rows.
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('phrases:' || new.owner_id, 0));
   if (select count(*) from public.phrases where owner_id = new.owner_id) >= 300 then
     raise exception 'history is full' using errcode = 'check_violation';
   end if;

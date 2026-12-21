@@ -287,7 +287,9 @@ describe('POST /api/transcribe-url', () => {
   it('still records an answer to check once the sentences are used up, but not English', async () => {
     const { app } = setup()
     expect((await post(app, '/api/phrases', { english: 'Hi', targetLang: 'ja' })).status).toBe(200)
-    expect((await post(app, '/api/transcribe-url', {})).status).toBe(429)
+    expect((await post(app, '/api/transcribe-url', { sentence: true })).status).toBe(429)
+    const target = { language: 'ja-JP', sentence: true }
+    expect((await post(app, '/api/transcribe-url', target)).status).toBe(429)
     expect((await post(app, '/api/transcribe-url', { language: 'ja-JP' })).status).toBe(200)
   })
 
@@ -355,7 +357,7 @@ describe('POST /api/transcribe-url', () => {
   it('refuses once the caller is already over their sentence cap', async () => {
     const { app } = setup()
     await post(app, '/api/phrases', { english: 'Hi', targetLang: 'ja' })
-    const res = await post(app, '/api/transcribe-url', {})
+    const res = await post(app, '/api/transcribe-url', { sentence: true })
     expect(res.status).toBe(429)
   })
 

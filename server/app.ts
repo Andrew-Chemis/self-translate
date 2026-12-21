@@ -207,9 +207,9 @@ export function createApp(deps: AppDeps): Hono {
       throw new ApiError('bad_request', 400, 'Unsupported recognition language.')
     }
     const { owner } = await identify(c)
-    // An English recording is only for translating, so it is pointless with no sentence left. The
-    // learner's own language is recorded for checks, which have their own caps.
-    if (language === DEFAULT_TRANSCRIBE_LANGUAGE) {
+    // A recording made to be translated is pointless with no sentence left; one made for a check
+    // has the check's own caps.
+    if (body.sentence === true) {
       await charge(
         deps.usage,
         { owner, caps: deps.config.caps, kind: 'sentence' },

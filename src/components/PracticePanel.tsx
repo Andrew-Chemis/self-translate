@@ -119,7 +119,7 @@ function recordAriaLabel(phase: TranscribePhase, targetLang: LangCode): string |
   return `Speak: record a sentence to translate into ${LANGUAGES[targetLang].label}`
 }
 
-function recordStatus(
+export function recordStatus(
   phase: TranscribePhase,
   secondsLeft: number,
   idle: React.ReactNode,
@@ -158,7 +158,7 @@ export function PracticePanel({
     secondsLeft,
     start: record,
     stop: stopRecording,
-  } = useTranscribe({ anonymous })
+  } = useTranscribe({ anonymous, forSentence: true })
   const [failure, setFailure] = useState<{ message: string; code: string } | null>(null)
   const [transcriptTick, setTranscriptTick] = useState(0)
   // The finished transcript, announced once; partial text is not read out as it changes.
