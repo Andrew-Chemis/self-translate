@@ -5,6 +5,7 @@ import { SAMPLE_PHRASES } from '../../shared/phrases.ts'
 import { exceptionFrame, transcriptFrame } from '../fixtures/frames.ts'
 import { MP3, build, phraseResult } from '../fixtures/phrases.ts'
 import { partnerLine } from '../fixtures/proof.ts'
+import { MEANT_ENGLISH, meaningFixture, meantResult } from '../fixtures/spoken.ts'
 import { costsFixture, usageFixture } from '../fixtures/summaries.ts'
 import { chromium } from './playwright.mjs'
 
@@ -178,6 +179,10 @@ export async function makeEnv({
     },
     phrasesError: null,
     phrasesCalls: [],
+    // What /api/phrases answers for something said in the target language; `meaning` overrides it.
+    heardCalls: [],
+    meaning: null,
+    speechCalls: [],
     exampleCalls: [],
     previewCalls: [],
     previewsError: false,
@@ -294,6 +299,15 @@ export async function makeEnv({
   })
   await page.route('**/api/phrases', async (r) => {
     const b = r.request().postDataJSON()
+    if (b.heard !== undefined) {
+      state.heardCalls.push(b)
+      if (state.phrasesDelay) await sleep(state.phrasesDelay)
+      if (state.phrasesError) {
+        const [s, m, c] = state.phrasesError
+        return json(r, apiError(c, m), s)
+      }
+      return json(r, state.meaning ?? meaningFixture(b.targetLang))
+    }
     state.lastPhrasesBody = b
     state.phrasesCalls.push(b.targetLang)
     if (state.phrasesDelay) await sleep(state.phrasesDelay)
@@ -301,10 +315,11 @@ export async function makeEnv({
       const [s, m, c] = state.phrasesError
       return json(r, apiError(c, m), s)
     }
-    const res = phraseResult(b.english, b.targetLang, {
-      saved: state.signedIn,
-      id: state.signedIn ? 'p5' : null,
-    })
+    const saved = { saved: state.signedIn, id: state.signedIn ? 'p5' : null }
+    const res =
+      b.english === MEANT_ENGLISH
+        ? meantResult(b.targetLang, saved)
+        : phraseResult(b.english, b.targetLang, saved)
     if (state.phrasesAudioFailed)
       Object.assign(res, {
         audio_mp3: '',
@@ -320,7 +335,10 @@ export async function makeEnv({
     if (state.speechDelay) await sleep(state.speechDelay)
     if (state.speechFail)
       return json(r, apiError('speech_failed', 'The audio could not be made. Try again.'), 502)
-    json(r, phraseResult(b.english, b.targetLang))
+    state.speechCalls.push(b)
+    const id = 'a1b2c3d4-0000-4000-8000-a1b2c3d4e5f6'
+    const saved = state.signedIn ? { saved: true, id } : {}
+    json(r, phraseResult(b.english, b.targetLang, saved))
   })
   await page.route('**/api/check', async (r) => {
     state.checkCalls++

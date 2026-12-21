@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { partsOfPhrase } from '../../shared/parts.ts'
 import { weekStart as weekStartOf } from '../../shared/proof.ts'
 import { build } from '../fixtures/phrases.ts'
+import { MEANT_ENGLISH } from '../fixtures/spoken.ts'
 import { launch, makeEnv, settle } from './mocks.mjs'
 
 /** Screenshots go to an ignored folder; the geometric assertions are the gate. */
@@ -26,6 +27,37 @@ export async function openExample(e, index = 0) {
   await e.page.locator('.example-btn').nth(index).click()
   await e.page.waitForSelector('.phrase .result .playbar')
   await settle(e.page) // the scroll to the top of the card settles
+}
+
+/** Opens Speak in the From <Language> direction. */
+export async function openTarget(e, language = 'Japanese') {
+  await e.go('/')
+  // A signed-in learner with something due is taken to Today unless they have moved.
+  await e.page.getByRole('button', { name: 'Speak', exact: true }).click()
+  if (language !== 'Japanese')
+    await e.page.getByRole('radio', { name: language, exact: true }).click()
+  await e.page.getByRole('radio', { name: `From ${language}` }).click()
+  await e.page.getByRole('button', { name: `Speak ${language}` }).waitFor()
+}
+
+/** Types a sentence in the target language and waits for the confirm screen. */
+export async function openConfirm(e, language = 'Japanese', text = '水をください') {
+  await openTarget(e, language)
+  await e.page.locator('.practice textarea').fill(text)
+  await e.page.getByRole('button', { name: 'Show the meaning' }).click()
+  await e.page.getByText('Is that what you meant to say?').waitFor()
+  await settle(e.page)
+}
+
+/** Answers No, says what was meant and waits for the comparison and the card. */
+export async function openCompare(e, language = 'Japanese', text = '水をください') {
+  await openConfirm(e, language, text)
+  await e.page.getByRole('button', { name: 'No, I meant something else' }).click()
+  await e.page.getByLabel('What did you mean? (in English)').fill(MEANT_ENGLISH)
+  await e.page.getByRole('button', { name: 'Show me how to say it' }).click()
+  await e.page.waitForSelector('.compare')
+  await e.page.waitForSelector('.phrase .result')
+  await settle(e.page)
 }
 
 /** The things that must not move while a sentence plays or Build up runs. */

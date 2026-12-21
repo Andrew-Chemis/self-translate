@@ -1,8 +1,8 @@
 import { partsOfPhrase, type Part } from '../../shared/parts.ts'
 import type { LangCode } from '../../shared/languages.ts'
 import type { Timings, Translation } from '../../shared/types.ts'
-import { getExample } from './api.ts'
-import { LEARN_KEY } from './learnKey.ts'
+import { getExample, retryAudio } from './api.ts'
+import { LEARN_KEY, OWN_KEY_PREFIX } from './learnKey.ts'
 import { byUrgency, type PartState } from './fsrs.ts'
 import type {
   AttemptRecord,
@@ -53,10 +53,15 @@ function defaultStorage(): Storage2 | null {
   }
 }
 
-const deckPhrase = (p: StoredPhrase): DeckPhrase => ({
-  ...p,
-  getAudio: async () => (await getExample(p.key, p.lang)).audio_mp3,
-})
+/** No audio is stored for the visitor's own sentences, so playing one makes it again, for one sentence slot. */
+async function deckAudio(p: StoredPhrase): Promise<string> {
+  if (!p.key.startsWith(OWN_KEY_PREFIX)) return (await getExample(p.key, p.lang)).audio_mp3
+  const { natural, literal, gloss } = p.translation
+  const spoken = { english: p.english, natural, literal, gloss, target_lang: p.lang }
+  return (await retryAudio(spoken, { anonymous: true })).audio_mp3
+}
+
+const deckPhrase = (p: StoredPhrase): DeckPhrase => ({ ...p, getAudio: () => deckAudio(p) })
 
 /** The anonymous learner's progress, kept in one localStorage entry on this device. */
 export function createLocalStore(storage: Storage2 | null = defaultStorage()): LearnStore {

@@ -1777,3 +1777,117 @@ table.costs tr.total td {
 .practice .field > span.counter {
   line-height: 16px;
 }
+
+/* The direction switch at the top of Speak, and the screens of the From <Language> direction. */
+.direction {
+  display: flex;
+  width: 100%;
+  margin-top: 2px;
+}
+.direction .seg {
+  flex: 1;
+}
+.panel-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+}
+.panel-label {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.stage .heard-target {
+  margin: 4px 0 0;
+}
+.means {
+  margin: 16px 0 0;
+}
+.meaning {
+  margin: 2px 0 8px;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 28px;
+}
+.heard-note {
+  margin: 12px 0 0;
+}
+.question {
+  margin: 24px 0 12px;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 28px;
+}
+.answers {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.answers .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 56px;
+  min-width: 0;
+  padding: 4px 8px;
+  white-space: normal;
+  line-height: 20px;
+}
+.status-line.after-answers {
+  min-height: 3em;
+  margin-top: 8px;
+  white-space: normal;
+  text-align: center;
+  text-wrap: balance;
+}
+.meant textarea {
+  display: block;
+  height: 72px;
+  resize: none;
+}
+.meant .field {
+  margin: 4px 0 8px;
+}
+.compare {
+  margin-top: 16px;
+  padding: 12px 16px;
+  scroll-margin-bottom: calc(var(--nav-h) + var(--dock-h, 0px));
+}
+.cmp-row + .cmp-row {
+  border-top: 1px solid var(--border);
+  margin-top: 8px;
+  padding-top: 8px;
+}
+.compare .heard-words {
+  margin: 4px 0 0;
+  line-height: 2.1;
+}
+.word-missing {
+  display: inline-block;
+  padding: 0 6px;
+  margin-right: 4px;
+  border-radius: var(--radius-s);
+  line-height: 1.9;
+  color: var(--compare);
+  background: color-mix(in srgb, var(--compare) 8%, transparent);
+  text-decoration: underline dashed 2px;
+  text-underline-offset: 5px;
+}
+.cmp-legend {
+  margin: 8px 0 0;
+}
+.cmp-legend i {
+  display: inline-block;
+  width: 18px;
+  border-bottom: 2px solid var(--ok);
+}
+.cmp-legend i.dashed {
+  border-bottom: 2px dashed var(--compare);
+}
+.missing-line {
+  margin: 12px 0 0;
+  min-height: 1.5em;
+}
