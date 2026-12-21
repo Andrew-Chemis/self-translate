@@ -5,7 +5,7 @@ import { backend } from './backend.ts'
 import { friendlyMessage } from './errors.ts'
 import { isDue, nextReview, type Grade, type Review } from './review.ts'
 
-const LIST_COLUMNS =
+export const LIST_COLUMNS =
   'id, target_lang, english, natural_text, literal_text, gloss, timings, voice_id, practice_again, created_at, last_practiced_at, practice_count, interval_days, next_review_at'
 
 function fail(what: string, error: { message?: string } | null): never {

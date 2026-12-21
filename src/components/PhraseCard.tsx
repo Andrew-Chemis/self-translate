@@ -1,9 +1,10 @@
 import { useEffect, useRef } from 'react'
 import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
-import type { Script } from '../lib/script.ts'
+import type { Script } from '../../shared/script.ts'
 import { BackChevron } from './BackChevron.tsx'
 import { ScriptSwitch } from './ScriptSwitch.tsx'
 import { Segmented } from './Segmented.tsx'
+import { scrollToView } from '../lib/scroll.ts'
 
 export type PhraseMode = 'learn' | 'say'
 
@@ -41,8 +42,7 @@ export function PhraseCard({
 
   useEffect(() => {
     if (!scrollOnMount) return
-    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    card.current?.scrollIntoView?.({ block: 'start', behavior: calm ? 'auto' : 'smooth' })
+    scrollToView(card.current, 'start')
   }, [scrollOnMount])
 
   return (

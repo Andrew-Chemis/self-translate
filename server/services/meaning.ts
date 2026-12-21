@@ -8,8 +8,8 @@ import {
 } from '../../shared/languages.ts'
 import { hasJapanese } from '../../shared/sounds.ts'
 import type { Meaning, Translation } from '../../shared/types.ts'
-import { callModel, parseJsonObject, type MessagesClient } from './model.ts'
-import { TRANSLATION_SCHEMA, chunkRule, parseTranslation, supportsEffort } from './translate.ts'
+import { callModel, modelRequest, parseJsonObject, type MessagesClient } from './model.ts'
+import { TRANSLATION_SCHEMA, chunkRule, parseTranslation } from './translate.ts'
 
 export const MEANING_SCHEMA = {
   type: 'object',
@@ -44,19 +44,17 @@ function buildMeaningSystemPrompt(lang: LangCode): string {
   ].join('\n')
 }
 
+/** Two glossed sentences and the English, each word with its readings. */
+const MEANING_ANSWER_TOKENS = 8000
+
 export function buildMeaningRequest(modelId: string, text: string, lang: LangCode) {
-  return {
-    model: modelId,
-    max_tokens: 8000,
+  return modelRequest(modelId, {
     system: buildMeaningSystemPrompt(lang),
     // Angle brackets are escaped, so typed tags reach the model as characters inside a JSON string.
-    messages: [{ role: 'user', content: JSON.stringify({ text }).replaceAll('<', '\\u003c') }],
-    output_config: {
-      // Claude 4.5 models reject effort.
-      ...(supportsEffort(modelId) ? { effort: 'low' } : {}),
-      format: { type: 'json_schema', schema: MEANING_SCHEMA },
-    },
-  }
+    user: JSON.stringify({ text }).replaceAll('<', '\\u003c'),
+    schema: MEANING_SCHEMA,
+    answerTokens: MEANING_ANSWER_TOKENS,
+  })
 }
 
 /** A translation within what /api/speech accepts, so a Yes can always be spoken. */

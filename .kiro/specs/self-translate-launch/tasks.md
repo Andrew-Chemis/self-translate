@@ -34,7 +34,7 @@ Tracks launch work; it designs nothing. Inputs: [intent](../self-translate-prfaq
 
 ## Wave 3: after the first deploy
 
-- [ ] 12. First deploy to staging (F-63)
+- [x] 12. First deploy to staging (F-63)
   - Manual: owner runs scripts/first-deploy.sh
 - [ ] 13. Live smoke check of transcript, translation, audio, sign-up (F-02, F-08, F-65)
   - direct
@@ -48,7 +48,3 @@ Tracks launch work; it designs nothing. Inputs: [intent](../self-translate-prfaq
 ## Press-release amendments
 
 - "one live recording a visit" becomes "a few live recordings a day".
-
-## Doc drift
-
-- README "Deploy your own" to point at scripts/first-deploy.sh (item 10).

@@ -8,7 +8,7 @@ import {
 } from '../../shared/match.ts'
 import { hasJapanese } from '../../shared/sounds.ts'
 import type { GlossEntry } from '../../shared/types.ts'
-import { chunkForms, type Script } from './script.ts'
+import { chunkForms, type Script } from '../../shared/script.ts'
 
 /**
  * Where a piece stands against the other sentence: in it (`kept`), in it at another place

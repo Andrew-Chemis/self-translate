@@ -17,7 +17,7 @@ import {
   searchPhrases,
 } from '../lib/phrases.ts'
 import { MASTERY_LABEL, isDue, masteryState } from '../lib/review.ts'
-import { buildSentence, scriptLang, sentenceParts } from '../lib/script.ts'
+import { buildSentence, scriptLang, sentenceParts } from '../../shared/script.ts'
 import { playInMode } from '../lib/speed.ts'
 import { EmptyState } from '../components/EmptyState.tsx'
 import { Ruby } from '../components/Ruby.tsx'

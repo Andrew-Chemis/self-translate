@@ -44,14 +44,6 @@ export class PcmDownsampler {
   }
 }
 
-export function downsample(
-  input: Float32Array,
-  inputRate: number,
-  outputRate = TARGET_SAMPLE_RATE,
-) {
-  return new PcmDownsampler(inputRate, outputRate).process(input)
-}
-
 /** Float samples in [-1, 1] to little-endian signed 16-bit PCM. */
 export function floatTo16BitPcm(input: Float32Array): Uint8Array {
   const view = new DataView(new ArrayBuffer(input.length * 2))

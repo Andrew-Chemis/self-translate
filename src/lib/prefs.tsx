@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useState } from 'react'
 import { DIFFICULTY_KEY, isDifficulty, type Difficulty } from '../../shared/phrases.ts'
-import { SCRIPT_KEY, isScript, type Script } from './script.ts'
+import { SCRIPT_KEY, isScript, type Script } from '../../shared/script.ts'
 import { SPEED_KEY, isSpeed, type SpeedMode } from './speed.ts'
 import { loadEnum, saveItem } from './storage.ts'
 

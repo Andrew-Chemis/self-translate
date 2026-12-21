@@ -9,9 +9,10 @@ import { errorCodeOf, errorMessage } from '../lib/errors.ts'
 import { ownPhraseKey } from '../lib/learnKey.ts'
 import { resultTranslation } from '../lib/phrases.ts'
 import { usePrefs } from '../lib/prefs.tsx'
-import { scriptLang, sentenceParts, typedLang, type Script } from '../lib/script.ts'
+import { scriptLang, sentenceParts, typedLang, type Script } from '../../shared/script.ts'
 import { playInMode } from '../lib/speed.ts'
 import { useAlive } from '../lib/useAlive.ts'
+import { scrollToView } from '../lib/scroll.ts'
 import { BackChevron } from './BackChevron.tsx'
 import { CheckIcon, PlayGlyph } from './Icons.tsx'
 import { Notice } from './Notice.tsx'
@@ -475,11 +476,8 @@ function Comparison({
   const panel = useRef<HTMLDivElement | null>(null)
 
   useEffect(() => {
-    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     // A frame later the record bar of the card below has its height, which the scroll clears.
-    const frame = requestAnimationFrame(() => {
-      panel.current?.scrollIntoView?.({ block: 'nearest', behavior: calm ? 'auto' : 'smooth' })
-    })
+    const frame = requestAnimationFrame(() => scrollToView(panel.current, 'nearest'))
     panel.current?.focus({ preventScroll: true })
     return () => cancelAnimationFrame(frame)
   }, [])

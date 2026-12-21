@@ -281,12 +281,7 @@ export function createApp(deps: AppDeps): Hono {
     if (heard.length > MAX_ENGLISH_CHARS) {
       throw new ApiError('bad_request', 400, `Keep it under ${MAX_ENGLISH_CHARS} characters.`)
     }
-    const { owner } = await identify(c)
-    const result = await withQuota(
-      deps.usage,
-      { owner, caps: deps.config.caps, kind: 'sentence' },
-      () => deps.meaning(heard, lang),
-    )
+    const result = await metered(await identify(c), 'sentence', () => deps.meaning(heard, lang))
     c.header('Cache-Control', 'no-store')
     return c.json(result)
   }

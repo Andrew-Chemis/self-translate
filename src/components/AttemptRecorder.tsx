@@ -13,7 +13,9 @@ import { audioErrorMessage, type PhraseAudio } from '../lib/audio.ts'
 import { transcribeAttempt } from '../lib/checkAttempt.ts'
 import { recordMatch } from '../lib/phrases.ts'
 import { micError } from '../lib/recorder.ts'
+import { useAlive } from '../lib/useAlive.ts'
 import { useLearnTracking } from '../lib/useLearnTracking.ts'
+import { scrollToView } from '../lib/scroll.ts'
 import { CheckIcon, PlayGlyph, PlayingBars } from './Icons.tsx'
 import { Dock } from './Dock.tsx'
 import { Notice } from './Notice.tsx'
@@ -149,7 +151,7 @@ export function AttemptRecorder({
   const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const attemptRef = useRef<HTMLAudioElement | null>(null)
   const compareRef = useRef(0)
-  const mounted = useRef(true)
+  const mounted = useAlive()
   // The current recording; a check of an earlier one is dropped when it answers late.
   const take = useRef(0)
   const [comparing, setComparing] = useState<'off' | 'attempt' | 'target'>('off')
@@ -171,13 +173,6 @@ export function AttemptRecorder({
     },
     [url],
   )
-
-  useEffect(() => {
-    mounted.current = true
-    return () => {
-      mounted.current = false
-    }
-  }, [])
 
   useEffect(
     () => () => {
@@ -305,8 +300,7 @@ export function AttemptRecorder({
   // The result opens in view: a miss would otherwise sit below the fold, past the docked bar.
   useEffect(() => {
     if (heard.status !== 'done') return
-    const quiet = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
-    resultRef.current?.scrollIntoView({ behavior: quiet ? 'auto' : 'smooth', block: 'start' })
+    scrollToView(resultRef.current, 'start')
     // Focus moves only on a phrase's first check; later checks are announced by the status line.
     const phrase = check?.target.natural ?? ''
     if (focusedFor.current !== phrase) {

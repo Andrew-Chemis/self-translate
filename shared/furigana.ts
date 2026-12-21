@@ -1,3 +1,5 @@
+import { katakanaToHiragana } from './match.ts'
+
 /** A run of text and its reading; `reading` is null where the text needs none. */
 export interface RubyPair {
   base: string
@@ -6,12 +8,6 @@ export interface RubyPair {
 
 const KANJI = /[\u3400-\u9fff\u3005]/u
 const TRAILING = /[\p{P}\p{S}\s]+$/u
-
-/** Katakana as hiragana, so a reading written in either matches the text. */
-function fold(ch: string): string {
-  const code = ch.charCodeAt(0)
-  return code >= 0x30a1 && code <= 0x30f6 ? String.fromCharCode(code - 0x60) : ch
-}
 
 /**
  * Splits a word and its reading into ruby pairs: kana the two share at the start and the end
@@ -34,13 +30,17 @@ function rubyCore(word: string, reading: string): RubyPair[] {
   let head = 0
   while (head < w.length && head < r.length) {
     const ch = w[head] as string
-    if (KANJI.test(ch) || fold(ch) !== fold(r[head] as string)) break
+    if (KANJI.test(ch) || katakanaToHiragana(ch) !== katakanaToHiragana(r[head] as string)) break
     head++
   }
   let end = 0
   while (end < w.length - head && end < r.length - head) {
     const ch = w[w.length - 1 - end] as string
-    if (KANJI.test(ch) || fold(ch) !== fold(r[r.length - 1 - end] as string)) break
+    if (
+      KANJI.test(ch) ||
+      katakanaToHiragana(ch) !== katakanaToHiragana(r[r.length - 1 - end] as string)
+    )
+      break
     end++
   }
   const base = w.slice(head, w.length - end).join('')

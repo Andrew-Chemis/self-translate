@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { BankToken } from '../../shared/wordBank.ts'
 import { joinTokens } from '../../shared/wordBank.ts'
-import type { Script } from '../lib/script.ts'
+import type { Script } from '../../shared/script.ts'
 
 /** What a tile shows in the chosen script; the assembled text always uses the tile's own text. */
 function shown(token: BankToken, script: Script, hasReadings: boolean): string {

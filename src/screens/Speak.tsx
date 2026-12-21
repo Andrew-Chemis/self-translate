@@ -6,7 +6,7 @@ import { getExample, getExamplePreviews } from '../lib/api.ts'
 import { errorCodeOf, errorMessage } from '../lib/errors.ts'
 import { resultTranslation } from '../lib/phrases.ts'
 import { usePrefs } from '../lib/prefs.tsx'
-import { scriptLang, type Script } from '../lib/script.ts'
+import { scriptLang, type Script } from '../../shared/script.ts'
 import { BackChevron } from '../components/BackChevron.tsx'
 import { ChevronRight } from '../components/Icons.tsx'
 import { Notice } from '../components/Notice.tsx'
@@ -27,7 +27,6 @@ const TargetSpeak = lazy(() =>
 type View = { name: 'list' } | { name: 'example'; id: string }
 
 const cache = new Map<string, PhraseResult>()
-/** Target text of examples the server holds, by `lang:id`; a miss is remembered so it is asked once. */
 /** What the server said about one example, and when; a miss is asked again after `MISS_TTL_MS`. */
 interface Preview {
   at: number
@@ -35,6 +34,7 @@ interface Preview {
   kana?: string
   romaji?: string
 }
+/** By `lang:id`. */
 const previewCache = new Map<string, Preview>()
 const MISS_TTL_MS = 30_000
 

@@ -7,7 +7,7 @@ import { soundBank } from '../../shared/wordBank.ts'
 import { errorMessage } from '../lib/errors.ts'
 import { NO_SPEECH_MESSAGE, transcriptOutcome } from '../lib/phrases.ts'
 import { usePrefs } from '../lib/prefs.tsx'
-import { soundLabel, wordLabel } from '../lib/script.ts'
+import { soundLabel, wordLabel } from '../../shared/script.ts'
 import { useTranscribe } from '../lib/useTranscribe.ts'
 import { Notice } from './Notice.tsx'
 import { StatusLine } from './StatusLine.tsx'
@@ -50,12 +50,6 @@ function drillStatus(s: {
   return ''
 }
 
-/**
- * One sound or word, drilled on the word that holds it: hear the word slowly, say it alone, up to a
- * few tries, then go back. Without a microphone the learner assembles or types the word, says it
- * aloud and rates themself, because typed text cannot show a sound was said. Every control stays
- * mounted and in place when the mode changes.
- */
 /** The back button is the brand action when it moves on to the next item. */
 const backClass = (advancing: boolean) => (advancing ? 'btn primary' : 'btn')
 
@@ -67,6 +61,12 @@ function wordWithMeaning(name: string, meaning: string): string {
     : `${name} (meaning "${meaning}")`
 }
 
+/**
+ * One sound or word, drilled on the word that holds it: hear the word slowly, say it alone, up to a
+ * few tries, then go back. Without a microphone the learner assembles or types the word, says it
+ * aloud and rates themself, because typed text cannot show a sound was said. Every control stays
+ * mounted and in place when the mode changes.
+ */
 export function SoundDrill({
   lang,
   entry,

@@ -23,13 +23,11 @@ export function Dock({
   useDockHeight(ref)
 
   if (!docked) return <>{children}</>
+  // A fieldset brings its own border and min-width; this is only a named group of controls.
   return (
-    <>
-      {/* A fieldset brings its own border and min-width; this is only a named group of controls. */}
-      {/* oxlint-disable-next-line jsx-a11y/prefer-tag-over-role */}
-      <div ref={ref} className={off ? 'dock dock-off' : 'dock'} role="group" aria-label={label}>
-        <div className="dock-inner">{children}</div>
-      </div>
-    </>
+    // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role
+    <div ref={ref} className={off ? 'dock dock-off' : 'dock'} role="group" aria-label={label}>
+      <div className="dock-inner">{children}</div>
+    </div>
   )
 }
