@@ -24,13 +24,14 @@ export function WordMarks({
     <p className="heard-words" lang={lang}>
       {words.map((w, i) => {
         const miss = showMisses && w.matched === false
+        const hit = w.matched === true && !w.moved
         let cls: string | undefined
         if (w.moved) cls = 'word-moved'
-        else if (w.matched === true) cls = 'word-hit'
+        else if (hit) cls = 'word-hit'
         else if (miss) cls = compare ? 'word-missing' : 'word-miss'
         return (
           <span key={i} className={cls}>
-            {w.matched === true && !w.moved && (
+            {hit && (
               <span className="mark-icon">
                 <CheckIcon />
               </span>
@@ -43,7 +44,7 @@ export function WordMarks({
             {w.text}
             {miss && <span className="sr-only"> ({missLabel})</span>}
             {w.moved && <span className="sr-only"> (different order)</span>}
-            {w.matched === true && !w.moved && <span className="sr-only"> (matched)</span>}{' '}
+            {hit && <span className="sr-only"> (matched)</span>}{' '}
           </span>
         )
       })}

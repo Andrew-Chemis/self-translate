@@ -34,7 +34,7 @@ import { sortByDue, weekDots } from '../lib/review.ts'
 import { playInMode } from '../lib/speed.ts'
 import { PracticeSession } from './PracticeSession.tsx'
 
-type Stage = 'loading' | 'ready' | 'running' | 'finished'
+type Stage = 'loading' | 'failed' | 'ready' | 'running' | 'finished'
 type NextDue = { partId: string; at: string } | null
 
 function proofHeadline(proof: ProofRecord): string {
@@ -297,6 +297,7 @@ export function Today({
   const [pageDate] = useState(() => new Date())
   const [proofOpen, setProofOpen] = useState(false)
   const [error, setError] = useState('')
+  const [loads, setLoads] = useState(0)
   const session = useRef<SessionRecord | null>(null)
   const startedAt = useRef(0)
   const done = useRef(0)
@@ -360,13 +361,21 @@ export function Today({
       } catch {
         if (!live) return
         setError('Could not load your session. Check your connection and try again.')
-        setStage('ready')
+        setStage('failed')
       }
     })()
     return () => {
       live = false
     }
-  }, [store, lang, anonymous, summarise])
+    // A retry raises `loads` to run this again.
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies
+  }, [store, lang, anonymous, summarise, loads])
+
+  const reload = () => {
+    setError('')
+    setStage('loading')
+    setLoads((n) => n + 1)
+  }
 
   const start = async () => {
     setError('')
@@ -488,7 +497,11 @@ export function Today({
             </button>
           </p>
         )}
-        {error && <Notice kind="error">{error}</Notice>}
+        {error && (
+          <Notice kind="error" onRetry={stage === 'failed' ? reload : undefined}>
+            {error}
+          </Notice>
+        )}
       </section>
 
       {!running && (

@@ -12,7 +12,7 @@ import {
 } from '../../shared/proof.ts'
 import type { BankToken } from '../../shared/wordBank.ts'
 import type { DeckPhrase, ProofRecord } from '../lib/learnTypes.ts'
-import { buildSentence, type Script } from '../lib/script.ts'
+import { buildSentence, type Script } from '../../shared/script.ts'
 import { CheckNote } from './CheckNote.tsx'
 import { Notice } from './Notice.tsx'
 import { StatusLine } from './StatusLine.tsx'

@@ -112,10 +112,12 @@ const TRANSCRIBE_URL_TIMEOUT_MS = 8000
 export async function getTranscribeUrl(opts: {
   anonymous: boolean
   language?: string | undefined
+  /** The transcript will be translated, so the server first checks that a sentence is left. */
+  forSentence?: boolean | undefined
 }): Promise<string> {
   const { url } = await request<{ url: string }>('/api/transcribe-url', {
     method: 'POST',
-    body: opts.language ? { language: opts.language } : {},
+    body: { language: opts.language, sentence: opts.forSentence },
     anonymous: opts.anonymous,
     timeoutMs: TRANSCRIBE_URL_TIMEOUT_MS,
   })

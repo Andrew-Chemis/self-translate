@@ -2,13 +2,14 @@ import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
 import {
   accentStrict,
   latinTokens,
+  lcsPairs,
   normalizeKana,
   tokenKey,
   type MatchTarget,
 } from '../../shared/match.ts'
 import { hasJapanese } from '../../shared/sounds.ts'
 import type { GlossEntry } from '../../shared/types.ts'
-import { chunkForms, type Script } from './script.ts'
+import { chunkForms, type Script } from '../../shared/script.ts'
 
 /**
  * Where a piece stands against the other sentence: in it (`kept`), in it at another place
@@ -22,7 +23,6 @@ export interface CompareUnit {
   text: string
   /** Romaji of a Japanese piece shown in kanji or kana; otherwise empty. */
   reading: string
-  meaning: string
   status: UnitStatus
   /** The chunk it belongs to, or -1 for text no gloss entry accounts for. */
   chunk: number
@@ -53,29 +53,6 @@ interface Atom {
 
 const same = (a: Atom, b: Atom): boolean => a.keys.some((k) => b.keys.includes(k))
 
-/** Index pairs of one longest common subsequence under `same`. */
-function commonPairs(a: readonly Atom[], b: readonly Atom[]): Array<[number, number]> {
-  const table = Array.from({ length: a.length + 1 }, () =>
-    Array.from<number>({ length: b.length + 1 }).fill(0),
-  )
-  for (let i = a.length - 1; i >= 0; i--) {
-    for (let j = b.length - 1; j >= 0; j--) {
-      table[i]![j] = same(a[i]!, b[j]!)
-        ? table[i + 1]![j + 1]! + 1
-        : Math.max(table[i + 1]![j]!, table[i]![j + 1]!)
-    }
-  }
-  const pairs: Array<[number, number]> = []
-  let i = 0
-  let j = 0
-  while (i < a.length && j < b.length) {
-    if (same(a[i]!, b[j]!)) pairs.push([i++, j++])
-    else if (table[i + 1]![j]! >= table[i]![j + 1]!) i++
-    else j++
-  }
-  return pairs
-}
-
 /** The unused run of two or three atoms from `start` that together spell `whole`. */
 function runSpelling(whole: Atom, many: readonly Atom[], start: number): Atom[] | null {
   const run: Atom[] = []
@@ -104,7 +81,7 @@ function joinRuns(one: readonly Atom[], many: readonly Atom[]): void {
 
 /** One result for both sentences: in order first, then anywhere, and what is left is in one only. */
 function align(said: Atom[], natural: Atom[]): void {
-  for (const [i, j] of commonPairs(said, natural)) {
+  for (const [i, j] of lcsPairs(said, natural, same)) {
     said[i]!.status = 'kept'
     natural[j]!.status = 'kept'
   }
@@ -215,7 +192,6 @@ function kanaUnits(atoms: readonly KanaAtom[], script: Script): CompareUnit[] {
     return {
       text: chunkForms(entries, script, true).headline,
       reading: script === 'romaji' || spelledOnly ? '' : romaji,
-      meaning: chunkMeaning('ja', entries),
       status: run[0]!.status,
       chunk: entries[0]!.chunk,
       entries,
@@ -252,7 +228,7 @@ function latinSentence(text: string, gloss: readonly GlossEntry[], strict: boole
     }))
   const atoms = words.flatMap((w) => w.atoms)
   const folded = atoms.map((a) => ({ keys: [tokenKey(a.token, false)], status: null }))
-  for (const [i, j] of commonPairs(folded, glossed)) atoms[i]!.index = glossed[j]!.index
+  for (const [i, j] of lcsPairs(folded, glossed, same)) atoms[i]!.index = glossed[j]!.index
   return words
 }
 
@@ -262,24 +238,37 @@ const statusOf = (atoms: readonly Atom[]): UnitStatus =>
     : (atoms.find((a) => a.status === 'missing' || a.status === 'extra')?.status ??
       (atoms.some((a) => a.status === 'moved') ? 'moved' : 'kept'))
 
-function latinUnits(
-  lang: LangCode,
-  words: readonly LatinWord[],
-  gloss: readonly GlossEntry[],
-): CompareUnit[] {
+function latinUnits(words: readonly LatinWord[], gloss: readonly GlossEntry[]): CompareUnit[] {
   return words.map((word) => {
     const indices = [...new Set(word.atoms.map((a) => a.index).filter((i) => i >= 0))]
     const entries = indices.map((i) => gloss[i]!)
     return {
       text: word.text,
       reading: '',
-      meaning: chunkMeaning(lang, entries),
       status: statusOf(word.atoms),
       chunk: entries[0]?.chunk ?? -1,
       entries,
       words: indices,
     }
   })
+}
+
+/** The result for two sentences whose atoms are already aligned. */
+function summarize(
+  saidAtoms: readonly Atom[],
+  naturalAtoms: readonly Atom[],
+  said: CompareUnit[],
+  natural: CompareUnit[],
+): Comparison {
+  const compared = naturalAtoms.length
+  const missing = naturalAtoms.filter((a) => a.status === 'missing').length
+  return {
+    said,
+    natural,
+    differs: [...saidAtoms, ...naturalAtoms].some((a) => a.status !== 'kept'),
+    missedWords: natural.filter((u) => u.status === 'missing').flatMap((u) => u.words),
+    percent: compared === 0 ? 0 : Math.round((100 * (compared - missing)) / compared),
+  }
 }
 
 /**
@@ -292,40 +281,28 @@ export function compareSentences(
   natural: MatchTarget,
   script: Script,
 ): Comparison {
-  let saidUnits: () => CompareUnit[]
-  let naturalUnits: () => CompareUnit[]
-  let saidAtoms: Atom[]
-  let naturalAtoms: Atom[]
   if (LANGUAGES[lang].hasReadings) {
     const { text, translation } = said
     const rewritten =
       hasJapanese(text) && normalizeKana(text) !== normalizeKana(translation.natural)
     const a = rewritten ? atomsFromText(text, translation.gloss) : kanaAtoms(translation.gloss)
     const b = kanaAtoms(natural.gloss)
-    saidAtoms = a
-    naturalAtoms = b
-    saidUnits = () => kanaUnits(a, script)
-    naturalUnits = () => kanaUnits(b, script)
-  } else {
-    // The learner's side decides whether accents count, for both sentences.
-    const strict = accentStrict(lang, said.text)
-    const a = latinSentence(said.text, said.translation.gloss, strict)
-    const b = latinSentence(natural.natural, natural.gloss, strict)
-    saidAtoms = a.flatMap((w) => w.atoms)
-    naturalAtoms = b.flatMap((w) => w.atoms)
-    saidUnits = () => latinUnits(lang, a, said.translation.gloss)
-    naturalUnits = () => latinUnits(lang, b, natural.gloss)
+    align(a, b)
+    return summarize(a, b, kanaUnits(a, script), kanaUnits(b, script))
   }
+  // The learner's side decides whether accents count, for both sentences.
+  const strict = accentStrict(lang, said.text)
+  const a = latinSentence(said.text, said.translation.gloss, strict)
+  const b = latinSentence(natural.natural, natural.gloss, strict)
+  const saidAtoms = a.flatMap((w) => w.atoms)
+  const naturalAtoms = b.flatMap((w) => w.atoms)
   align(saidAtoms, naturalAtoms)
-  const units = { said: saidUnits(), natural: naturalUnits() }
-  const compared = naturalAtoms.length
-  const missing = naturalAtoms.filter((a) => a.status === 'missing').length
-  return {
-    ...units,
-    differs: [...saidAtoms, ...naturalAtoms].some((a) => a.status !== 'kept'),
-    missedWords: units.natural.filter((u) => u.status === 'missing').flatMap((u) => u.words),
-    percent: compared === 0 ? 0 : Math.round((100 * (compared - missing)) / compared),
-  }
+  return summarize(
+    saidAtoms,
+    naturalAtoms,
+    latinUnits(a, said.translation.gloss),
+    latinUnits(b, natural.gloss),
+  )
 }
 
 const bare = (text: string): string => text.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')

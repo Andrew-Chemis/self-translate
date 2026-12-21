@@ -7,7 +7,7 @@ import { langFrom, readBody } from '../request.ts'
 import { findPhrase } from '../../shared/phrases.ts'
 import type { LangCode } from '../../shared/languages.ts'
 import type { PhraseResult } from '../../shared/types.ts'
-import { buildSentence } from '../../src/lib/script.ts'
+import { buildSentence } from '../../shared/script.ts'
 
 const PREVIEW_TTL_MS = 10 * 60 * 1000
 /** A miss is asked again soon, because the example may be stored a moment later. */

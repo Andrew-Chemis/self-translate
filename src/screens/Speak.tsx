@@ -251,16 +251,16 @@ export function Speak({
   )
   const landingSections = () => <LandingBelow lang={targetLang} demo={demo} onSample={openSample} />
 
-  const progress = (
+  const visitorStatus = landing
+    ? 'Free. No account, nothing to install.'
+    : `No account. Up to ${MAX_RECORD_SECONDS} seconds, or type below.`
+  const idleStatus = anonymous ? (
+    visitorStatus
+  ) : (
     <Suspense fallback={null}>
       <ProgressLine key={targetLang} lang={targetLang} onToday={onToday} />
     </Suspense>
   )
-
-  const visitorStatus = landing
-    ? 'Free. No account, nothing to install.'
-    : `No account. Up to ${MAX_RECORD_SECONDS} seconds, or type below.`
-  const idleStatus = anonymous ? visitorStatus : progress
 
   const composer =
     direction === 'target' && !landing ? (
@@ -269,7 +269,7 @@ export function Speak({
           key={targetLang}
           targetLang={targetLang}
           anonymous={anonymous}
-          progress={progress}
+          idleStatus={idleStatus}
           onSignUp={onSignUp}
           onOpen={opened}
         />

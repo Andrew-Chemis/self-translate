@@ -17,7 +17,7 @@ import {
   searchPhrases,
 } from '../lib/phrases.ts'
 import { MASTERY_LABEL, isDue, masteryState } from '../lib/review.ts'
-import { buildSentence, scriptLang, sentenceParts } from '../lib/script.ts'
+import { buildSentence, scriptLang, sentenceParts } from '../../shared/script.ts'
 import { playInMode } from '../lib/speed.ts'
 import { EmptyState } from '../components/EmptyState.tsx'
 import { Ruby } from '../components/Ruby.tsx'
@@ -183,6 +183,8 @@ function useHistoryList(lang: LangCode) {
   const [error, setError] = useState('')
   const [query, setQuery] = useState('')
   const [practiceAgainOnly, setPracticeAgainOnlyState] = useState(false)
+  // Which list is on screen: a page asked for under other filters is dropped.
+  const listId = useRef(0)
 
   // The header language is the filter; a change starts the list over.
   const [seenLang, setSeenLang] = useState(lang)
@@ -193,32 +195,35 @@ function useHistoryList(lang: LangCode) {
 
   // The filters change what the database returns, so a change starts the list over.
   useEffect(() => {
-    let current = true
+    const id = ++listId.current
+    const current = () => id === listId.current
     listPhrases({ offset: 0, practiceAgainOnly, lang })
       .then((page) => {
-        if (!current) return
+        if (!current()) return
         setError('')
         setRows(page.rows)
         setHasMore(page.hasMore)
       })
-      .catch((err: unknown) => current && setError((err as Error).message))
+      .catch((err: unknown) => current() && setError((err as Error).message))
     return () => {
-      current = false
+      listId.current += 1
     }
   }, [practiceAgainOnly, lang])
 
   const loadMore = () => {
     if (!rows) return
+    const id = listId.current
     setLoadingMore(true)
     listPhrases({ offset: rows.length, practiceAgainOnly, lang })
       .then((page) => {
+        if (id !== listId.current) return
         setRows((all) => {
           const seen = new Set((all ?? []).map((r) => r.id))
           return [...(all ?? []), ...page.rows.filter((r) => !seen.has(r.id))]
         })
         setHasMore(page.hasMore)
       })
-      .catch((err: unknown) => setError((err as Error).message))
+      .catch((err: unknown) => id === listId.current && setError((err as Error).message))
       .finally(() => setLoadingMore(false))
   }
 

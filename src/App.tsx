@@ -1,5 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { LANGUAGES, LANG_CODES, isLangCode, type LangCode } from '../shared/languages.ts'
+import { ScreenBoundary } from './components/ScreenBoundary.tsx'
 import { Segmented } from './components/Segmented.tsx'
 import { Skeleton } from './components/Skeleton.tsx'
 import { PrefsProvider } from './lib/prefs.tsx'
@@ -211,13 +212,11 @@ function TabBar({
         >
           {label}
           {id === 'today' && (
-            <>
-              <span
-                className="nav-dot"
-                aria-hidden="true"
-                style={{ opacity: due > 0 && tab !== 'today' ? 1 : 0 }}
-              />
-            </>
+            <span
+              className="nav-dot"
+              aria-hidden="true"
+              style={{ opacity: due > 0 && tab !== 'today' ? 1 : 0 }}
+            />
           )}
         </button>
       ))}
@@ -405,62 +404,64 @@ export function App() {
           )}
 
           <main id="main" tabIndex={-1}>
-            <Suspense fallback={<Skeleton />}>
-              {resetting && <ResetPassword onDone={finishReset} />}
-              {shown === 'today' && (
-                <Today
-                  key={`${lang}:${homeKey}`}
-                  lang={lang}
-                  anonymous={!signedIn}
-                  onSignUp={goSignUp}
-                  onSpeak={() => navigate('speak')}
-                  due={due}
-                  onSessionEnd={refreshDue}
-                />
-              )}
-              {shown === 'history' && signedIn && (
-                <History
-                  defaultLang={lang}
-                  onToday={() => navigate('today')}
-                  onNewSentence={() => navigate('speak')}
-                />
-              )}
-              {shown === 'speak' && (
-                <Speak
-                  key={homeKey}
-                  targetLang={lang}
-                  anonymous={!signedIn}
-                  onToday={() => navigate('today')}
-                  onSignUp={goSignUp}
-                  landing={landing}
-                  onStarted={markStarted}
-                />
-              )}
-              {shown === 'privacy' && <Privacy onBack={() => navigate(infoFrom)} />}
-              {shown === 'costs' && <Costs onBack={() => navigate(infoFrom)} />}
-              {shown === 'account' &&
-                (signedIn ? (
-                  <Account
-                    email={session.email}
-                    onOpenPrivacy={openPrivacy}
-                    onSignOut={() => {
-                      void backend()
-                        .auth.signOut()
-                        .then(refreshSession)
-                        .then(() => navigate('speak'))
-                    }}
+            <ScreenBoundary key={resetting ? 'reset' : tab}>
+              <Suspense fallback={<Skeleton />}>
+                {resetting && <ResetPassword onDone={finishReset} />}
+                {shown === 'today' && (
+                  <Today
+                    key={`${lang}:${homeKey}`}
+                    lang={lang}
+                    anonymous={!signedIn}
+                    onSignUp={goSignUp}
+                    onSpeak={() => navigate('speak')}
+                    due={due}
+                    onSessionEnd={refreshDue}
                   />
-                ) : (
-                  <Auth
-                    key={authMode}
-                    initialMode={authMode}
-                    onSignedIn={() => {
-                      navigated.current = false
-                      void refreshSession()
-                    }}
+                )}
+                {shown === 'history' && signedIn && (
+                  <History
+                    defaultLang={lang}
+                    onToday={() => navigate('today')}
+                    onNewSentence={() => navigate('speak')}
                   />
-                ))}
-            </Suspense>
+                )}
+                {shown === 'speak' && (
+                  <Speak
+                    key={homeKey}
+                    targetLang={lang}
+                    anonymous={!signedIn}
+                    onToday={() => navigate('today')}
+                    onSignUp={goSignUp}
+                    landing={landing}
+                    onStarted={markStarted}
+                  />
+                )}
+                {shown === 'privacy' && <Privacy onBack={() => navigate(infoFrom)} />}
+                {shown === 'costs' && <Costs onBack={() => navigate(infoFrom)} />}
+                {shown === 'account' &&
+                  (signedIn ? (
+                    <Account
+                      email={session.email}
+                      onOpenPrivacy={openPrivacy}
+                      onSignOut={() => {
+                        void backend()
+                          .auth.signOut()
+                          .then(refreshSession)
+                          .then(() => navigate('speak'))
+                      }}
+                    />
+                  ) : (
+                    <Auth
+                      key={authMode}
+                      initialMode={authMode}
+                      onSignedIn={() => {
+                        navigated.current = false
+                        void refreshSession()
+                      }}
+                    />
+                  ))}
+              </Suspense>
+            </ScreenBoundary>
           </main>
 
           <Foot landing={landing} onPrivacy={openPrivacy} onCosts={() => openInfo('costs')} />

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
 import { getExamplePreviews } from './api.ts'
-import { scriptLang, type Script } from './script.ts'
+import { scriptLang, type Script } from '../../shared/script.ts'
 
 /** What the server said about one example, and when; a miss is asked again after `MISS_TTL_MS`. */
 interface Preview {

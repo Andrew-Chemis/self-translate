@@ -354,3 +354,12 @@ Append-only. Facts only. Dates are 2026-12-16 unless stated.
 - The tab bar and the direction switch are not on the landing page. Both appear after the first sentence opens.
 - Search: title, description, share card, `robots.txt`, `sitemap.xml` and JSON-LD for WebSite and WebApplication. No FAQ markup, because Google no longer shows FAQ results.
 - Unverified: the page on a real iPhone and Android phone, demo playback outside the test browser, and any conversion figure.
+
+## Codebase cleanup (2026-12-21)
+
+- Saved words: `20261221000001_private_parts_and_limits.sql` stops anyone reading the parts catalog beyond their own progress, refuses progress on a word that is not in one of the caller's phrases (whether the insert was accepted used to reveal other learners' words), and removes a word with the last row that holds it. Tested on a local PostgreSQL 16, not on the live backend. A simpler design would drop the catalog, since a part's id holds its language, kind and surface; it was left because it also changes the due queries.
+- The database limits a learner to 300 phrases itself, with a lock so parallel inserts cannot pass the count. The server still counts first, for its message and for a lower `MAX_SAVED_PHRASES`.
+- Anonymous sentences are capped per connection (`CAP_ANONYMOUS_PER_IP_DAILY`, 40, per server instance), because one visitor could use up the pool of all visitors. Speaking the target language spends two.
+- Every model request goes through `modelRequest`, which adds 2,000 tokens for thinking on Haiku 5.5: thinking counts toward `max_tokens`, and a check allowed 300. The thinking a call really uses is not measured.
+- The meaning call has 45 s, because it writes two glossed sentences and no speech follows. Letting the model leave out `corrected` when nothing needs correcting would save up to half its output; that needs a run on the live model.
+- Grading: a meaning check of "off" is never correct, even when 85% of the words match, because one dropped negation keeps the match high.

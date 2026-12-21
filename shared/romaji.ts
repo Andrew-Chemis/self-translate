@@ -92,12 +92,6 @@ for (const [kana] of ROWS) {
   }
 }
 for (const [key, kana] of Object.entries(ALIASES)) FROM_ROMAJI.set(key, kana)
-for (const [key, kana] of [
-  ['ja', 'じゃ'],
-  ['ju', 'じゅ'],
-  ['jo', 'じょ'],
-] as const)
-  FROM_ROMAJI.set(key, kana)
 
 /**
  * Folded romaji as hiragana, so typed romaji can be compared in the same space as a spoken

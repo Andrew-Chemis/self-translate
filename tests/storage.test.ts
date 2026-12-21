@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { isDifficulty } from '../shared/phrases.ts'
-import { isScript } from '../src/lib/script.ts'
+import { isScript } from '../shared/script.ts'
 import { isSpeed } from '../src/lib/speed.ts'
 import { loadEnum } from '../src/lib/storage.ts'
 

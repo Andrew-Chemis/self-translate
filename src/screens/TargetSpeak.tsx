@@ -1,23 +1,21 @@
 import { useEffect, useState } from 'react'
-import { LANGUAGES, MAX_ENGLISH_CHARS, MAX_RECORD_SECONDS } from '../../shared/languages.ts'
+import { LANGUAGES, MAX_ENGLISH_CHARS } from '../../shared/languages.ts'
 import type { LangCode } from '../../shared/languages.ts'
 import { hasJapanese } from '../../shared/sounds.ts'
 import { getMeaning } from '../lib/api.ts'
 import { errorCodeOf, errorMessage } from '../lib/errors.ts'
 import { NO_SPEECH_MESSAGE } from '../lib/phrases.ts'
-import { typedLang } from '../lib/script.ts'
+import { typedLang } from '../../shared/script.ts'
 import { useAlive } from '../lib/useAlive.ts'
 import { PHASE_LABEL, useTranscribe } from '../lib/useTranscribe.ts'
+import { FailureNotice, type Failure } from '../components/FailureNotice.tsx'
 import { HeardResult, type Heard } from '../components/HeardResult.tsx'
-import { Notice } from '../components/Notice.tsx'
+import { recordStatus } from '../components/PracticePanel.tsx'
 import { Recorder } from '../components/Recorder.tsx'
-import { SignUpPrompt } from '../components/SignUpPrompt.tsx'
 
 const LABEL = { ...PHASE_LABEL, working: 'Finding the meaning' }
 
-interface Failure {
-  message: string
-  code: string
+interface SpeakFailure extends Failure {
   /** Whether sending the text again could help. */
   retry: boolean
 }
@@ -29,14 +27,14 @@ interface Failure {
 export function TargetSpeak({
   targetLang,
   anonymous,
-  progress,
+  idleStatus,
   onSignUp,
   onOpen,
 }: {
   targetLang: LangCode
   anonymous: boolean
-  /** A signed-in learner's status line. */
-  progress: React.ReactNode
+  /** The status line while nothing is recording. */
+  idleStatus: React.ReactNode
   onSignUp: () => void
   /** Told when a result takes the composer's place, and when it gives it back. */
   onOpen: (open: boolean) => void
@@ -44,7 +42,7 @@ export function TargetSpeak({
   const lang = LANGUAGES[targetLang]
   const [text, setText] = useState('')
   const [heard, setHeard] = useState<Heard | null>(null)
-  const [failure, setFailure] = useState<Failure | null>(null)
+  const [failure, setFailure] = useState<SpeakFailure | null>(null)
   // Text no sentence could be made out of; the button stays off until it is edited.
   const [rejected, setRejected] = useState('')
   // What the last recording heard: text left as it was is shown as heard, not typed.
@@ -52,6 +50,7 @@ export function TargetSpeak({
   const { phase, setPhase, secondsLeft, start, stop } = useTranscribe({
     anonymous,
     bcp47: lang.bcp47,
+    forSentence: true,
   })
   const alive = useAlive()
   const open = heard !== null
@@ -135,14 +134,6 @@ export function TargetSpeak({
 
   const busy = phase !== 'idle'
   const value = text.trim()
-  let status: React.ReactNode = ''
-  if (phase === 'recording') status = `Listening · ${secondsLeft}s left`
-  else if (phase === 'idle') {
-    status = anonymous
-      ? `No account. Up to ${MAX_RECORD_SECONDS} seconds, or type below.`
-      : progress
-  }
-
   return (
     <section className="card practice">
       <h2 className="hero">Say something in {lang.label}.</h2>
@@ -153,7 +144,7 @@ export function TargetSpeak({
         onClick={phase === 'recording' ? stop : startRecording}
         ariaLabel={phase === 'recording' ? 'Stop recording' : undefined}
         label={LABEL[phase] ?? `Speak ${lang.label}`}
-        status={status}
+        status={recordStatus(phase, secondsLeft, idleStatus)}
         statusClass={anonymous ? 'start' : 'start tall'}
       >
         <label className="field">
@@ -183,17 +174,14 @@ export function TargetSpeak({
       >
         Show the meaning
       </button>
-      {failure && (
-        <Notice
-          kind="error"
-          onRetry={
-            failure.retry && value && !busy ? () => void submit(value, value !== spoken) : undefined
-          }
-        >
-          {failure.message}
-        </Notice>
-      )}
-      {anonymous && failure?.code === 'cap_anonymous' && <SignUpPrompt onSignUp={onSignUp} />}
+      <FailureNotice
+        failure={failure}
+        anonymous={anonymous}
+        onSignUp={onSignUp}
+        onRetry={
+          failure?.retry && value && !busy ? () => void submit(value, value !== spoken) : undefined
+        }
+      />
     </section>
   )
 }

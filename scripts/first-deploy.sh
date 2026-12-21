@@ -18,7 +18,7 @@ APP_URL=""
 DRY_RUN=0
 
 # Every `aws` command this script runs, with the flags it passes. --dry-run reads each one's `help`
-# and fails when a command or flag is gone; tests/firstDeploy.test.ts fails when the script uses a
+# and fails when a command or flag is gone; tests/deployGates.test.mjs fails when the script uses a
 # command or flag that is not listed here. `amplifygen3 logs get` is the command scripts/scan-logs.mjs runs and the
 # `service-quotas` rows are scripts/check-bedrock-quota.sh's.
 CLI_TABLE=(

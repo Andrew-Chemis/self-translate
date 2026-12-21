@@ -25,10 +25,6 @@ select public.register_phrase_parts(
 
 do $$ begin
   if (select count(*) from public.phrase_parts) <> 4 then raise exception 'phrase_parts not written'; end if;
-  if (select count(*) from public.parts) <> 4 then raise exception 'parts not written'; end if;
-  if exists (select 1 from public.parts where reading <> '' or meaning <> '') then
-    raise exception 'client reading or meaning reached the shared catalog';
-  end if;
 end $$;
 
 -- A word that is not in the phrase, a wrong language and a pattern kind are refused.
@@ -92,7 +88,7 @@ select public.register_phrase_parts(
   (select id from public.phrases where natural_text = 'È il bagno.'),
   '[{"id":"it:w:è","lang":"it","kind":"word","surface":"è","position":0}]'::jsonb);
 do $$ begin
-  if (select count(*) from public.parts where id in ('it:w:dov''è', 'it:w:è')) <> 2 then
+  if (select count(*) from public.phrase_parts where part_id in ('it:w:dov''è', 'it:w:è')) <> 2 then
     raise exception 'elided or capital-accent Italian word not registered';
   end if;
 end $$;
@@ -145,14 +141,27 @@ do $$ begin
   if (select count(*) from public.attempts) <> 0 then raise exception 'attempts leaked'; end if;
   if (select count(*) from public.daily_sessions) <> 0 then raise exception 'sessions leaked'; end if;
   if (select count(*) from public.proofs) <> 0 then raise exception 'proofs leaked'; end if;
-  if (select count(*) from public.parts) <> 13 then raise exception 'catalog should be readable'; end if;
+  if (select count(*) from public.parts) <> 0 then raise exception 'another learner''s words leaked'; end if;
   begin
     perform public.register_phrase_parts(
       (select id from public.phrases where target_lang = 'ja' limit 1), '[]'::jsonb);
   exception when raise_exception then null;
   end;
 end $$;
+-- Progress on a word that is only in another learner's phrase is refused.
+do $$ begin
+  begin
+    insert into public.learner_parts (part_id, due_at) values ('ja:w:コーヒー', now());
+    raise exception 'another learner''s word accepted';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
 -- u2's own state rows do not touch u1's.
+insert into public.phrases (target_lang, english, natural_text, literal_text, gloss, voice_id, audio_mp3)
+  values ('ja', 'Coffee', 'コーヒー', 'coffee', '[]', 'Kazuha', 'AAAA');
+select public.register_phrase_parts(
+  (select id from public.phrases),
+  '[{"id":"ja:w:コーヒー","lang":"ja","kind":"word","surface":"コーヒー","position":0}]'::jsonb);
 select public.save_part_states('[{"part_id":"ja:w:コーヒー","stability":9,"difficulty":1,"due_at":"2027-01-01T00:00:00Z","reps":9,"lapses":0,"state":2,"learning_steps":0,"scheduled_days":9,"last_review_at":null}]'::jsonb);
 select public.save_daily_session('2026-12-19', 1, 1, 1, true);
 select pg_temp.as_user('u1');
@@ -170,6 +179,66 @@ do $$ begin
   end;
 end $$;
 
+-- A learner reads the words of their own progress, and no others.
+do $$ begin
+  if (select count(*) from public.parts) <> 2 then raise exception 'own parts not readable'; end if;
+end $$;
+
+-- A hyphenated word registers under the surface the client gives it.
+insert into public.phrases (target_lang, english, natural_text, literal_text, gloss, voice_id, audio_mp3)
+  values ('es', 'Send me an email.', 'Mándame un e-mail.', 'send me an email', '[]', 'Lucia', 'AAAA');
+select public.register_phrase_parts(
+  (select id from public.phrases where natural_text = 'Mándame un e-mail.'),
+  '[{"id":"es:w:email","lang":"es","kind":"word","surface":"email","position":0}]'::jsonb);
+
+-- Only the columns the server writes can be inserted, and a voice id is short.
+do $$ begin
+  begin
+    insert into public.phrases (target_lang, english, natural_text, literal_text, gloss, voice_id, audio_mp3, practice_count)
+      values ('es', 'x', 'x', 'x', '[]', 'Lucia', 'AAAA', 5);
+    raise exception 'practice_count accepted on insert';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    insert into public.phrases (target_lang, english, natural_text, literal_text, gloss, voice_id, audio_mp3)
+      values ('es', 'x', 'x', 'x', '[]', repeat('x', 41), 'AAAA');
+    raise exception 'long voice id accepted';
+  exception when check_violation then null;
+  end;
+end $$;
+
+-- History stops at 300 phrases a learner, also inside one statement.
+do $$ begin
+  begin
+    insert into public.phrases (target_lang, english, natural_text, literal_text, gloss, voice_id, audio_mp3)
+      select 'es', 'x', 'x', 'x', '[]', 'Lucia', 'AAAA' from generate_series(1, 301);
+    raise exception 'more than 300 phrases accepted';
+  exception when check_violation then
+    if sqlerrm <> 'history is full' then raise; end if;
+  end;
+end $$;
+
 reset role;
+do $$ begin
+  if exists (select 1 from public.parts where reading <> '' or meaning <> '') then
+    raise exception 'client reading or meaning reached the shared catalog';
+  end if;
+end $$;
+
+-- A word goes with the last phrase and progress row that hold it; u2 still holds コーヒー.
+set role authenticated;
+delete from public.learner_parts;
+delete from public.phrases;
+reset role;
+do $$ begin
+  if (select array_agg(id) from public.parts) is distinct from array['ja:w:コーヒー'] then
+    raise exception 'deleted words stayed in the catalog';
+  end if;
+end $$;
+delete from auth."user" where id = 'u2';
+do $$ begin
+  if exists (select 1 from public.parts) then raise exception 'a deleted account left its words'; end if;
+end $$;
+
 insert into public.example_phrases (target_lang, phrase_id, result) values ('it', 'b-water-please', '{}');
 \echo learning companion checks passed

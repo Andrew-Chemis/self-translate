@@ -195,6 +195,8 @@ export class TranscribeRecorder {
       return
     }
     this.socket = socket
+    // The wait for the socket is over; endStream sets its own time for the held audio.
+    clearTimeout(this.deadline)
     socket.onmessage = (e: MessageEvent<ArrayBuffer>) => this.handleFrame(e.data)
     socket.onerror = () =>
       this.fail(

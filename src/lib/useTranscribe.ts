@@ -27,7 +27,16 @@ interface TranscribeHandlers {
  * `start` must be called directly from the tap, because the recorder sets its audio up
  * synchronously up to its first await.
  */
-export function useTranscribe({ anonymous, bcp47 }: { anonymous: boolean; bcp47?: string }) {
+export function useTranscribe({
+  anonymous,
+  bcp47,
+  forSentence,
+}: {
+  anonymous: boolean
+  bcp47?: string
+  /** What is said will be translated, which spends one of the day's sentences. */
+  forSentence?: boolean
+}) {
   const [phase, setPhase] = useState<TranscribePhase>('idle')
   const [partial, setPartial] = useState('')
   const [secondsLeft, setSecondsLeft] = useState(MAX_RECORD_SECONDS)
@@ -57,7 +66,7 @@ export function useTranscribe({ anonymous, bcp47 }: { anonymous: boolean; bcp47?
     setPartial('')
     setPhase('connecting')
     TranscribeRecorder.start({
-      fetchUrl: () => getTranscribeUrl({ anonymous, language: bcp47 }),
+      fetchUrl: () => getTranscribeUrl({ anonymous, language: bcp47, forSentence }),
       onPartial: (text) => {
         setPartial(text)
         handlers.onPartial?.(text)

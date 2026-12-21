@@ -28,11 +28,13 @@ export interface ServerConfig {
   presignExpirySeconds: number
   /** Requests a minute per client IP on the paid endpoints; 0 turns the limit off. */
   ipRequestsPerMinute: number
+  /** Anonymous sentences per client IP per day, per server instance; 0 turns it off. */
+  anonymousSentencePerIpDaily: number
   /** Anonymous /api/check calls per client IP per day, per server instance; 0 turns it off. */
   anonymousCheckPerIpDaily: number
   /** Anonymous proof turns per client IP per day, per server instance: one proof is four calls. */
   anonymousProofPerIpDaily: number
-  /** Saved phrases one user may keep; saving past it shows the result without storing it. */
+  /** Saved phrases one user may keep, up to the 300 the database allows; saving past it shows the result without storing it. */
   maxSavedPhrases: number
 }
 
@@ -79,6 +81,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     backendUrl: env.AMPLIFY_BACKEND_URL ?? '',
     publishableKey: env.AMPLIFY_BACKEND_PUBLISHABLE_KEY ?? '',
     ipRequestsPerMinute: intFromEnv(env.RATE_LIMIT_PER_IP_PER_MINUTE, 20),
+    anonymousSentencePerIpDaily: intFromEnv(env.CAP_ANONYMOUS_PER_IP_DAILY, 40),
     anonymousCheckPerIpDaily: intFromEnv(env.CAP_CHECK_ANONYMOUS_PER_IP_DAILY, 30),
     anonymousProofPerIpDaily: intFromEnv(env.CAP_PROOF_ANONYMOUS_PER_IP_DAILY, 10),
     maxSavedPhrases: intFromEnv(env.MAX_SAVED_PHRASES, DEFAULT_MAX_SAVED_PHRASES),

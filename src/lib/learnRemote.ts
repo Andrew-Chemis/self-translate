@@ -12,12 +12,11 @@ import type {
   SessionRecord,
 } from './learnTypes.ts'
 import { fetchAudio, rowTimings, rowTranslation } from './phrases.ts'
+import { LIST_COLUMNS } from './phrases.ts'
 
 const STATE_COLUMNS =
   'part_id, stability, difficulty, due_at, reps, lapses, state, learning_steps, scheduled_days, last_review_at'
 const PART_COLUMNS = 'id, lang, kind, surface, reading, meaning'
-const PHRASE_COLUMNS =
-  'id, target_lang, english, natural_text, literal_text, gloss, timings, voice_id, practice_again, created_at, last_practiced_at, practice_count, interval_days, next_review_at'
 const MAX_REGISTERED_PARTS = 400
 const MAX_PART_LINKS = 400
 
@@ -141,7 +140,7 @@ export function createRemoteStore(): LearnStore {
         'Could not load your phrases',
         await backend()
           .from('phrase_parts')
-          .select(`part_id, phrases!inner(${PHRASE_COLUMNS})`)
+          .select(`part_id, phrases!inner(${LIST_COLUMNS})`)
           .in('part_id', ids)
           .eq('phrases.target_lang', lang)
           .limit(MAX_PART_LINKS),
@@ -211,7 +210,7 @@ export function createRemoteStore(): LearnStore {
         'Could not load your phrases',
         await backend()
           .from('phrases')
-          .select(PHRASE_COLUMNS)
+          .select(LIST_COLUMNS)
           .eq('target_lang', lang)
           .order('created_at', { ascending: false })
           .limit(limit),

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { PcmChunker, PcmDownsampler, downsample, floatTo16BitPcm } from '../src/lib/pcm.ts'
+import { PcmChunker, PcmDownsampler, floatTo16BitPcm } from '../src/lib/pcm.ts'
+
+const downsample = (input: Float32Array, inputRate: number) =>
+  new PcmDownsampler(inputRate).process(input)
 
 describe('downsample', () => {
   it('yields one output sample per three input samples for 48 kHz to 16 kHz', () => {
