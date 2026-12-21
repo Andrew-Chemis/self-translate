@@ -1,7 +1,15 @@
 // axe-core (wcag2a, wcag2aa, wcag21a, wcag21aa, best-practice, plus wcag2aaa contrast) over the app states, shared by the screenshot suite and `pnpm grade`.
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { openCompare, openConfirm, openExample, openTarget, seedDue, settle } from './helpers.mjs'
+import {
+  openCompare,
+  openConfirm,
+  openExample,
+  openLanding,
+  openTarget,
+  seedDue,
+  settle,
+} from './helpers.mjs'
 
 const require = createRequire(import.meta.url)
 let source = null
@@ -14,6 +22,7 @@ export const axeAvailable = source !== null
 
 /** The states a visitor can reach without an account; the third item marks a state a live run skips: it spends on a model-backed example, or needs the signed-in mock backend. */
 export const STATES = [
+  ['landing', async (e) => openLanding(e), false],
   ['speak', async (e) => e.go('/'), false],
   ['example-learn', async (e) => openExample(e), true],
   [

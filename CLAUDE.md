@@ -24,6 +24,15 @@ adding: a new feature, option or doc needs a reason a judge or a learner would n
   folder), and `docs/phone-checklist.md` on a real Android Chrome and iPhone Safari.
 - `docs/deploy.md` explains each check, the grader's groups and the deploy gates.
 
+## The landing page
+
+A browser that has not opened a phrase or signed in (`src/lib/visitor.ts`) gets the landing page at `/`: the
+composer of `src/screens/Speak.tsx` inside `src/components/Landing.tsx`, styled in `src/landing.css`.
+`vite.config.ts` prerenders it into `dist/index.html`, and `public/boot.js` hides that copy from returning
+learners. Its demo sentence is a recorded sample (`src/lib/demo.ts`, `public/demo/`), so it calls no API.
+Specs open the app itself unless they pass `firstVisit: true` to `makeEnv`. `node scripts/make-og.mjs`
+redraws the share card.
+
 ## UI and copy
 
 - UI states change colour, background, outline and opacity only: never border-width, font-weight or

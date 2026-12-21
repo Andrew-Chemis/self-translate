@@ -7,18 +7,18 @@
     <meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)" />
     <meta
       name="description"
-      content="Say or type an English sentence, hear it in Japanese, Spanish or Italian three ways, slow it down, build it up and say it back. No account needed."
+      content="Say or type an English sentence, hear it in Japanese, Spanish or Italian, then build it up from the last words until you can say it. Free, no account."
     />
     <link rel="canonical" href="https://self-translate.amplify.app/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Self-translate" />
     <meta
       property="og:title"
-      content="Self-translate: learn Japanese, Spanish or Italian from your own sentences"
+      content="Learn Japanese, Spanish or Italian from your own sentences"
     />
     <meta
       property="og:description"
-      content="Say or type an English sentence, hear it in Japanese, Spanish or Italian three ways, slow it down, build it up and say it back. No account needed."
+      content="Say or type an English sentence, hear it in Japanese, Spanish or Italian, then build it up from the last words until you can say it. Free, no account."
     />
     <meta property="og:url" content="https://self-translate.amplify.app/" />
     <meta property="og:image" content="https://self-translate.amplify.app/og.png" />
@@ -26,16 +26,16 @@
     <meta property="og:image:height" content="630" />
     <meta
       property="og:image:alt"
-      content="Self-translate: learn Japanese, Spanish or Italian from your own sentences"
+      content="A Japanese sentence built up in four steps from its last words, beside the words: Learn to say your own sentences"
     />
     <meta name="twitter:card" content="summary_large_image" />
     <meta
       name="twitter:title"
-      content="Self-translate: learn Japanese, Spanish or Italian from your own sentences"
+      content="Learn Japanese, Spanish or Italian from your own sentences"
     />
     <meta
       name="twitter:description"
-      content="Say or type an English sentence, hear it in Japanese, Spanish or Italian three ways, slow it down, build it up and say it back. No account needed."
+      content="Say or type an English sentence, hear it in Japanese, Spanish or Italian, then build it up from the last words until you can say it. Free, no account."
     />
     <meta name="twitter:image" content="https://self-translate.amplify.app/og.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -43,7 +43,11 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Self-translate" />
+    <script src="/boot.js"></script>
     <style>
+      .skip-prerender .prerender {
+        display: none;
+      }
       :root {
         color-scheme: light dark;
         --bg: #ffffff;
@@ -76,7 +80,7 @@
         margin: 0 auto;
         padding: 24px 20px 48px;
       }
-      .about h1 {
+      .about h2 {
         font-size: 26px;
         line-height: 1.2;
         letter-spacing: -0.015em;
@@ -85,13 +89,44 @@
         color: var(--brand);
       }
     </style>
-    <title>Self-translate: learn Japanese, Spanish or Italian from your own sentences</title>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://self-translate.amplify.app/#site",
+            "name": "Self-translate",
+            "url": "https://self-translate.amplify.app/"
+          },
+          {
+            "@type": "WebApplication",
+            "name": "Self-translate",
+            "url": "https://self-translate.amplify.app/",
+            "description": "Say or type an English sentence, hear it in Japanese, Spanish or Italian, then build it up from the last words until you can say it. Free, no account.",
+            "image": "https://self-translate.amplify.app/og.png",
+            "applicationCategory": "EducationalApplication",
+            "operatingSystem": "Any, in a web browser",
+            "browserRequirements": "Requires JavaScript",
+            "isAccessibleForFree": true,
+            "inLanguage": "en",
+            "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+            "author": {
+              "@type": "Person",
+              "name": "Andrew Chemis",
+              "url": "https://andrewchemis.dev"
+            }
+          }
+        ]
+      }
+    </script>
+    <title>Learn Japanese, Spanish or Italian from your own sentences</title>
   </head>
   <body>
     <div id="root"></div>
     <noscript>
       <main class="about">
-        <h1>Self-translate</h1>
+        <h2>About Self-translate</h2>
         <p>
           Self-translate helps you learn Japanese, Spanish or Italian from the sentences you say.
           Say or type an English sentence, then hear it back three ways: a natural translation, a

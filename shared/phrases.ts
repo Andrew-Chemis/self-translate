@@ -8,7 +8,7 @@ export const DIFFICULTY_LABELS: Record<Difficulty, string> = {
   challenge: 'Challenge',
 }
 
-interface SamplePhrase {
+export interface SamplePhrase {
   /** Stable key for caches and the example_phrases table. Never reuse or renumber an id. */
   id: string
   level: Difficulty

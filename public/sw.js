@@ -1,7 +1,7 @@
 // Caches the app shell only. API calls, other origins and non-GET requests always go to the network.
 // The build stamps __BUILD_ID__ with a hash of the built files, so each build owns its own cache.
 const CACHE = 'self-translate-shell-__BUILD_ID__'
-const SHELL = ['/', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/pcm-worklet.js']
+const SHELL = ['/', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/pcm-worklet.js', '/boot.js']
 
 // The page that registered this worker loaded its scripts before the worker could see them, so the
 // built assets named in the HTML are cached here; without them an offline reload has no app code.

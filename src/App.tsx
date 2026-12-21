@@ -8,8 +8,8 @@ import { TodayLinkProvider } from './lib/nav.tsx'
 import { Notice } from './components/Notice.tsx'
 import { backend, initBackend } from './lib/backend.ts'
 import { isResetPath } from './lib/account.ts'
-import { LEARN_KEY } from './lib/learnKey.ts'
 import { loadEnum, saveItem } from './lib/storage.ts'
+import { STARTED_KEY, hasLocalLearning, isNewVisitor } from './lib/visitor.ts'
 import type { DueCount } from './lib/dueCount.ts'
 import type { AuthMode } from './screens/Auth.tsx'
 import { Speak } from './screens/Speak.tsx'
@@ -26,15 +26,6 @@ const ResetPassword = lazy(() =>
 )
 
 const NONE_DUE: DueCount = { parts: 0, phrases: 0, total: 0 }
-
-/** Whether a visitor has progress on this device; without any, the learning code is not loaded. */
-function hasLocalLearning(): boolean {
-  try {
-    return localStorage.getItem(LEARN_KEY) !== null
-  } catch {
-    return false
-  }
-}
 
 /** The due count, from the learning code that loads on demand; none when it cannot be read. */
 async function dueNow(lang: LangCode, anonymous: boolean): Promise<DueCount> {
@@ -114,7 +105,151 @@ const landingTab = (due: number): Tab => (due > 0 ? 'today' : 'speak')
 type Tab = 'speak' | 'today' | 'history' | 'account' | 'privacy' | 'costs'
 type Session = { status: 'loading' } | { status: 'out' } | { status: 'in'; email: string }
 
+function Foot({
+  landing,
+  onPrivacy,
+  onCosts,
+}: {
+  landing: boolean
+  onPrivacy: () => void
+  onCosts: () => void
+}) {
+  // With no tab bar on the landing page, these links are its navigation.
+  const Links = landing ? 'nav' : 'div'
+  return (
+    <footer className="foot">
+      <Links aria-label={landing ? 'More' : undefined}>
+        <button className="link" onClick={onPrivacy}>
+          Privacy and help
+        </button>{' '}
+        <Sep />{' '}
+        <button className="link" onClick={onCosts}>
+          Costs
+        </button>{' '}
+        <Sep />{' '}
+        <a className="link foot-link" href="/about.html">
+          About
+        </a>{' '}
+        <Sep />{' '}
+        <a className="link foot-link" href="https://andrewchemis.dev">
+          By Andrew Chemis
+        </a>
+      </Links>
+    </footer>
+  )
+}
+
+function TopBar({
+  landing,
+  lang,
+  onLang,
+  onHome,
+  onSignIn,
+}: {
+  landing: boolean
+  lang: LangCode
+  onLang: (lang: LangCode) => void
+  onHome: () => void
+  onSignIn: () => void
+}) {
+  // The landing page's own headline is its h1.
+  const Brand = landing ? 'div' : 'h1'
+  return (
+    <header className="top">
+      <Brand className="brand">
+        <a
+          className="home-link"
+          href="/"
+          onClick={(e) => {
+            e.preventDefault()
+            onHome()
+          }}
+        >
+          Self-translate
+        </a>
+      </Brand>
+      <Segmented
+        label="Language to learn"
+        className="lang-toggle"
+        value={lang}
+        onSelect={onLang}
+        options={LANG_CODES.map((code) => ({
+          value: code,
+          label: LANGUAGES[code].nativeLabel,
+          lang: code,
+          name: LANGUAGES[code].label,
+        }))}
+      />
+      {landing && (
+        <button className="link" onClick={onSignIn}>
+          Sign in
+        </button>
+      )}
+    </header>
+  )
+}
+
+function TabBar({
+  tab,
+  signedIn,
+  due,
+  onTab,
+}: {
+  tab: Tab
+  signedIn: boolean
+  due: number
+  onTab: (tab: Tab) => void
+}) {
+  return (
+    <nav className="tabbar" aria-label="Main">
+      {tabsFor(signedIn).map(([id, label]) => (
+        <button
+          key={id}
+          className={tab === id ? 'nav active' : 'nav'}
+          aria-current={tab === id ? 'page' : undefined}
+          aria-describedby={id === 'today' ? 'today-due' : undefined}
+          onClick={() => onTab(id)}
+        >
+          {label}
+          {id === 'today' && (
+            <span
+              className="nav-dot"
+              aria-hidden="true"
+              style={{ opacity: due > 0 && tab !== 'today' ? 1 : 0 }}
+            />
+          )}
+        </button>
+      ))}
+      <span id="today-due" className="sr-only">
+        {due > 0 ? `${due} due` : ''}
+      </span>
+    </nav>
+  )
+}
+
+function Booting({ state, onRetry }: { state: string; onRetry: () => void }) {
+  if (state === 'loading')
+    return (
+      <main className="shell boot">
+        <Skeleton />
+      </main>
+    )
+  return (
+    <main className="shell">
+      <Notice kind="error" onRetry={onRetry} retryLabel="Retry">
+        Could not reach Self-translate. Check your connection and reload.
+      </Notice>
+    </main>
+  )
+}
+
 const LANG_KEY = 'self-translate.lang'
+
+/** A link may name the language, such as `/?lang=es`; else the one used last in this browser. */
+function startLang(): LangCode {
+  const asked = new URLSearchParams(window.location.search).get('lang')
+  return isLangCode(asked) ? asked : loadEnum(LANG_KEY, isLangCode, 'ja')
+}
 
 export function App() {
   const [ready, setReady] = useState<'loading' | 'ready' | string>('loading')
@@ -128,7 +263,13 @@ export function App() {
   }, [])
   // Bumped by the title link so the home screen remounts at its start, even when already open.
   const [homeKey, setHomeKey] = useState(0)
-  const [lang, setLang] = useState<LangCode>(() => loadEnum(LANG_KEY, isLangCode, 'ja'))
+  const [lang, setLang] = useState<LangCode>(startLang)
+  const [firstVisit] = useState(isNewVisitor)
+  const [fresh, setFresh] = useState(firstVisit)
+  const markStarted = useCallback(() => {
+    saveItem(STARTED_KEY, '1')
+    setFresh(false)
+  }, [])
   const [authMode, setAuthMode] = useState<AuthMode>('sign-in')
   const [resetting, setResetting] = useState(() => isResetPath(window.location.pathname))
   const [infoFrom, setInfoFrom] = useState<Tab>('speak')
@@ -141,12 +282,13 @@ export function App() {
     const email = data?.session?.user?.email
     if (data?.session) {
       setSession({ status: 'in', email: email ?? '' })
+      markStarted()
       if (!navigated.current) setTab('speak')
     } else {
       setSession({ status: 'out' })
       setDue(null)
     }
-  }, [])
+  }, [markStarted])
 
   const boot = useCallback(() => {
     initBackend()
@@ -193,22 +335,12 @@ export function App() {
     saveItem(LANG_KEY, next)
   }
 
-  if (ready === 'loading') {
-    return (
-      <main className="shell boot">
-        <Skeleton />
-      </main>
-    )
-  }
-  if (ready !== 'ready') {
-    return (
-      <main className="shell">
-        <Notice kind="error" onRetry={retryBoot} retryLabel="Retry">
-          Could not reach Self-translate. Check your connection and reload.
-        </Notice>
-      </main>
-    )
-  }
+  const landing = fresh && session.status !== 'in' && tab === 'speak' && !resetting
+  // Speak needs no account, so a first visit does not wait for the sign-in service. This holds
+  // after a phrase opens too, or the boot screen would take that phrase away.
+  const early = firstVisit && tab === 'speak' && !resetting
+
+  if (ready !== 'ready' && !early) return <Booting state={ready} onRetry={retryBoot} />
 
   const signedIn = session.status === 'in'
   const goHome = () => {
@@ -235,13 +367,18 @@ export function App() {
     void refreshSession()
   }
 
-  const tabs = tabsFor(signedIn)
+  const openSignIn = () => {
+    setAuthMode('sign-in')
+    navigate('account')
+  }
+  const openTab = (id: Tab) => (id === 'account' && !signedIn ? openSignIn() : navigate(id))
+
   const shown = resetting ? null : tab
 
   return (
     <PrefsProvider>
       <TodayLinkProvider value={() => navigate('today')}>
-        <div className="shell">
+        <div className={landing ? 'shell landing' : 'shell'}>
           <a
             className="skip-link"
             href="#main"
@@ -252,32 +389,13 @@ export function App() {
           >
             Skip to content
           </a>
-          <header className="top">
-            <h1>
-              <a
-                className="home-link"
-                href="/"
-                onClick={(e) => {
-                  e.preventDefault()
-                  goHome()
-                }}
-              >
-                Self-translate
-              </a>
-            </h1>
-            <Segmented
-              label="Language to learn"
-              className="lang-toggle"
-              value={lang}
-              onSelect={changeLang}
-              options={LANG_CODES.map((code) => ({
-                value: code,
-                label: LANGUAGES[code].nativeLabel,
-                lang: code,
-                name: LANGUAGES[code].label,
-              }))}
-            />
-          </header>
+          <TopBar
+            landing={landing}
+            lang={lang}
+            onLang={changeLang}
+            onHome={goHome}
+            onSignIn={openSignIn}
+          />
 
           {!online && (
             <output className="offline-banner">
@@ -314,6 +432,8 @@ export function App() {
                     anonymous={!signedIn}
                     onToday={() => navigate('today')}
                     onSignUp={goSignUp}
+                    landing={landing}
+                    onStarted={markStarted}
                   />
                 )}
                 {shown === 'privacy' && <Privacy onBack={() => navigate(infoFrom)} />}
@@ -344,50 +464,9 @@ export function App() {
             </ScreenBoundary>
           </main>
 
-          <footer className="foot">
-            <button className="link" onClick={openPrivacy}>
-              Privacy and help
-            </button>{' '}
-            <Sep />{' '}
-            <button className="link" onClick={() => openInfo('costs')}>
-              Costs
-            </button>{' '}
-            <Sep />{' '}
-            <a className="link foot-link" href="/about.html">
-              About
-            </a>{' '}
-            <Sep />{' '}
-            <a className="link foot-link" href="https://andrewchemis.dev">
-              By Andrew Chemis
-            </a>
-          </footer>
+          <Foot landing={landing} onPrivacy={openPrivacy} onCosts={() => openInfo('costs')} />
 
-          <nav className="tabbar" aria-label="Main">
-            {tabs.map(([id, label]) => (
-              <button
-                key={id}
-                className={tab === id ? 'nav active' : 'nav'}
-                aria-current={tab === id ? 'page' : undefined}
-                aria-describedby={id === 'today' ? 'today-due' : undefined}
-                onClick={() => {
-                  if (id === 'account' && !signedIn) setAuthMode('sign-in')
-                  navigate(id)
-                }}
-              >
-                {label}
-                {id === 'today' && (
-                  <span
-                    className="nav-dot"
-                    aria-hidden="true"
-                    style={{ opacity: dueTotal > 0 && tab !== 'today' ? 1 : 0 }}
-                  />
-                )}
-              </button>
-            ))}
-            <span id="today-due" className="sr-only">
-              {dueTotal > 0 ? `${dueTotal} due` : ''}
-            </span>
-          </nav>
+          {!landing && <TabBar tab={tab} signedIn={signedIn} due={dueTotal} onTab={openTab} />}
         </div>
       </TodayLinkProvider>
     </PrefsProvider>

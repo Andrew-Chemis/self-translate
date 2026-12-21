@@ -346,6 +346,15 @@ Append-only. Facts only. Dates are 2026-12-16 unless stated.
 - Geometry changed on purpose, no tolerance loosened: the No form becomes one line with "Change" once answered; the comparison has a "Play it" button in its second row; the confirm screen's first row holds "Try again" or "Edit"; a check result starts with the words not heard, above the meaning rows; the proof has one more line when there is no microphone.
 - Unverified live: how well the model returns `corrected` unchanged for a sentence that is already fine (each needless change shows as a difference and can record a miss), its latency at the longer output, and "Try again" starting a recording on iOS Safari.
 
+## Landing page (2026-12-21)
+
+- Scope: a browser that has not opened a phrase, saved practice or signed in gets a landing page at `/` around the same Speak composer. It adds copy, one recorded demo sentence built up from its last words, and samples by level; no new app feature and no API call before the visitor acts. Opening a sentence sets `self-translate.started` and the page does not come back on that device.
+- The demo audio and word timings come from the deployed app's stored answers for `e-lost-my-bag`. If that sample is regenerated, `src/lib/demo.ts` and `public/demo/` keep the older recording.
+- The page is prerendered into `dist/index.html`, so its text is readable without JavaScript. `public/boot.js` is a file, not an inline script, because the content security policy allows no inline scripts.
+- The tab bar and the direction switch are not on the landing page. Both appear after the first sentence opens.
+- Search: title, description, share card, `robots.txt`, `sitemap.xml` and JSON-LD for WebSite and WebApplication. No FAQ markup, because Google no longer shows FAQ results.
+- Unverified: the page on a real iPhone and Android phone, demo playback outside the test browser, and any conversion figure.
+
 ## Codebase cleanup (2026-12-21)
 
 - Saved words: `20261221000001_private_parts_and_limits.sql` stops anyone reading the parts catalog beyond their own progress, refuses progress on a word that is not in one of the caller's phrases (whether the insert was accepted used to reveal other learners' words), and removes a word with the last row that holds it. Tested on a local PostgreSQL 16, not on the live backend. A simpler design would drop the catalog, since a part's id holds its language, kind and surface; it was left because it also changes the due queries.

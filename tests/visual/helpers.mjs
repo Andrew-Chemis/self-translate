@@ -5,6 +5,7 @@ import { partsOfPhrase } from '../../shared/parts.ts'
 import { weekStart as weekStartOf } from '../../shared/proof.ts'
 import { build } from '../fixtures/phrases.ts'
 import { MEANT_ENGLISH } from '../fixtures/spoken.ts'
+import { STARTED_KEY } from '../../src/lib/visitor.ts'
 import { launch, makeEnv, settle } from './mocks.mjs'
 
 /** Screenshots go to an ignored folder; the geometric assertions are the gate. */
@@ -21,6 +22,20 @@ export async function shot(e, name) {
 }
 
 export const same = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+
+/** Opens the page as a first visit does: undoes the "has used the app" mark the environment sets. */
+export async function openLanding(e, path = '/') {
+  await e.page.addInitScript((key) => {
+    try {
+      if (!sessionStorage.getItem('landing-opened')) localStorage.removeItem(key)
+      sessionStorage.setItem('landing-opened', '1')
+    } catch {
+      // about:blank has no storage
+    }
+  }, STARTED_KEY)
+  await e.go(path)
+  await e.page.waitForSelector('.landing')
+}
 
 /** Opens the first sample example and waits for the card. */
 export async function openExample(e, index = 0) {

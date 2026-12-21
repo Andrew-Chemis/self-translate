@@ -7,6 +7,7 @@ import { MP3, build, phraseResult } from '../fixtures/phrases.ts'
 import { partnerLine } from '../fixtures/proof.ts'
 import { MEANT_ENGLISH, meaningFixture, meantResult } from '../fixtures/spoken.ts'
 import { costsFixture, usageFixture } from '../fixtures/summaries.ts'
+import { STARTED_KEY } from '../../src/lib/visitor.ts'
 import { chromium } from './playwright.mjs'
 
 export { chromium }
@@ -147,6 +148,8 @@ export async function makeEnv({
   h = 844,
   seed = 7,
   reducedMotion = 'reduce',
+  // A first visit, which opens the landing page. Off by default: the other specs test the app itself.
+  firstVisit = false,
 } = {}) {
   const ctx = await browser.newContext({
     viewport: { width: w, height: h },
@@ -157,6 +160,14 @@ export async function makeEnv({
     serviceWorkers: 'block',
   })
   const page = await ctx.newPage()
+  if (!firstVisit)
+    await page.addInitScript((key) => {
+      try {
+        localStorage.setItem(key, '1')
+      } catch {
+        // about:blank has no storage
+      }
+    }, STARTED_KEY)
   const log = []
   // `mic` is 'granted', 'denied' (getUserMedia rejects, as after a refused prompt) or 'absent' (no media devices).
   if (mic !== 'granted')

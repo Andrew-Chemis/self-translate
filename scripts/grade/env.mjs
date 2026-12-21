@@ -1,9 +1,11 @@
 // The page environment the browser checks share: one context and page, mocked or plain.
 
+import { STARTED_KEY } from '../../src/lib/visitor.ts'
+
 /** The error code of every 429 an /api call answered in a page, in order; checks-page reads it to retry or skip. */
 export const limited = []
 
-/** One page in a fresh context: mocked (makeEnv) or plain. Counts getUserMedia calls and logs requests. */
+/** One page in a fresh context: mocked (makeEnv) or plain. `firstVisit` opens the landing page, as a judge would see it. Counts getUserMedia calls and logs requests. */
 export async function openEnv({
   browser,
   mocks,
@@ -12,10 +14,11 @@ export async function openEnv({
   w = 390,
   h = 844,
   mic = 'none',
+  firstVisit = false,
 }) {
   let e
   if (mocks) {
-    e = await mocks.makeEnv({ browser, scheme, w, h })
+    e = await mocks.makeEnv({ browser, scheme, w, h, firstVisit })
   } else {
     const ctx = await browser.newContext({
       viewport: { width: w, height: h },
@@ -25,6 +28,7 @@ export async function openEnv({
       permissions: mic === 'fake' ? ['microphone'] : [],
     })
     const page = await ctx.newPage()
+    if (!firstVisit) await page.addInitScript((k) => localStorage.setItem(k, '1'), STARTED_KEY)
     const log = []
     page.on('console', (m) => m.type() === 'error' && log.push(`console.error: ${m.text()}`))
     page.on('pageerror', (err) => log.push(`pageerror: ${err.message}`))
