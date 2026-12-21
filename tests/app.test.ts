@@ -47,6 +47,7 @@ function setup(overrides: Partial<AppDeps> = {}) {
     },
     translate: vi.fn(async () => translation),
     speak: vi.fn(async () => speech),
+    meaning: vi.fn(async () => ({ understood: false as const })),
     check: vi.fn(async () => ({
       back_translation: 'Hello',
       verdict: 'correct' as const,

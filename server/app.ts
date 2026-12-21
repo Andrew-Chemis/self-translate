@@ -29,6 +29,7 @@ import type {
   CheckResult,
   CostsSummary,
   GlossEntry,
+  Meaning,
   Translation,
   UsageSummary,
 } from '../shared/types.ts'
@@ -37,6 +38,8 @@ export interface AppDeps {
   config: ServerConfig
   translate(english: string, lang: LangCode): Promise<Translation>
   speak(text: string, lang: LangCode): Promise<SpeechResult>
+  /** What something said in the target language means; no audio. */
+  meaning(text: string, lang: LangCode): Promise<Meaning>
   presignTranscribe(languageCode: string): Promise<string>
   check(english: string, transcript: string, lang: LangCode): Promise<CheckResult>
   /** One role-play line and which target words the learner's reply used. */
@@ -233,6 +236,7 @@ export function createApp(deps: AppDeps): Hono {
 
   app.post('/api/phrases', async (c) => {
     const body = await readBody(c)
+    if (body.heard !== undefined) return heardMeaning(c, body)
     const english = str(body, 'english')
     if (!english) throw new ApiError('bad_request', 400, 'Say or type an English sentence first.')
     if (english.length > MAX_ENGLISH_CHARS) {
@@ -249,6 +253,33 @@ export function createApp(deps: AppDeps): Hono {
     await pipeline.saveFor(session, result)
     return c.json(result)
   })
+
+  /**
+   * The other direction: what the learner said in the target language. It counts one `sentence`
+   * slot like any translation; no audio is made and nothing is saved until the learner says yes.
+   */
+  async function heardMeaning(c: Context, body: Record<string, unknown>) {
+    const heard = str(body, 'heard')
+    const lang = langFrom(body.targetLang)
+    if (!heard) {
+      throw new ApiError(
+        'bad_request',
+        400,
+        `Say or type a ${LANGUAGES[lang].label} sentence first.`,
+      )
+    }
+    if (heard.length > MAX_ENGLISH_CHARS) {
+      throw new ApiError('bad_request', 400, `Keep it under ${MAX_ENGLISH_CHARS} characters.`)
+    }
+    const { owner } = await identify(c)
+    const result = await withQuota(
+      deps.usage,
+      { owner, caps: deps.config.caps, kind: 'sentence' },
+      () => deps.meaning(heard, lang),
+    )
+    c.header('Cache-Control', 'no-store')
+    return c.json(result)
+  }
 
   // Retry the audio of a translation whose speech failed; it costs one sentence slot, given
   // back if the audio fails again.

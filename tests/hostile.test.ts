@@ -33,6 +33,7 @@ function makeApp() {
   const deps: AppDeps = {
     config: { ...loadConfig({}), ipRequestsPerMinute: 0 },
     translate: vi.fn(async () => translation),
+    meaning: vi.fn(async () => ({ understood: false as const })),
     speak: vi.fn(async () => ({
       audioBase64: 'QUJD',
       voiceId: 'Kazuha',

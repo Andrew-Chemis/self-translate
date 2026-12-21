@@ -85,7 +85,7 @@ function buildSystemPrompt(lang: LangCode): string {
   ].join('\n')
 }
 
-function chunkRule(label: string, bunsetsu: boolean): string {
+export function chunkRule(label: string, bunsetsu: boolean): string {
   const unit = bunsetsu
     ? 'a content word together with the particles that follow it (like a bunsetsu)'
     : 'a short phrase unit, such as an article with its noun or an auxiliary with its verb'
