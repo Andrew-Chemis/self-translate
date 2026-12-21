@@ -187,7 +187,8 @@ export class PhraseAudio {
         this.ownPauses -= 1
         return
       }
-      this.run?.finish('interrupted', false)
+      // At the end of the file a browser sends 'pause' just before 'ended'.
+      this.run?.finish(el.ended ? 'done' : 'interrupted', false)
     })
     if (!this.url) {
       el.src = SILENT_WAV

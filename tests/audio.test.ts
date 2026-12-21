@@ -25,6 +25,7 @@ class FakeAudio {
   currentTime = 0
   readyState = 4
   paused = true
+  ended = false
   playbackRate = 1
   defaultPlaybackRate = 1
   preservesPitch = true
@@ -158,6 +159,19 @@ describe('PhraseAudio', () => {
     await vi.advanceTimersByTimeAsync(5)
     audio.stop()
     expect(await second).toBe('stopped')
+  })
+
+  it('counts the pause a browser sends as the audio runs out as done', async () => {
+    const audio = new PhraseAudio(async () => Buffer.from([1]).toString('base64'))
+    audio.unlock()
+    const el = FakeAudio.last
+    const p = audio.playSpan({ startMs: 0, endMs: 900 }, 1)
+    await vi.advanceTimersByTimeAsync(5)
+    el.paused = true
+    el.ended = true
+    el.emit('pause')
+    el.emit('ended')
+    expect(await p).toBe('done')
   })
 
   it('reports an outside pause as interrupted but not its own pause', async () => {
