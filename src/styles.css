@@ -550,7 +550,7 @@ rt {
   display: grid;
   grid-template-columns: 132px 1fr;
   gap: 4px 12px;
-  margin: 0;
+  margin: 12px 0 0;
   font-size: 15px;
 }
 .kv dt {

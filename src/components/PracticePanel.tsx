@@ -338,7 +338,7 @@ export function PracticePanel({
       // Stop at the transcript: the user fixes it, then taps Translate.
       onFinal: (finalText) => {
         const outcome = transcriptOutcome(finalText)
-        setText(outcome.text)
+        setText(outcome.text || before)
         setAnnounce(outcome.text ? `Transcript: ${outcome.text}` : '')
         setFailure(outcome.error ? { message: outcome.error, code: '' } : null)
         setPhase('idle')

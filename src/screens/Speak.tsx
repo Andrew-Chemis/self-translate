@@ -229,18 +229,16 @@ export function Speak({
   const demo = useDemo(targetLang, landing, micBusy)
   useEffect(preloadPhraseSession, [])
 
-  // The landing page asks for English, so its result needs the English composer even where an earlier
-  // visit left the switch on the other side.
-  useEffect(() => {
-    if (landing && direction === 'target') setDirection('english')
-  }, [landing, direction, setDirection])
-
   const opened = useCallback(
     (open: boolean) => {
       setResultOpen(open)
-      if (open) onStarted()
+      if (!open) return
+      // The landing page asked for English, so its result stays with the English composer even where
+      // an earlier visit left the switch on the other side.
+      if (landing) setDirection('english')
+      onStarted()
     },
-    [onStarted],
+    [landing, setDirection, onStarted],
   )
 
   const goTo = (next: View) => {

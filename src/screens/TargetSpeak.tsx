@@ -96,7 +96,7 @@ export function TargetSpeak({
         const value = finalText.trim().slice(0, MAX_ENGLISH_CHARS)
         // Japanese with no kana or kanji is noise or English, so nothing usable was said.
         if (!value || (targetLang === 'ja' && !hasJapanese(value))) {
-          setText('')
+          setText(before)
           setPhase('idle')
           setFailure({ message: NO_SPEECH_MESSAGE, code: '', retry: false })
           return

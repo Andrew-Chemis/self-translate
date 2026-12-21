@@ -215,4 +215,15 @@ describe('landing page', () => {
       await page.getByRole('button', { name: 'Stop recording' }).click()
       await page.waitForFunction(() => !document.querySelector('.demo-play button').disabled)
     }))
+
+  it('gives back what was typed when a recording hears nothing', () =>
+    onLanding({}, async (e, page) => {
+      e.state.ws.mode = 'silent'
+      await page.locator('#own-sentence').fill('My own sentence')
+      await page.locator('.record').click()
+      await page.getByText('Listening ·').waitFor()
+      await page.getByRole('button', { name: 'Stop recording' }).click()
+      await page.waitForSelector('[role=alert]')
+      assert.equal(await page.locator('#own-sentence').inputValue(), 'My own sentence')
+    }))
 })

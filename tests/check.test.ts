@@ -118,9 +118,10 @@ describe('combineGrade', () => {
     expect(combineGrade('correct', 0)).toBe('correct')
   })
 
-  it('is correct for a word match at 85 or more unless the meaning is off', () => {
+  it('is correct for a full word match, and never says more than the check below that', () => {
     expect(LENIENT_MATCH_PERCENT).toBe(85)
-    expect(combineGrade('close', 85)).toBe('correct')
+    expect(combineGrade('close', 100)).toBe('correct')
+    expect(combineGrade('close', 90)).toBe('close')
     // "I do not eat meat" with the negation missing matches most words.
     expect(combineGrade('off', 90)).toBe('close')
     expect(combineGrade('off', 100)).toBe('correct')

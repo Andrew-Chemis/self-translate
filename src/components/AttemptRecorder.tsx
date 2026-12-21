@@ -152,6 +152,7 @@ export function AttemptRecorder({
       setStarting(false)
       timerRef.current = setTimeout(stop, MAX_RECORD_SECONDS * 1000)
     } catch (err) {
+      streamRef.current?.getTracks().forEach((t) => t.stop())
       if (!mounted.current) return
       setError(micError(err).message)
       setStarting(false)

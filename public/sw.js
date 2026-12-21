@@ -5,12 +5,22 @@ const SHELL = ['/', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/pcm
 
 // The page that registered this worker loaded its scripts before the worker could see them, so the
 // built assets named in the HTML are cached here; without them an offline reload has no app code.
+// A host with a page fallback answers a missing script with HTML; keeping that would break the app offline.
+const usable = (response) =>
+  response.ok && !(response.headers.get('content-type') ?? '').includes('text/html')
+
 async function precache() {
   const cache = await caches.open(CACHE)
   await cache.addAll(SHELL)
   const html = await (await cache.match('/')).text()
   const assets = [...html.matchAll(/(?:src|href)="(\/assets\/[^"]+)"/g)].map((m) => m[1])
-  await cache.addAll(assets)
+  await Promise.all(
+    assets.map(async (path) => {
+      const response = await fetch(path)
+      if (!usable(response)) throw new Error(`${path} is missing`)
+      await cache.put(path, response)
+    }),
+  )
 }
 
 self.addEventListener('install', (event) => {
@@ -46,7 +56,7 @@ self.addEventListener('fetch', (event) => {
         (hit) =>
           hit ||
           fetch(request).then((response) => {
-            if (response.ok) {
+            if (usable(response)) {
               const copy = response.clone()
               caches.open(CACHE).then((cache) => cache.put(request, copy))
             }

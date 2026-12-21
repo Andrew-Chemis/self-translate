@@ -380,3 +380,5 @@ Append-only. Facts only. Dates are 2026-12-16 unless stated.
 - `spa_fallback` in `amplify.jsonc`: the live site answered 404 for `/reset-password` on 2026-12-21, so no reset link could have worked.
 - Checked on the live site at 8b11cc9 with no account and Chromium: a sample opens and plays, a typed sentence translates in 2.4 s, a typed answer is checked, Today opens. Unverified: every signed-in flow, the reset link after a deploy, and real phones.
 - Amazon Transcribe may store audio to improve the service unless the AWS organization sets an AI services opt-out policy. That is an owner step in the management account; the app cannot set it.
+- A "close" meaning check is graded close unless every word matched. A match of 85% used to grade it correct, so one result said both "Meaning: matches" and "Meaning: close". The 85% rule applies only when the check could not run.
+- The service worker keeps no HTML under `/assets/`, because `spa_fallback` may answer a missing script with the page. What the live host answers there is unverified.

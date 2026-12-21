@@ -68,7 +68,16 @@ for (const size of [MOBILE, { ...MOBILE, w: 320, h: 640 }]) {
         window.played = []
         window.seen = []
         const line = document.querySelector('.dock .status-line')
-        new MutationObserver(() => window.seen.push(line.textContent)).observe(line, {
+        const boxesNow = () =>
+          [...document.querySelectorAll('.attempt-actions .btn')].map((b) => {
+            const r = b.getBoundingClientRect()
+            return [r.x, r.y, r.width, r.height].map((n) => Math.round(n * 10) / 10)
+          })
+        window.during = {}
+        new MutationObserver(() => {
+          window.seen.push(line.textContent)
+          window.during[line.textContent] = boxesNow()
+        }).observe(line, {
           childList: true,
           characterData: true,
           subtree: true,
@@ -87,8 +96,13 @@ for (const size of [MOBILE, { ...MOBILE, w: 320, h: 640 }]) {
         'true',
       )
       if (size.w === MOBILE.w) await shot(e, 'attempt-comparing')
-      await e.page.getByText('Playing the target').waitFor()
-      assert.deepEqual(await boxes(e), rest, 'unchanged while the target plays')
+      // The target clip is short, so its moment is recorded in the page, not caught from outside.
+      await e.page.waitForFunction(() => window.during['Playing the target'])
+      assert.deepEqual(
+        await e.page.evaluate(() => window.during['Playing the target']),
+        rest,
+        'unchanged while the target plays',
+      )
       await e.page.waitForFunction(() => window.seen.length >= 3)
       await e.page.waitForFunction(
         (text) => document.querySelector('.dock .status-line').textContent === text,
