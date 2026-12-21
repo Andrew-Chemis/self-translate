@@ -13,7 +13,7 @@ Every figure is an estimate from the constants in `server/costs.ts` (prices date
 | Claude Haiku 5.5 | $0.0040             | $0.0026                 |
 | Claude Haiku 4.5 | $0.0066             | $0.0045                 |
 
-A sentence is 6 s of recording, 40 characters sent to Polly in 2 calls, 400 input and 500 output tokens. A check is 6 s of recording and 600 input and at most 300 output tokens.
+A sentence is 6 s of recording, 40 characters sent to Polly in 2 calls, 400 input and 500 output tokens. A check is 6 s of recording and 600 input and at most 300 output tokens. Haiku 5.5 also thinks before it answers; those output tokens are not measured yet and not in these figures.
 
 ### One weekly proof
 

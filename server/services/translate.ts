@@ -5,6 +5,7 @@ import { normalizeChunks } from '../../shared/align.ts'
 import type { GlossEntry, Translation } from '../../shared/types.ts'
 import {
   callModel,
+  modelRequest,
   MODEL_MAX_RETRIES,
   MODEL_TIMEOUT_MS,
   parseJsonObject,
@@ -58,6 +59,7 @@ export function createBedrockClient(
   return client as unknown as MessagesClient
 }
 
+const TRANSLATE_ANSWER_TOKENS = 4000
 const SENTENCE_TAG = 'sentence'
 const CLOSING_TAG = new RegExp(`<\\s*\\/\\s*${SENTENCE_TAG}`, 'gi')
 
@@ -96,22 +98,13 @@ function chunkRule(label: string, bunsetsu: boolean): string {
   ].join(' ')
 }
 
-export function supportsEffort(modelId: string): boolean {
-  return !/claude-(haiku|sonnet|opus)-4-5/.test(modelId)
-}
-
 export function buildRequest(modelId: string, english: string, lang: LangCode) {
-  return {
-    model: modelId,
-    max_tokens: 4000,
+  return modelRequest(modelId, {
     system: buildSystemPrompt(lang),
-    messages: [{ role: 'user', content: wrapUserText(english) }],
-    output_config: {
-      // Claude 4.5 models reject effort.
-      ...(supportsEffort(modelId) ? { effort: 'low' } : {}),
-      format: { type: 'json_schema', schema: TRANSLATION_SCHEMA },
-    },
-  }
+    user: wrapUserText(english),
+    schema: TRANSLATION_SCHEMA,
+    answerTokens: TRANSLATE_ANSWER_TOKENS,
+  })
 }
 
 function isString(v: unknown): v is string {

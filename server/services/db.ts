@@ -14,6 +14,10 @@ function dbErrorSummary(res: { status?: number; error?: unknown }): Record<strin
   return { status: res.status, code: typeof e.code === 'string' ? e.code : undefined }
 }
 
+/** A backend that is asleep, unreachable (status 0) or failing, as opposed to one that said no. */
+const isOutage = (status: number | undefined): boolean =>
+  status !== undefined && (status === 0 || status >= 500)
+
 export interface UserSession {
   userId: string
   /** Saved phrases this user owns. */
@@ -48,6 +52,13 @@ export function createUserDbFactory(config: ServerConfig): UserDbFactory {
       const who = await db.rpc('whoami')
       if (who.error || typeof who.data !== 'string' || who.data === '') {
         if (who.error) console.error('[db] whoami failed', JSON.stringify(dbErrorSummary(who)))
+        if (who.error && isOutage(who.status)) {
+          throw new ApiError(
+            'internal',
+            503,
+            'Your account could not be reached. Please try again in a moment.',
+          )
+        }
         throw new ApiError('unauthorized', 401, 'Your session has expired. Please sign in again.')
       }
       return {

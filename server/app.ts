@@ -107,8 +107,21 @@ export function createApp(deps: AppDeps): Hono {
   })
 
   const limiter = createIpLimiter(deps.config.ipRequestsPerMinute, deps.now)
-  const anonymousCheckCap = createDailyIpCap(deps.config.anonymousCheckPerIpDaily, deps.now)
-  const anonymousProofCap = createDailyIpCap(deps.config.anonymousProofPerIpDaily, deps.now)
+  /** The daily caps of each paid call, and how much of the visitors' pool one connection may use. */
+  const meters = {
+    sentence: {
+      caps: deps.config.caps,
+      ipCap: createDailyIpCap(deps.config.anonymousSentencePerIpDaily, deps.now),
+    },
+    check: {
+      caps: deps.config.checkCaps,
+      ipCap: createDailyIpCap(deps.config.anonymousCheckPerIpDaily, deps.now),
+    },
+    proof: {
+      caps: deps.config.proofCaps,
+      ipCap: createDailyIpCap(deps.config.anonymousProofPerIpDaily, deps.now),
+    },
+  }
 
   const limitByIp = async (c: Context, next: Next) => {
     if (!limiter.take(ipOf(c))) {
@@ -148,35 +161,27 @@ export function createApp(deps: AppDeps): Hono {
 
   async function identify(c: Context) {
     const session = await sessionFrom(c.req.header('authorization'))
-    return { session, owner: session?.userId ?? null }
+    return { session, owner: session?.userId ?? null, ip: ipOf(c) }
   }
 
   const pipeline = createPipeline(deps)
 
   /**
    * A model call that counts one slot of `kind`: an anonymous visitor also takes one of their
-   * per-IP daily uses first. `refundIp` gives that use back when the call fails, except on a
-   * refusal, which still cost a model call.
+   * per-IP daily uses first, given back when the call fails. A refusal keeps it, because it still
+   * cost a model call.
    */
   async function metered<T>(
-    c: Context,
-    spec: {
-      kind: 'check' | 'proof'
-      caps: Caps
-      ipCap: ReturnType<typeof createDailyIpCap>
-      refundIp: boolean
-    },
+    { owner, ip }: Awaited<ReturnType<typeof identify>>,
+    kind: keyof typeof meters,
     work: () => Promise<T>,
   ): Promise<T> {
-    const { session, owner } = await identify(c)
-    const ip = ipOf(c)
-    if (!session && !spec.ipCap.take(ip)) throwCap(spec.kind, 'ip')
+    const { caps, ipCap } = meters[kind]
+    if (!owner && !ipCap.take(ip)) throwCap(kind, 'ip')
     try {
-      return await withQuota(deps.usage, { owner, caps: spec.caps, kind: spec.kind }, work)
+      return await withQuota(deps.usage, { owner, caps, kind }, work)
     } catch (err) {
-      if (!session && spec.refundIp && !(err instanceof ApiError && err.code === 'refused')) {
-        spec.ipCap.refund(ip)
-      }
+      if (!owner && !(err instanceof ApiError && err.code === 'refused')) ipCap.refund(ip)
       throw err
     }
   }
@@ -193,12 +198,15 @@ export function createApp(deps: AppDeps): Hono {
       throw new ApiError('bad_request', 400, 'Unsupported recognition language.')
     }
     const { owner } = await identify(c)
-    // Recording is pointless for someone who cannot translate afterwards.
-    await charge(
-      deps.usage,
-      { owner, caps: deps.config.caps, kind: 'sentence' },
-      { consume: false },
-    )
+    // An English recording is only for translating, so it is pointless with no sentence left. The
+    // learner's own language is recorded for checks, which have their own caps.
+    if (language === DEFAULT_TRANSCRIBE_LANGUAGE) {
+      await charge(
+        deps.usage,
+        { owner, caps: deps.config.caps, kind: 'sentence' },
+        { consume: false },
+      )
+    }
     const url = await withQuota(
       deps.usage,
       { owner, caps: deps.config.presignCaps, kind: 'presign' },
@@ -240,13 +248,9 @@ export function createApp(deps: AppDeps): Hono {
     }
     const lang = langFrom(body.targetLang)
 
-    const { session, owner } = await identify(c)
-    const result = await withQuota(
-      deps.usage,
-      { owner, caps: deps.config.caps, kind: 'sentence' },
-      () => pipeline.runPipeline(english, lang),
-    )
-    await pipeline.saveFor(session, result)
+    const caller = await identify(c)
+    const result = await metered(caller, 'sentence', () => pipeline.runPipeline(english, lang))
+    await pipeline.saveFor(caller.session, result)
     return c.json(result)
   })
 
@@ -270,20 +274,15 @@ export function createApp(deps: AppDeps): Hono {
       throw new ApiError('bad_request', 400, 'That phrase cannot be spoken.')
     }
     const lang = body.targetLang
-    const { session, owner } = await identify(c)
-    const result = await withQuota(
-      deps.usage,
-      { owner, caps: deps.config.caps, kind: 'sentence' },
-      async (slot) => {
-        const spoken = await pipeline.withAudio(english, lang, { natural, literal, gloss })
-        if (spoken.audio_failed) {
-          await slot.refund()
-          throw new ApiError('speech_failed', 502, 'Could not generate the audio. Try again.')
-        }
-        return spoken
-      },
-    )
-    await pipeline.saveFor(session, result)
+    const caller = await identify(c)
+    const result = await metered(caller, 'sentence', async () => {
+      const spoken = await pipeline.withAudio(english, lang, { natural, literal, gloss })
+      if (spoken.audio_failed) {
+        throw new ApiError('speech_failed', 502, 'Could not generate the audio. Try again.')
+      }
+      return spoken
+    })
+    await pipeline.saveFor(caller.session, result)
     return c.json(result)
   })
 
@@ -303,10 +302,8 @@ export function createApp(deps: AppDeps): Hono {
       throw new ApiError('bad_request', 400, 'There is nothing to check. Say the sentence again.')
     }
     const lang = langFrom(body.lang)
-    const result = await metered(
-      c,
-      { kind: 'check', caps: deps.config.checkCaps, ipCap: anonymousCheckCap, refundIp: false },
-      () => deps.check(english, transcript, lang),
+    const result = await metered(await identify(c), 'check', () =>
+      deps.check(english, transcript, lang),
     )
     c.header('Cache-Control', 'no-store')
     return c.json(result)
@@ -316,11 +313,7 @@ export function createApp(deps: AppDeps): Hono {
   // Polly call. Each call counts one `proof` slot; a proof is four calls.
   app.post('/api/proof/turn', async (c) => {
     const input = readProofInput(await readBody(c))
-    const result = await metered(
-      c,
-      { kind: 'proof', caps: deps.config.proofCaps, ipCap: anonymousProofCap, refundIp: true },
-      () => runProofTurn(input),
-    )
+    const result = await metered(await identify(c), 'proof', () => runProofTurn(input))
     c.header('Cache-Control', 'no-store')
     return c.json(result)
   })

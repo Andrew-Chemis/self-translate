@@ -41,7 +41,7 @@ export const TYPICAL_SENTENCE = {
 export const TYPICAL_CHECK = {
   recordingSeconds: 6,
   modelInputTokens: 600,
-  /** The call's max_tokens ceiling, so the figure is an upper bound. */
+  /** The most the answer can be; thinking on Haiku 5.5 comes on top and is not measured yet. */
   modelOutputTokens: 300,
 }
 
@@ -49,7 +49,7 @@ export const TYPICAL_CHECK = {
 export const TYPICAL_PROOF_TURN = {
   recordingSeconds: 6,
   modelInputTokens: 1000,
-  /** The call's max_tokens ceiling, so the figure is an upper bound. */
+  /** The most the answer can be; thinking on Haiku 5.5 comes on top and is not measured yet. */
   modelOutputTokens: 900,
   pollyChars: 40,
   pollyCalls: 1,
@@ -60,6 +60,8 @@ export const TYPICAL_PROOF_TURN = {
 interface ModelPrice {
   /** Matched against the Bedrock model id, which may carry a region prefix and a version suffix. */
   pattern: RegExp
+  /** A Bedrock id the pattern matches. */
+  modelId: string
   label: string
   inputPerToken: number
   outputPerToken: number
@@ -68,12 +70,14 @@ interface ModelPrice {
 const MODEL_PRICES: ReadonlyArray<ModelPrice> = [
   {
     pattern: /haiku[-._]?5[-._]5/i,
+    modelId: 'anthropic.claude-haiku-5-5',
     label: 'Claude Haiku 5.5',
     inputPerToken: CLAUDE_HAIKU_5_5_INPUT_USD_PER_TOKEN,
     outputPerToken: CLAUDE_HAIKU_5_5_OUTPUT_USD_PER_TOKEN,
   },
   {
     pattern: /haiku[-._]?4[-._]5/i,
+    modelId: 'anthropic.claude-haiku-4-5',
     label: 'Claude Haiku 4.5',
     inputPerToken: CLAUDE_HAIKU_4_5_INPUT_USD_PER_TOKEN,
     outputPerToken: CLAUDE_HAIKU_4_5_OUTPUT_USD_PER_TOKEN,
@@ -130,7 +134,7 @@ export function estimateSpendToday(
   )
 }
 
-/** Upper-bound cost of one spoken Say it check on the given model; null for an unlisted model. */
+/** Cost of one spoken Say it check with the longest answer on the given model; null for an unlisted model. */
 export function estimateCostPerCheck(modelId: string = DEFAULT_MODEL_ID): number | null {
   const price = priceForModel(modelId)
   if (!price) return null
@@ -142,7 +146,7 @@ export function estimateCostPerCheck(modelId: string = DEFAULT_MODEL_ID): number
   )
 }
 
-/** Upper-bound cost of one weekly-proof turn on the given model; null for an unlisted model. */
+/** Cost of one weekly-proof turn with the longest answer on the given model; null for an unlisted model. */
 export function estimateCostPerProofTurn(modelId: string = DEFAULT_MODEL_ID): number | null {
   const price = priceForModel(modelId)
   if (!price) return null
@@ -156,8 +160,4 @@ export function estimateCostPerProofTurn(modelId: string = DEFAULT_MODEL_ID): nu
 }
 
 /** The model lines the docs quote, keyed by a Bedrock id each one matches. */
-export const PRICED_MODELS = MODEL_PRICES.map((p) => ({
-  label: p.label,
-  modelId:
-    p.label === 'Claude Haiku 5.5' ? 'anthropic.claude-haiku-5-5' : 'anthropic.claude-haiku-4-5',
-}))
+export const PRICED_MODELS = MODEL_PRICES.map(({ label, modelId }) => ({ label, modelId }))

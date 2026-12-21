@@ -45,6 +45,32 @@ export function parseJsonObject(text: string): Record<string, unknown> {
   return raw as Record<string, unknown>
 }
 
+/** Claude 4.5 models reject `effort` and do not think unless asked; later ones think by default. */
+export function supportsEffort(modelId: string): boolean {
+  return !/claude-(haiku|sonnet|opus)-4-5/.test(modelId)
+}
+
+/** Tokens kept for thinking, which counts against max_tokens and would otherwise cut the answer off. */
+export const THINKING_TOKENS = 2000
+
+/** One request for a JSON answer of at most `answerTokens`, with room to think on models that do. */
+export function modelRequest(
+  modelId: string,
+  spec: { system: string; user: string; schema: object; answerTokens: number },
+) {
+  const thinks = supportsEffort(modelId)
+  return {
+    model: modelId,
+    max_tokens: spec.answerTokens + (thinks ? THINKING_TOKENS : 0),
+    system: spec.system,
+    messages: [{ role: 'user', content: spec.user }],
+    output_config: {
+      ...(thinks ? { effort: 'low' } : {}),
+      format: { type: 'json_schema', schema: spec.schema },
+    },
+  }
+}
+
 export interface MessageLike {
   stop_reason: string | null
   content: Array<{ type: string; text?: string }>

@@ -113,7 +113,7 @@ export function render() {
     '| --- | --- | --- |',
     ...models.map((m) => `| ${m.label} | ${usd(m.perSentence, 4)} | ${usd(m.perCheck, 4)} |`),
     '',
-    `A sentence is ${TYPICAL_SENTENCE.recordingSeconds} s of recording, ${TYPICAL_SENTENCE.pollyChars} characters sent to Polly in ${TYPICAL_SENTENCE.pollyCalls} calls, ${TYPICAL_SENTENCE.modelInputTokens} input and ${TYPICAL_SENTENCE.modelOutputTokens} output tokens. A check is ${TYPICAL_CHECK.recordingSeconds} s of recording and ${TYPICAL_CHECK.modelInputTokens} input and at most ${TYPICAL_CHECK.modelOutputTokens} output tokens.`,
+    `A sentence is ${TYPICAL_SENTENCE.recordingSeconds} s of recording, ${TYPICAL_SENTENCE.pollyChars} characters sent to Polly in ${TYPICAL_SENTENCE.pollyCalls} calls, ${TYPICAL_SENTENCE.modelInputTokens} input and ${TYPICAL_SENTENCE.modelOutputTokens} output tokens. A check is ${TYPICAL_CHECK.recordingSeconds} s of recording and ${TYPICAL_CHECK.modelInputTokens} input and at most ${TYPICAL_CHECK.modelOutputTokens} output tokens. Haiku 5.5 also thinks before it answers; those output tokens are not measured yet and not in these figures.`,
     '',
     '### One weekly proof',
     '',
