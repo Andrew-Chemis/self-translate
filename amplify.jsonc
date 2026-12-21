@@ -1,8 +1,6 @@
 {
   "name": "self-translate",
   "env": { "production": {}, "preview": {} },
-  // The emailed /reset-password link is a client-side route; without this the static host answers 404.
-  "spa_fallback": "/index.html",
   "deploy": {
     "install": "pnpm install --frozen-lockfile",
     "build": "npx @aws-amplifygen3/adapter-nodejs build --entrypoint build/server/index.mjs --route /api --static-dir dist && node scripts/add-headers-route.mjs",

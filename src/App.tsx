@@ -7,7 +7,7 @@ import { PrefsProvider } from './lib/prefs.tsx'
 import { TodayLinkProvider } from './lib/nav.tsx'
 import { Notice } from './components/Notice.tsx'
 import { backend, initBackend } from './lib/backend.ts'
-import { isResetPath } from './lib/account.ts'
+import { isResetLink } from './lib/account.ts'
 import { loadEnum, saveItem } from './lib/storage.ts'
 import { STARTED_KEY, hasLocalLearning, isNewVisitor } from './lib/visitor.ts'
 import type { DueCount } from './lib/dueCount.ts'
@@ -295,7 +295,7 @@ export function App() {
     }
   }, [])
   const [authMode, setAuthMode] = useState<AuthMode>('sign-in')
-  const [resetting, setResetting] = useState(() => isResetPath(window.location.pathname))
+  const [resetting, setResetting] = useState(() => isResetLink(window.location.search))
   const [infoFrom, setInfoFrom] = useState<Tab>('speak')
   useTabBack(tab, infoFrom, navigate)
   const [due, setDue] = useState<DueCount | null>(null)

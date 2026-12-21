@@ -7,10 +7,7 @@ import {
 } from '../lib/account.ts'
 import { Notice } from '../components/Notice.tsx'
 
-/**
- * The page the reset link lands on: the backend sends the user here with ?token= added.
- * `spa_fallback` in amplify.jsonc makes the static host serve index.html for this path.
- */
+/** The page the reset link lands on: the backend sends the user here with `token` added to the address. */
 export function ResetPassword({ onDone }: { onDone: () => void }) {
   const token = new URLSearchParams(window.location.search).get('token') ?? ''
   const [password, setPassword] = useState('')
@@ -36,7 +33,7 @@ export function ResetPassword({ onDone }: { onDone: () => void }) {
       <section className="card">
         <h2>Reset your password</h2>
         <p className="error">
-          This reset link is incomplete. Request a new one from the sign-in page.
+          This reset link has expired or is incomplete. Request a new one from the sign-in page.
         </p>
         <button className="btn primary wide" onClick={onDone}>
           Back to sign in

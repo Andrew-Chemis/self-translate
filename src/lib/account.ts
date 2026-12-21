@@ -46,14 +46,13 @@ export async function requestAccountDeletion(): Promise<void> {
   await postDeleteUser({ baseUrl: backendUrl(), token, origin: window.location.origin })
 }
 
-const RESET_PATH = '/reset-password'
-
+/** The reset link lands on the home address: the host answers 404 for any path that is not a file. */
 export function resetRedirectUrl(origin: string): string {
-  return `${origin}${RESET_PATH}`
+  return `${origin}/?reset=1`
 }
 
-export function isResetPath(pathname: string): boolean {
-  return pathname.replace(/\/$/, '') === RESET_PATH
+export function isResetLink(search: string): boolean {
+  return new URLSearchParams(search).has('reset')
 }
 
 export interface AuthError {

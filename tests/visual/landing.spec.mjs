@@ -226,4 +226,23 @@ describe('landing page', () => {
       await page.waitForSelector('[role=alert]')
       assert.equal(await page.locator('#own-sentence').inputValue(), 'My own sentence')
     }))
+
+  it('a password reset link opens the form in a new browser, then the sign-in page', () =>
+    onLanding(
+      {},
+      async (e, page) => {
+        await page.getByRole('heading', { name: 'Choose a new password' }).waitFor()
+        assert.equal(await page.locator('.landing').count(), 0)
+        assert.match(
+          await page.evaluate(() => document.documentElement.className),
+          /skip-prerender/,
+        )
+        await page.locator('input[type=password]').first().fill('a-long-new-password')
+        await page.locator('button[type=submit]').click()
+        await page.getByRole('button', { name: 'Go to sign in' }).click()
+        await page.locator('input[type=email]').waitFor()
+        assert.equal(new URL(page.url()).search, '')
+      },
+      '/?reset=1&token=abc',
+    ))
 })

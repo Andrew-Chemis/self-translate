@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   authErrorMessage,
-  isResetPath,
+  isResetLink,
   postDeleteUser,
   resetRedirectUrl,
 } from '../src/lib/account.ts'
@@ -42,11 +42,13 @@ describe('postDeleteUser', () => {
 })
 
 describe('password reset helpers', () => {
-  it('redirects to the reset route on the same origin', () => {
-    expect(resetRedirectUrl('https://app.example')).toBe('https://app.example/reset-password')
-    expect(isResetPath('/reset-password')).toBe(true)
-    expect(isResetPath('/reset-password/')).toBe(true)
-    expect(isResetPath('/')).toBe(false)
+  it('lands on the home address, which the app recognizes with the token added', () => {
+    const url = new URL(resetRedirectUrl('https://app.example'))
+    expect(url.pathname).toBe('/')
+    url.searchParams.set('token', 'abc')
+    expect(isResetLink(url.search)).toBe(true)
+    expect(isResetLink('?lang=es')).toBe(false)
+    expect(isResetLink('')).toBe(false)
   })
 
   it('translates documented auth error codes', () => {
