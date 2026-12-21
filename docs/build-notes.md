@@ -363,3 +363,9 @@ Append-only. Facts only. Dates are 2026-12-16 unless stated.
 - Every model request goes through `modelRequest`, which adds 2,000 tokens for thinking on Haiku 5.5: thinking counts toward `max_tokens`, and a check allowed 300. The thinking a call really uses is not measured.
 - The meaning call has 45 s, because it writes two glossed sentences and no speech follows. Letting the model leave out `corrected` when nothing needs correcting would save up to half its output; that needs a run on the live model.
 - Grading: a meaning check of "off" is never correct, even when 85% of the words match, because one dropped negation keeps the match high.
+
+## Landing page review (2026-12-21)
+
+- Correction to the landing page notes: `/` makes two requests before the visitor acts, `/api/config` and `/api/example-previews`. Neither calls a model or spends a visitor's allowance.
+- `src/landing.css` is loaded with the app, so a class it shares with `src/styles.css` restyles both. `.heard` did, and turned the Say it result and the proof transcript large and green; the landing page's own class is `.one-try`.
+- Open: opening a sentence adds no history entry, so the browser's Back leaves the site. An address link that verifies an account in another browser shows the landing page with no confirmation.

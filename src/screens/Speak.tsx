@@ -211,8 +211,15 @@ export function Speak({
   // The open example is held by id. Its phrase is derived from the language, so switching
   // language loads the same example in the new one instead of dropping it.
   const [view, setView] = useState<View>({ name: 'list' })
-  const demo = useDemo(targetLang, landing)
+  const [micBusy, setMicBusy] = useState(false)
+  const demo = useDemo(targetLang, landing, micBusy)
   useEffect(preloadPhraseSession, [])
+
+  // The landing page asks for English, so its result needs the English composer even where an earlier
+  // visit left the switch on the other side.
+  useEffect(() => {
+    if (landing && direction === 'target') setDirection('english')
+  }, [landing, direction, setDirection])
 
   const opened = useCallback(
     (open: boolean) => {
@@ -294,6 +301,7 @@ export function Speak({
         statusClass={anonymous ? 'start' : 'start tall'}
         below={landing ? landingSections : samples}
         onRecord={demo.stop}
+        onMicBusy={setMicBusy}
         landing={landing ? <BuildDemo lang={targetLang} demo={demo} /> : undefined}
       />
     )

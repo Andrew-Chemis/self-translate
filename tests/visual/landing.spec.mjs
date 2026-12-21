@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { after, before, describe, it } from 'node:test'
 import { ROOT } from '../../scripts/lib/repo.mjs'
+import { BASE } from './mocks.mjs'
 import { DESKTOP, MOBILE, cls, launch, makeEnv, same, settle, shot } from './helpers.mjs'
 
 let browser
@@ -172,4 +173,46 @@ describe('landing page', () => {
       assert.equal(served, drawn)
     })
   })
+
+  it('a visitor whose switch was left on the target language still gets the first sentence', () =>
+    onLanding({}, async (e, page) => {
+      await page.evaluate(() => localStorage.setItem('self-translate.direction', 'target'))
+      await page.reload()
+      await page.waitForFunction(() => !document.querySelector('.prerender'))
+      await page.locator('#own-sentence').fill('Thank you very much.')
+      await page.getByRole('button', { name: 'Translate to Japanese' }).click()
+      await page.waitForSelector('.phrase .result .playbar')
+      assert.equal(e.state.phrasesCalls.length, 1)
+    }))
+
+  it('keeps what was typed before the app loaded, and the cursor with it', async () => {
+    const e = await makeEnv({ browser, ...MOBILE, firstVisit: true })
+    try {
+      let release = () => {}
+      const held = new Promise((resolve) => (release = resolve))
+      await e.page.route('**/assets/index-*.js', async (route) => {
+        await held
+        await route.fallback()
+      })
+      await e.page.goto(BASE, { waitUntil: 'commit' })
+      await e.page.locator('.prerender #own-sentence').click()
+      await e.page.keyboard.type('My own sentence')
+      release()
+      await e.page.waitForFunction(() => !document.querySelector('.prerender'))
+      await e.page.waitForFunction(() => document.activeElement?.id === 'own-sentence')
+      assert.equal(await e.page.locator('#own-sentence').inputValue(), 'My own sentence')
+    } finally {
+      await e.close()
+    }
+  })
+
+  it('the demo cannot play into an open microphone', () =>
+    onLanding({}, async (e, page) => {
+      await page.locator('.record').click()
+      await page.getByText('Listening ·').waitFor()
+      assert.ok(await page.locator('.demo-play button').isDisabled())
+      assert.ok(await page.locator('.pieces button').first().isDisabled())
+      await page.getByRole('button', { name: 'Stop recording' }).click()
+      await page.waitForFunction(() => !document.querySelector('.demo-play button').disabled)
+    }))
 })

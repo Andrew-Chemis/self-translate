@@ -53,7 +53,7 @@ export function BuildDemo({ lang, demo }: { lang: LangCode; demo: DemoPlayer }) 
           .toReversed()}
       </ol>
       <div className="demo-play">
-        <button type="button" onClick={build ? demo.stop : demo.start}>
+        <button type="button" disabled={demo.muted} onClick={build ? demo.stop : demo.start}>
           <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
             <path d={build ? 'M2 2h12v12H2z' : 'M2 0l13 8-13 8z'} />
           </svg>
@@ -86,6 +86,7 @@ function Words({ lang, demo }: { lang: LangCode; demo: DemoPlayer }) {
           <button
             type="button"
             key={p.text}
+            disabled={demo.muted}
             className={demo.sounding === i ? 'sounding' : undefined}
             onClick={() => void demo.playPiece(i)}
           >
@@ -111,7 +112,7 @@ function SayItBack({ lang }: { lang: LangCode }) {
       </div>
       <div>
         <p className="lead">For example, this is one try with a word missed:</p>
-        <ul className="heard">
+        <ul className="one-try">
           {DEMOS[lang].pieces.map((p, i) => (
             <li key={p.text} className={i === MISSED ? 'missed' : undefined}>
               <span lang={LANGUAGES[lang].bcp47}>{p.text}</span>

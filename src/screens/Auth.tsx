@@ -39,9 +39,12 @@ const COPY: Record<
 
 export function Auth({
   onSignedIn,
+  onSignedUp,
   initialMode = 'sign-in',
 }: {
   onSignedIn: () => void
+  /** An account was created; it is used only after the emailed link and a sign-in. */
+  onSignedUp?: () => void
   initialMode?: AuthMode
 }) {
   const [mode, setMode] = useState<AuthMode>(initialMode)
@@ -68,6 +71,7 @@ export function Auth({
           callbackURL: window.location.origin,
         })
         if (err) throw err
+        onSignedUp?.()
         setNotice('Account created. Open the verification link we emailed you, then sign in.')
         setMode('sign-in')
         setPassword('')

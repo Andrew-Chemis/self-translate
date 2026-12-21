@@ -260,6 +260,7 @@ export function App() {
   const navigate = useCallback((next: Tab) => {
     navigated.current = true
     setTab(next)
+    window.scrollTo?.(0, 0)
   }, [])
   // Bumped by the title link so the home screen remounts at its start, even when already open.
   const [homeKey, setHomeKey] = useState(0)
@@ -269,6 +270,19 @@ export function App() {
   const markStarted = useCallback(() => {
     saveItem(STARTED_KEY, '1')
     setFresh(false)
+  }, [])
+  // Typing, recording or opening a sample is a move too: a session or count that arrives after it
+  // must not replace the screen.
+  useEffect(() => {
+    const settle = (e: Event) => {
+      if (e.target instanceof Element && e.target.closest('#main')) navigated.current = true
+    }
+    document.addEventListener('input', settle)
+    document.addEventListener('click', settle, true)
+    return () => {
+      document.removeEventListener('input', settle)
+      document.removeEventListener('click', settle, true)
+    }
   }, [])
   const [authMode, setAuthMode] = useState<AuthMode>('sign-in')
   const [resetting, setResetting] = useState(() => isResetPath(window.location.pathname))
@@ -338,7 +352,7 @@ export function App() {
   const landing = fresh && session.status !== 'in' && tab === 'speak' && !resetting
   // Speak needs no account, so a first visit does not wait for the sign-in service. This holds
   // after a phrase opens too, or the boot screen would take that phrase away.
-  const early = firstVisit && tab === 'speak' && !resetting
+  const early = firstVisit && ['speak', 'privacy', 'costs'].includes(tab) && !resetting
 
   if (ready !== 'ready' && !early) return <Booting state={ready} onRetry={retryBoot} />
 
@@ -347,7 +361,6 @@ export function App() {
     setResetting(false)
     navigate(signedIn ? landingTab(dueTotal) : 'speak')
     setHomeKey((k) => k + 1)
-    window.scrollTo?.(0, 0)
   }
 
   const openInfo = (next: 'privacy' | 'costs') => {
@@ -454,6 +467,7 @@ export function App() {
                     <Auth
                       key={authMode}
                       initialMode={authMode}
+                      onSignedUp={markStarted}
                       onSignedIn={() => {
                         navigated.current = false
                         void refreshSession()

@@ -27,6 +27,15 @@ import { Recorder } from './Recorder.tsx'
 import { Skeleton } from './Skeleton.tsx'
 import { SignUpPrompt } from './SignUpPrompt.tsx'
 
+/** What a visitor typed into the prerendered page before the app loaded and replaced it. */
+function typedEarly(): { text: string; focused: boolean } {
+  const early =
+    typeof document === 'undefined'
+      ? null
+      : document.querySelector<HTMLTextAreaElement>(`.prerender #${SENTENCE_FIELD_ID}`)
+  return { text: early?.value ?? '', focused: early !== null && document.activeElement === early }
+}
+
 const LABEL = { ...PHASE_LABEL, working: 'Translating' }
 
 function SavedControls({ id }: { id: string }) {
@@ -119,6 +128,8 @@ function recordAriaLabel(phase: TranscribePhase, targetLang: LangCode): string |
   if (phase !== 'idle') return undefined
   return `Speak: record a sentence to translate into ${LANGUAGES[targetLang].label}`
 }
+
+const micInUse = (phase: TranscribePhase): boolean => phase !== 'idle' && phase !== 'working'
 
 export function recordStatus(
   phase: TranscribePhase,
@@ -215,6 +226,7 @@ export function PracticePanel({
   below,
   onOpen,
   onRecord,
+  onMicBusy,
   landing,
 }: {
   targetLang: LangCode
@@ -231,12 +243,15 @@ export function PracticePanel({
   onOpen?: (open: boolean) => void
   /** Told as a recording starts, so nothing else is playing into the microphone. */
   onRecord?: () => void
+  /** Told when the microphone comes into use and when it is free again. */
+  onMicBusy?: (busy: boolean) => void
   /** On the landing page: what stands beside the composer, which then asks for the sentence first. */
   landing?: React.ReactNode
 }) {
   const onLanding = landing !== undefined
   const field = useRef<HTMLTextAreaElement | null>(null)
-  const [text, setText] = useState('')
+  const [early] = useState(typedEarly)
+  const [text, setText] = useState(early.text)
   const {
     phase,
     setPhase,
@@ -258,6 +273,12 @@ export function PracticePanel({
     : null
   const requestId = useRef(0)
   const previousLang = useRef(targetLang)
+
+  useEffect(() => {
+    if (!early.focused) return
+    field.current?.focus()
+    field.current?.setSelectionRange(early.text.length, early.text.length)
+  }, [early])
 
   // A finished recording hands focus to Translate, so the next tap is the one that matters.
   useEffect(() => {
@@ -338,6 +359,8 @@ export function PracticePanel({
   const collapsed = result !== null && !busy
 
   useEffect(() => onOpen?.(collapsed), [collapsed, onOpen])
+  const micBusy = micInUse(phase)
+  useEffect(() => onMicBusy?.(micBusy), [micBusy, onMicBusy])
 
   const composer = (
     <section className="card practice">

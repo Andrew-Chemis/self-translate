@@ -10,8 +10,11 @@ async function demoAudio(lang: LangCode): Promise<string> {
   return btoa(String.fromCharCode(...new Uint8Array(await res.arrayBuffer())))
 }
 
-/** Plays the landing page's sentence: built up from its last piece, or one piece at a time. */
-export function useDemo(lang: LangCode, shown: boolean) {
+/**
+ * Plays the landing page's sentence: built up from its last piece, or one piece at a time.
+ * `muted` while the microphone is in use, so the demo is never heard as the visitor's sentence.
+ */
+export function useDemo(lang: LangCode, shown: boolean, muted: boolean) {
   const [build, setBuild] = useState<BuildState | null>(null)
   /** The piece a tap is playing, or -1. */
   const [sounding, setSounding] = useState(-1)
@@ -86,7 +89,7 @@ export function useDemo(lang: LangCode, shown: boolean) {
     }
   }
 
-  return { build, sounding, error, start, stop, playPiece }
+  return { muted, build, sounding, error, start, stop, playPiece }
 }
 
 export type DemoPlayer = ReturnType<typeof useDemo>
