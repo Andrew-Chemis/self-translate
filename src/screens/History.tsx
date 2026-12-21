@@ -19,6 +19,7 @@ import {
 import { MASTERY_LABEL, isDue, masteryState } from '../lib/review.ts'
 import { buildSentence, scriptLang, sentenceParts } from '../../shared/script.ts'
 import { playInMode } from '../lib/speed.ts'
+import { useBrowserBack } from '../lib/useBrowserBack.ts'
 import { EmptyState } from '../components/EmptyState.tsx'
 import { Ruby } from '../components/Ruby.tsx'
 
@@ -129,6 +130,7 @@ function Detail({
   onError: (message: string) => void
 }) {
   const [confirming, setConfirming] = useState(false)
+  useBrowserBack(onBack)
   return (
     <div>
       <div className="detail-head">

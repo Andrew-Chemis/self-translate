@@ -11,6 +11,7 @@ import { isResetPath } from './lib/account.ts'
 import { loadEnum, saveItem } from './lib/storage.ts'
 import { STARTED_KEY, hasLocalLearning, isNewVisitor } from './lib/visitor.ts'
 import type { DueCount } from './lib/dueCount.ts'
+import { useBrowserBack } from './lib/useBrowserBack.ts'
 import type { AuthMode } from './screens/Auth.tsx'
 import { Speak } from './screens/Speak.tsx'
 
@@ -103,6 +104,15 @@ function tabsFor(signedIn: boolean): Array<[Tab, string]> {
 const landingTab = (due: number): Tab => (due > 0 ? 'today' : 'speak')
 
 type Tab = 'speak' | 'today' | 'history' | 'account' | 'privacy' | 'costs'
+const isInfo = (tab: Tab): boolean => tab === 'privacy' || tab === 'costs'
+
+/** Back goes from a footer page to the tab under it, and from a tab to Speak. */
+function useTabBack(tab: Tab, infoFrom: Tab, navigate: (next: Tab) => void) {
+  const under = isInfo(tab) ? infoFrom : tab
+  useBrowserBack(() => navigate('speak'), under !== 'speak')
+  useBrowserBack(() => navigate(infoFrom), isInfo(tab))
+}
+
 type Session = { status: 'loading' } | { status: 'out' } | { status: 'in'; email: string }
 
 function Foot({
@@ -287,6 +297,7 @@ export function App() {
   const [authMode, setAuthMode] = useState<AuthMode>('sign-in')
   const [resetting, setResetting] = useState(() => isResetPath(window.location.pathname))
   const [infoFrom, setInfoFrom] = useState<Tab>('speak')
+  useTabBack(tab, infoFrom, navigate)
   const [due, setDue] = useState<DueCount | null>(null)
   const dueTotal = due?.total ?? 0
   const [online, setOnline] = useState(() => navigator.onLine !== false)
@@ -364,7 +375,7 @@ export function App() {
   }
 
   const openInfo = (next: 'privacy' | 'costs') => {
-    setInfoFrom(tab === 'privacy' || tab === 'costs' ? infoFrom : tab)
+    setInfoFrom(isInfo(tab) ? infoFrom : tab)
     navigate(next)
   }
   const openPrivacy = () => openInfo('privacy')

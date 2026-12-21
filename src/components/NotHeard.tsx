@@ -15,6 +15,7 @@ import { useOpenToday } from '../lib/nav.tsx'
 import { usePrefs } from '../lib/prefs.tsx'
 import { chunkForms } from '../../shared/script.ts'
 import { playInMode } from '../lib/speed.ts'
+import { useBrowserBack } from '../lib/useBrowserBack.ts'
 import type { LearnTracking } from '../lib/useLearnTracking.ts'
 import { Notice } from './Notice.tsx'
 import { SoundDrill } from './SoundDrill.tsx'
@@ -111,6 +112,11 @@ export function NotHeard({
   const { script } = usePrefs()
   const [drill, setDrill] = useState<Drill | null>(null)
   const [error, setError] = useState('')
+  const endDrill = () => {
+    setDrill(null)
+    onDrillEnd()
+  }
+  useBrowserBack(endDrill, drill !== null)
 
   const notHeard = notHeardWords(words)
   const firstWord = glossIndexOf(
@@ -195,10 +201,7 @@ export function NotHeard({
               wordPart ?? (drill.kind === 'sound' ? soundPart(lang, drill.miss.unit) : null)
             if (part) void tracking.trackDrill(part, heard)
           }}
-          onBack={() => {
-            setDrill(null)
-            onDrillEnd()
-          }}
+          onBack={endDrill}
         />
       )}
     </>
