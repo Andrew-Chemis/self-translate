@@ -3,7 +3,7 @@ import { normalizeChunks } from '../../shared/align.ts'
 import type { PhraseResult, PhraseRow, Translation } from '../../shared/types.ts'
 import { backend } from './backend.ts'
 import { friendlyMessage } from './errors.ts'
-import { nextReview, type Grade, type Review } from './review.ts'
+import { isDue, nextReview, type Grade, type Review } from './review.ts'
 
 const LIST_COLUMNS =
   'id, target_lang, english, natural_text, literal_text, gloss, timings, voice_id, practice_again, created_at, last_practiced_at, practice_count, interval_days, next_review_at'
@@ -104,19 +104,28 @@ export async function gradePhrase(
   return patch
 }
 
-/** Grades a saved phrase from its stored interval, for callers that hold only the id. */
-export async function gradePhraseById(id: string, grade: Grade, now: Date = new Date()) {
+/**
+ * Grades a saved phrase from its stored interval, for callers that hold only the id. A second
+ * success before the phrase is due again changes nothing: repeats in one sitting are not recall.
+ */
+export async function gradePhraseById(
+  id: string,
+  grade: Grade,
+  now: Date = new Date(),
+): Promise<void> {
   const { data, error } = await backend()
     .from('phrases')
-    .select('id, interval_days, practice_again')
+    .select('id, interval_days, practice_again, next_review_at')
     .eq('id', id)
     .single()
   if (error || !data) fail('Could not save your answer', error)
-  return gradePhrase(
-    data as unknown as Pick<PhraseRow, 'id' | 'interval_days' | 'practice_again'>,
-    grade,
-    now,
-  )
+  const row = data as unknown as Pick<
+    PhraseRow,
+    'id' | 'interval_days' | 'practice_again' | 'next_review_at'
+  >
+  const early = row.next_review_at !== null && !isDue(row, now)
+  if (grade === 'got-it' && early) return
+  await gradePhrase(row, grade, now)
 }
 
 export interface Progress {

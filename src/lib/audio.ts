@@ -157,15 +157,22 @@ export class PhraseAudio {
     this.srcSet = false
     if (this.url) URL.revokeObjectURL(this.url)
     this.url = null
+    this.loading = null
   }
 
   private load(): Promise<void> {
-    if (this.url) return Promise.resolve()
-    this.loading ??= this.getBase64().then((b64) => {
-      this.url = base64ToBlobUrl(b64)
+    if (this.loading) return this.loading
+    const load = this.getBase64().then((b64) => {
+      // Disposed while loading: nothing would ever revoke the URL.
+      if (this.loading === load) this.url = base64ToBlobUrl(b64)
       return undefined
     })
-    return this.loading
+    this.loading = load
+    // A failed load is forgotten, so the next tap asks again.
+    load.catch(() => {
+      if (this.loading === load) this.loading = null
+    })
+    return load
   }
 
   private ensureElement(): HTMLAudioElement {

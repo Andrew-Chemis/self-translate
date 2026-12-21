@@ -103,6 +103,7 @@ export function ProofRun({
   const [result, setResult] = useState<ProofRecord | null>(null)
   const [saveState, setSaveState] = useState<SaveState>('saving')
   const audioRef = useRef<PhraseAudio | null>(null)
+  const open = useRef(true)
   const heading = useRef<HTMLHeadingElement | null>(null)
   const {
     phase: rec,
@@ -118,6 +119,7 @@ export function ProofRun({
 
   useEffect(() => {
     let live = true
+    open.current = true
     void (async () => {
       const [found, proofs] = await Promise.all([
         store.recentPhrases(lang, 6).catch(() => []),
@@ -140,6 +142,7 @@ export function ProofRun({
     })()
     return () => {
       live = false
+      open.current = false
       audioRef.current?.dispose()
     }
   }, [store, lang])
@@ -160,7 +163,8 @@ export function ProofRun({
   )
 
   const play = (line: ProofTurnResult) => {
-    if (!line.audio_mp3) return
+    // The reply can arrive after the learner left the proof; it is saved, not spoken.
+    if (!line.audio_mp3 || !open.current) return
     audioRef.current?.dispose()
     const audio = new PhraseAudio(() => Promise.resolve(line.audio_mp3))
     audioRef.current = audio

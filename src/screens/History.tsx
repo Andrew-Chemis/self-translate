@@ -183,6 +183,8 @@ function useHistoryList(lang: LangCode) {
   const [error, setError] = useState('')
   const [query, setQuery] = useState('')
   const [practiceAgainOnly, setPracticeAgainOnlyState] = useState(false)
+  // Which list is on screen: a page asked for under other filters is dropped.
+  const listId = useRef(0)
 
   // The header language is the filter; a change starts the list over.
   const [seenLang, setSeenLang] = useState(lang)
@@ -194,6 +196,7 @@ function useHistoryList(lang: LangCode) {
   // The filters change what the database returns, so a change starts the list over.
   useEffect(() => {
     let current = true
+    listId.current += 1
     listPhrases({ offset: 0, practiceAgainOnly, lang })
       .then((page) => {
         if (!current) return
@@ -209,9 +212,11 @@ function useHistoryList(lang: LangCode) {
 
   const loadMore = () => {
     if (!rows) return
+    const id = listId.current
     setLoadingMore(true)
     listPhrases({ offset: rows.length, practiceAgainOnly, lang })
       .then((page) => {
+        if (id !== listId.current) return
         setRows((all) => {
           const seen = new Set((all ?? []).map((r) => r.id))
           return [...(all ?? []), ...page.rows.filter((r) => !seen.has(r.id))]

@@ -147,6 +147,8 @@ export function AttemptRecorder({
   const attemptRef = useRef<HTMLAudioElement | null>(null)
   const compareRef = useRef(0)
   const mounted = useRef(true)
+  // The current recording; a check of an earlier one is dropped when it answers late.
+  const take = useRef(0)
   const [comparing, setComparing] = useState<'off' | 'attempt' | 'target'>('off')
   const [afterDrill, setAfterDrill] = useState(false)
   const [saved, setSaved] = useState('')
@@ -188,6 +190,7 @@ export function AttemptRecorder({
   }
 
   const start = async () => {
+    take.current += 1
     setError('')
     setHeard({ status: 'none' })
     setAfterDrill(false)
@@ -211,6 +214,7 @@ export function AttemptRecorder({
       recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data)
       recorder.onstop = () => {
         stream.getTracks().forEach((t) => t.stop())
+        if (!mounted.current) return
         const blob = new Blob(chunks, { type: recorder.mimeType || mimeType || 'audio/mp4' })
         blobRef.current = blob
         setUrl((old) => {
@@ -235,12 +239,14 @@ export function AttemptRecorder({
   const checkAttempt = async () => {
     const blob = blobRef.current
     if (!blob || !check) return
+    const id = take.current
     setHeard({ status: 'checking' })
     setSaved('')
     try {
       const text = await transcribeAttempt(blob, () =>
         getTranscribeUrl({ anonymous: check.anonymous, language: LANGUAGES[check.lang].bcp47 }),
       )
+      if (id !== take.current) return
       const match = scoreMatch(check.lang, check.target, text)
       const misses = missedSounds(check.lang, check.target, text)
       const before = beforeRef.current
@@ -256,7 +262,7 @@ export function AttemptRecorder({
         void recordMatch(check.savedId, match.percent).catch(() => {})
       }
     } catch {
-      setHeard({ status: 'failed' })
+      if (id === take.current) setHeard({ status: 'failed' })
     }
   }
 

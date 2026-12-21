@@ -51,6 +51,26 @@ describe('Boot and offline', () => {
     }
   })
 
+  it('offers a reload when a screen cannot be fetched, and keeps the tabs', async () => {
+    const e = await makeEnv({ browser, ...MOBILE })
+    try {
+      await e.go('/')
+      await e.page.route(/\/assets\/Costs-/, (route) => route.abort())
+      await e.page.getByRole('button', { name: 'Costs' }).click()
+      await e.page.getByText('This screen could not be opened.').waitFor({ timeout: 5000 })
+      await shot(e, 'screen-error')
+      await e.page.getByRole('button', { name: 'Speak', exact: true }).click()
+      await e.page.locator('.examples').waitFor()
+      await e.page.getByRole('button', { name: 'Costs' }).click()
+      await e.page.unroute(/\/assets\/Costs-/)
+      await e.page.getByRole('button', { name: 'Reload' }).click()
+      await e.page.getByRole('button', { name: 'Costs' }).click()
+      await e.page.locator('table.costs').first().waitFor()
+    } finally {
+      await e.close()
+    }
+  })
+
   it('shows an offline banner', async () => {
     const e = await makeEnv({ browser, ...MOBILE })
     try {

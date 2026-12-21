@@ -84,6 +84,33 @@ describe('PhraseAudio', () => {
     expect(settled).toBe('done')
   })
 
+  it('asks for the audio again after a failed load', async () => {
+    const get = vi
+      .fn<() => Promise<string>>()
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValue(Buffer.from([1]).toString('base64'))
+    const audio = new PhraseAudio(get)
+    audio.unlock()
+    await expect(audio.playSpan(null, 1)).rejects.toThrow('offline')
+    const again = audio.playSpan({ startMs: 0, endMs: 100 }, 1)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(await again).toBe('done')
+    expect(get).toHaveBeenCalledTimes(2)
+  })
+
+  it('makes no blob URL for audio that arrives after dispose', async () => {
+    const create = vi.spyOn(URL, 'createObjectURL')
+    let release: (b64: string) => void = () => {}
+    const audio = new PhraseAudio(() => new Promise<string>((r) => (release = r)))
+    audio.unlock()
+    const playing = audio.playSpan(null, 1)
+    audio.dispose()
+    release(Buffer.from([1]).toString('base64'))
+    expect(await playing).toBe('stopped')
+    expect(create).not.toHaveBeenCalled()
+    create.mockRestore()
+  })
+
   it('plays a span by seeking one reused element and stops at its end', async () => {
     const audio = new PhraseAudio(async () => Buffer.from([1]).toString('base64'))
     const ticks: Array<number | null> = []
