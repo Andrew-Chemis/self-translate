@@ -90,7 +90,7 @@ export function Costs({ onBack }: { onBack: () => void }) {
             <li>A meaning check is one short model call, so its limit is above sentences.</li>
             <li>
               A proof turn is one model call and one spoken line, with no translation, so it costs
-              less than a sentence; a proof takes six turns, which is why its limit is higher.
+              less than a sentence; a proof takes four of them.
             </li>
             <li>
               Examples are made once and shared with every visitor, so that limit only stops a loop.

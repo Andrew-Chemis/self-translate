@@ -1,149 +1,148 @@
 # Feature list: Self-translate
 
-This list was derived only from `intent.md` and `press-release.md`. The product definition is the release's customer-facing sections and Customer FAQ plus the intent's Constraints and Done-means; the Internal FAQ's "what exists today" table was read as context and did not decide membership or rank. Rows marked "implied" are things a public, open-sign-up web app of this kind must carry to launch where the intent says it launches. The product has no app store, so the competition's entry rules stand in for the store. **Launch-critical** means the entry is ineligible without it or a release promise breaks. **Launch** means promised or strongly expected on launch day. **Post-launch** means worth building after the first release.
+This list was derived only from `intent.md` and `press-release.md`, without looking at the code. The customer-facing sections of the release and the intent's constraints define the product. The Internal FAQ was used for context and for what the release leaves out. Implied rows appear only where launch needs them. **Launch-critical** means a release promise or a competition entry condition breaks without it (there is no app store here, so the competition terms take that role). **Launch** means promised or strongly expected on launch day. **Post-launch** means worth building after the first release. Tiers reflect what the product needs, not what is already built.
 
-## Capture
+## Landing and first use
 
-| ID   | Feature                                          | What the user gets                                                          | Tier            | Source                                                     |
-| ---- | ------------------------------------------------ | --------------------------------------------------------------------------- | --------------- | ---------------------------------------------------------- |
-| F-01 | Speak button with microphone capture             | Tap Speak and say one or two English sentences                              | Launch-critical | "Tap Speak and say a sentence in English"                  |
-| F-02 | Live streaming transcript                        | Words appear on screen while the user is still talking                      | Launch-critical | "The transcript appears as you talk"                       |
-| F-03 | Editable transcript before translating           | Fix a misheard word, then tap Translate                                     | Launch-critical | "fix a word if it misheard, then tap Translate"            |
-| F-04 | Typed input                                      | Type a sentence instead of speaking; the rest works the same                | Launch-critical | "You can type instead of speaking"                         |
-| F-05 | Microphone permission prompt and denial recovery | A clear path to typing or examples when the microphone is blocked or absent | Launch          | implied: browsers gate the microphone; the scorer has none |
-| F-06 | Input length limit with a message                | A sentence that is too long is refused with a reason, not cut silently      | Launch          | "says one or two sentences"                                |
-| F-07 | Target language picker, remembered               | Choose Japanese or Spanish once; Japanese is the default                    | Launch-critical | "Japanese first, Spanish second"                           |
+| ID   | Feature                                     | What the user gets                                                 | Tier            | Source                                                             |
+| ---- | ------------------------------------------- | ------------------------------------------------------------------ | --------------- | ------------------------------------------------------------------ |
+| F-01 | Landing page that explains the offer        | A first-time visitor knows what the app does and what to do next   | Launch-critical | "A first-time visitor understands the offer from the landing page" |
+| F-02 | Full loop without an account                | A visitor can speak, hear, build up and say back before signing up | Launch-critical | "A visitor without an account can use the whole loop"              |
+| F-03 | Sample sentences                            | A sentence to open and hear with no microphone and no typing       | Launch-critical | "Open a sample or type a sentence."                                |
+| F-04 | Language choice: Japanese, Spanish, Italian | The learner picks the language they are learning, Japanese first   | Launch-critical | "hear it a few seconds later in Japanese, Spanish or Italian"      |
+| F-05 | Search and link-preview metadata            | The public page can be found, and shared links say what it is      | Launch          | implied: strangers and an AI scorer arrive by link or search       |
 
-## Translation result
+## Say your sentence
 
-| ID   | Feature                                      | What the user gets                                              | Tier            | Source                                              |
-| ---- | -------------------------------------------- | --------------------------------------------------------------- | --------------- | --------------------------------------------------- |
-| F-08 | Natural translation view                     | The sentence as a speaker of the target language would say it   | Launch-critical | "a natural translation"                             |
-| F-09 | Literal word-order view                      | English words in the target language's order                    | Launch-critical | "keeps the target language's word order in English" |
-| F-10 | Word-by-word gloss                           | A list of each target word with its meaning                     | Launch-critical | "a word-by-word gloss"                              |
-| F-11 | Kana and romaji for Japanese words           | Each Japanese word shown in script, kana and Latin letters      | Launch-critical | "with kana and romaji for Japanese"                 |
-| F-12 | Machine-translation notice on every result   | A note that no person checked the translation                   | Launch-critical | "Every result says it is machine translation"       |
-| F-13 | Result in a few seconds, with progress shown | A visible working state between Translate and the result        | Launch          | "in a few seconds hear them in Japanese or Spanish" |
-| F-14 | Translation failure message with retry       | A plain error and a retry when the model or voice service fails | Launch          | implied: three chained services will sometimes fail |
+| ID   | Feature                                           | What the user gets                                                      | Tier            | Source                                                            |
+| ---- | ------------------------------------------------- | ----------------------------------------------------------------------- | --------------- | ----------------------------------------------------------------- |
+| F-06 | Speak a sentence in English                       | Tap Speak and see the words transcribed                                 | Launch-critical | "Tap Speak and say it in English, or type it."                    |
+| F-07 | Type a sentence                                   | The same loop with no microphone                                        | Launch-critical | "I can't use a microphone right now."                             |
+| F-08 | Correct the transcript before translating         | A misheard word is fixed before it is translated                        | Launch-critical | "Fix a word if it misheard, then tap Translate."                  |
+| F-09 | Natural translation within a few seconds          | The sentence as a speaker would say it                                  | Launch-critical | "In a few seconds you see the sentence and hear it"               |
+| F-10 | Microphone permission and speech failure handling | A clear message and the typing route when recording is refused or fails | Launch          | implied: a blocked microphone would otherwise end the first visit |
 
-## Audio and build-up
+## Hear and understand it
 
-| ID   | Feature                                  | What the user gets                                                      | Tier            | Source                                                  |
-| ---- | ---------------------------------------- | ----------------------------------------------------------------------- | --------------- | ------------------------------------------------------- |
-| F-15 | Target audio at normal speed             | Hear the whole sentence in the target language                          | Launch-critical | "hears them back in the language they are learning"     |
-| F-16 | Slow playback                            | Hear the same sentence slowed down                                      | Launch-critical | "Play the audio at normal speed or slowly"              |
-| F-17 | Word timings tied to the audio           | Each word in the list knows its start and end in the audio              | Launch-critical | "Each word in the list is tied to its moment"           |
-| F-18 | Tap a word to hear it                    | Tapping a word plays just that word                                     | Launch-critical | "tapping a word plays just that word"                   |
-| F-19 | Word highlight during playback           | The current word lights up as the sentence plays                        | Launch-critical | "the word lights up as the full sentence plays"         |
-| F-20 | Build up from the last chunk             | The last chunk, then the last two, then three, up to the whole sentence | Launch-critical | "from the end backwards: the last chunk"                |
-| F-21 | Repeat pause after each chunk            | A gap sized for the user to say the chunk aloud                         | Launch-critical | "with a pause after each for you to repeat"             |
-| F-22 | Literal view moves in step with build-up | The word order is seen as it is heard                                   | Launch-critical | "The literal view moves in step"                        |
-| F-23 | Build-up controls                        | Pause, replay the current chunk, step back, stop                        | Launch          | implied: a timed drill needs a way to stop or redo      |
-| F-24 | Audio unlock on iPhone Safari            | Playback starts on the first tap, with no silent failure                | Launch-critical | "works on an iPhone in mobile Safari"                   |
-| F-25 | Sensible chunking per language           | Chunks break at phrase boundaries, not mid-word or mid-particle         | Launch          | implied: build-up quality depends on where chunks break |
+| ID   | Feature                                  | What the user gets                                     | Tier            | Source                                            |
+| ---- | ---------------------------------------- | ------------------------------------------------------ | --------------- | ------------------------------------------------- |
+| F-11 | Sentence audio at normal and slow speed  | The learner can hear where each word ends              | Launch-critical | "hear it, at normal speed or slowly"              |
+| F-12 | Tap a word for its sound and meaning     | One word played alone, with what it means              | Launch-critical | "Tap any word to hear just that word"             |
+| F-13 | Japanese readings above the characters   | Characters the learner cannot yet read become readable | Launch-critical | "Japanese shows its reading above the characters" |
+| F-14 | Kana or romaji display                   | Japanese in the script the learner prefers             | Launch          | "or in kana or romaji if you prefer"              |
+| F-15 | Machine-translation note on every result | The learner knows that no person checked the sentence  | Launch-critical | "Every result says it is machine translation"     |
 
-## Compare your attempt
+## Build it up
 
-| ID   | Feature                          | What the user gets                                                    | Tier            | Source                                                 |
-| ---- | -------------------------------- | --------------------------------------------------------------------- | --------------- | ------------------------------------------------------ |
-| F-26 | Record an attempt                | Record yourself saying the target sentence                            | Launch-critical | "Record your attempt"                                  |
-| F-27 | Target then yours playback       | The target and the attempt play back to back                          | Launch-critical | "tap \"Target then yours\". The two play back to back" |
-| F-28 | Attempt held in the browser only | The attempt is never uploaded and is gone when the page closes        | Launch-critical | "your practice attempts never leave the browser"       |
-| F-29 | No pronunciation score           | The user listens and judges; the optional check is a transcript check | Launch-critical | "It is a transcript check, not a pronunciation score"  |
+| ID   | Feature                      | What the user gets                                          | Tier            | Source                                                      |
+| ---- | ---------------------------- | ----------------------------------------------------------- | --------------- | ----------------------------------------------------------- |
+| F-16 | Build-up from the last piece | The last piece, then the last two, up to the whole sentence | Launch-critical | "from the end backwards: the last piece, then the last two" |
+| F-17 | Pause after each piece       | Time to repeat aloud before the next piece plays            | Launch-critical | "with a pause after each for you to repeat"                 |
+| F-18 | Record and compare           | The learner's own voice played next to the target           | Launch-critical | "Record yourself and hear your voice next to the target."   |
 
-## Without an account
+## Say it back
 
-| ID   | Feature                                        | What the user gets                                                       | Tier            | Source                                                    |
-| ---- | ---------------------------------------------- | ------------------------------------------------------------------------ | --------------- | --------------------------------------------------------- |
-| F-30 | Ready-made examples in both languages          | Tap an example and get the full result with no microphone or account     | Launch-critical | "A visitor without an account can play the examples"      |
-| F-31 | Examples that never run out                    | Examples are stored results and do not draw on any daily cap             | Launch-critical | "reachable by judges and an AI scorer without an account" |
-| F-32 | Anonymous translation from a shared daily pool | Translate your own sentence without signing up, while the pool lasts     | Launch-critical | "translate their own sentences from a shared daily pool"  |
-| F-33 | Pool-empty state                               | A message naming the reset time, with examples and sign-up still offered | Launch          | implied: a shared pool will empty during judging          |
-| F-34 | Full loop for anonymous results                | Build-up, word taps and compare work the same without an account         | Launch-critical | "Everything after the transcript works the same"          |
+| ID   | Feature                                            | What the user gets                                                      | Tier            | Source                                                           |
+| ---- | -------------------------------------------------- | ----------------------------------------------------------------------- | --------------- | ---------------------------------------------------------------- |
+| F-19 | Recall from the English prompt                     | The translation is hidden and the learner produces it                   | Launch-critical | "The translation disappears and the English becomes the prompt." |
+| F-20 | Spoken or typed answer                             | Recall works with or without a microphone                               | Launch-critical | "You can type your answers too."                                 |
+| F-21 | Meaning check that accepts other correct sentences | A right answer in different words counts                                | Launch-critical | "A different correct sentence counts."                           |
+| F-22 | Words heard                                        | The learner sees which words the speech engine picked up, with no grade | Launch-critical | "which words it heard"                                           |
+| F-23 | One tap to practise a missed word                  | A miss leads straight to practice                                       | Launch          | "one tap takes you to practise that word"                        |
 
-## Account lifecycle
+## What you missed comes back
 
-| ID   | Feature                              | What the user gets                                    | Tier            | Source                                                   |
-| ---- | ------------------------------------ | ----------------------------------------------------- | --------------- | -------------------------------------------------------- |
-| F-35 | Open sign-up with email and password | Anyone can create a free account                      | Launch-critical | "Login stays simple: email and password"                 |
-| F-36 | Email verification                   | A code or link by email confirms the address          | Launch-critical | implied: open sign-up needs proof of the address         |
-| F-37 | Sign in and sign out                 | A session that lasts across visits and can be ended   | Launch-critical | implied: accounts need a session                         |
-| F-38 | Password reset by email              | A forgotten password can be replaced                  | Launch          | implied: password login needs recovery                   |
-| F-39 | Account page                         | Shows the email, today's count and the delete control | Launch          | "the whole account from the Account page"                |
-| F-40 | Account deletion                     | Removes the account, its sentences and their audio    | Launch-critical | "Delete one sentence from History, or the whole account" |
+| ID   | Feature                                   | What the user gets                                                    | Tier            | Source                                                         |
+| ---- | ----------------------------------------- | --------------------------------------------------------------------- | --------------- | -------------------------------------------------------------- |
+| F-24 | Today tab with due words and sentences    | One place showing what to practise now                                | Launch-critical | "The Today tab brings back the words and sentences you missed" |
+| F-25 | Review scheduling                         | Missed items return on a later day, near when they would be forgotten | Launch-critical | "on the day you are about to forget them"                      |
+| F-26 | Nothing-due message                       | A clear end to the session                                            | Launch          | "When nothing is due, it says so."                             |
+| F-27 | Progress on the device without an account | A returning visitor on the same device keeps their progress           | Launch-critical | "Without one, your progress stays on that device."             |
 
-## History and practice
+## Try it the other way round
 
-| ID   | Feature                             | What the user gets                                                   | Tier            | Source                                     |
-| ---- | ----------------------------------- | -------------------------------------------------------------------- | --------------- | ------------------------------------------ |
-| F-41 | Automatic private save              | Every sentence a signed-in user translates is saved with its audio   | Launch-critical | "every sentence is saved privately"        |
-| F-42 | Per-account data isolation          | No account can read another account's sentences or audio             | Launch-critical | "Each account's phrases are private"       |
-| F-43 | History list                        | Browse saved sentences and reopen one with all three views and audio | Launch-critical | "keep a private phrase history"            |
-| F-44 | Filter history by language and flag | Find Japanese or Spanish sentences, or only the flagged ones         | Launch          | implied: two languages share one history   |
-| F-45 | Delete one sentence                 | Remove a single saved sentence and its audio                         | Launch-critical | "Delete one sentence from History"         |
-| F-46 | Practice again flag                 | Tick the hard sentences                                              | Launch-critical | "Tick \"Practice again\" on the hard ones" |
-| F-47 | Practice again session              | Walks the flagged list: listen, build up, repeat, compare, next      | Launch-critical | "listen, build up, repeat, compare, next"  |
+| ID   | Feature                             | What the user gets                                                         | Tier            | Source                                         |
+| ---- | ----------------------------------- | -------------------------------------------------------------------------- | --------------- | ---------------------------------------------- |
+| F-28 | Speak in the language being learned | The app shows what it heard and what that means in English                 | Launch-critical | "say it in the language you are learning"      |
+| F-29 | Meaning confirmation and comparison | If the meaning is wrong, the learner's sentence sits next to the right one | Launch-critical | "it shows your sentence next to the right one" |
 
-## Limits and cost
+## Account and saved sentences
 
-| ID   | Feature                                        | What the user gets                                                   | Tier            | Source                                               |
-| ---- | ---------------------------------------------- | -------------------------------------------------------------------- | --------------- | ---------------------------------------------------- |
-| F-48 | Per-account daily cap of 30 sentences          | A known daily allowance for each account                             | Launch-critical | "gets 30 sentences a day and a saved history"        |
-| F-49 | Global daily cap                               | Total spend per day is bounded whatever the number of accounts       | Launch-critical | "per-user and global daily caps bound cost"          |
-| F-50 | Midnight UTC reset                             | Limits reset at a stated time (Coordinated Universal Time)           | Launch          | "Limits reset at midnight UTC"                       |
-| F-51 | Remaining allowance shown, cap-reached message | The user sees what is left and when it resets                        | Launch          | implied: a cap the user cannot see reads as a fault  |
-| F-52 | Failed sentences do not count                  | A translation that errors does not use up the allowance              | Launch          | implied: fairness under a 30-a-day cap               |
-| F-53 | Public Costs page                              | Today's sentences against the limits, and measured cost per sentence | Launch-critical | "A public Costs page shows today's sentences"        |
-| F-54 | Sign-up and request abuse limits               | Scripted sign-ups cannot drain the global cap for everyone           | Launch          | implied: open sign-up with a shared global cap       |
-| F-55 | Budget alert for the owner                     | A notice when Amazon Web Services (AWS) spend passes a set amount    | Post-launch     | "bounded by daily caps and an optional budget alert" |
+| ID   | Feature                                        | What the user gets                                                | Tier            | Source                                                             |
+| ---- | ---------------------------------------------- | ----------------------------------------------------------------- | --------------- | ------------------------------------------------------------------ |
+| F-30 | Open sign-up and sign-in by email and password | Anyone can make an account and return to it                       | Launch-critical | "Login stays simple: email and password."                          |
+| F-31 | Email verification and password reset          | The learner can finish sign-up and recover a lost password        | Launch-critical | implied: sign-up and recovery fail without delivered account email |
+| F-32 | Saved sentence history                         | A signed-in learner finds past sentences and practises them again | Launch-critical | "An account keeps your sentences"                                  |
+| F-33 | Delete one sentence                            | A saved sentence and its audio are removed                        | Launch-critical | "You can delete one sentence, or the account."                     |
+| F-34 | Delete the account                             | The account and everything kept with it are removed               | Launch-critical | "You can delete one sentence, or the account."                     |
+| F-35 | Carry device progress into a new account       | Practice done before sign-up is not lost                          | Post-launch     | implied: a trial learner who signs up expects to keep progress     |
 
 ## Privacy and trust
 
-| ID   | Feature                      | What the user gets                                                              | Tier            | Source                                                |
-| ---- | ---------------------------- | ------------------------------------------------------------------------------- | --------------- | ----------------------------------------------------- |
-| F-56 | No recording stored anywhere | Speech is streamed for transcription and dropped                                | Launch-critical | "Raw recordings are never stored"                     |
-| F-57 | No ads, no trackers          | No third-party scripts, analytics cookies or advertising                        | Launch-critical | "There are no ads, no trackers"                       |
-| F-58 | Plain privacy page           | States what is kept (email, sentences, audio, daily count) and how to delete it | Launch          | "What do you keep about me?"                          |
-| F-59 | Aggregate usage counts only  | Operating figures come from daily counters, not from visitor tracking           | Launch          | implied: the Costs page needs counts without trackers |
+| ID   | Feature                        | What the user gets                                                   | Tier            | Source                                                         |
+| ---- | ------------------------------ | -------------------------------------------------------------------- | --------------- | -------------------------------------------------------------- |
+| F-36 | Recordings never stored        | Speech is transcribed and dropped                                    | Launch-critical | "Raw recordings are never stored."                             |
+| F-37 | Private sentences per account  | No other account can read a learner's sentences                      | Launch-critical | "Each account's phrases are private."                          |
+| F-38 | No ads and no trackers         | Any usage measure is an aggregate count with no visitor identifier   | Launch-critical | "There are no ads and no trackers."                            |
+| F-39 | Privacy page and contact route | What is kept, where speech is processed, and how to report a problem | Launch          | implied: open sign-up collects email and needs a stated policy |
 
-## Platform, deployment and competition entry
+## Limits and cost
 
-| ID   | Feature                                         | What the user gets                                                        | Tier            | Source                                                          |
-| ---- | ----------------------------------------------- | ------------------------------------------------------------------------- | --------------- | --------------------------------------------------------------- |
-| F-60 | Live public URL on AWS Amplify, free Basic plan | A working address through 2027-02-12                                      | Launch-critical | "A live public URL on AWS Amplify (Gen 3)"                      |
-| F-61 | Keep-alive and uptime check                     | The site does not pause or go stale during judging                        | Launch-critical | "reachable by judges... through 2027-02-12"                     |
-| F-62 | Works in iPhone Safari and desktop Chrome       | The whole loop runs on both, with a phone-sized layout                    | Launch-critical | "in mobile Safari on iPhone and in desktop Chrome"              |
-| F-63 | Public repository with MIT license, no secrets  | Source anyone can read, with no keys or account identifiers in it         | Launch-critical | "No secrets or account IDs in the public repo"                  |
-| F-64 | One-script deploy and deployer README           | Another person can stand up their own copy from the README                | Launch-critical | "a one-script deploy to AWS Amplify"                            |
-| F-65 | Measured cost table in the README               | A deployer knows the bill before starting                                 | Launch-critical | "The same figures are in the README"                            |
-| F-66 | Demo video under 3 minutes                      | Judges see the loop without using it                                      | Launch-critical | "A demo video under 3 minutes"                                  |
-| F-67 | Builder Center article, 500+ words, real costs  | The written entry the competition requires                                | Launch-critical | "500+ word Builder Center article reporting real running costs" |
-| F-68 | Owner-facing error and cap monitoring           | The owner learns of failures and cap exhaustion without watching the site | Launch          | implied: nobody else operates it during judging                 |
-| F-69 | Contact or issue link for problems              | A user or judge can report a fault                                        | Launch          | implied: a public product needs a support route                 |
-| F-70 | Keyboard and screen-reader basics               | Buttons are labelled and reachable; highlight is not colour-only          | Launch          | implied: a public page read by an automated scorer              |
+| ID   | Feature                                     | What the user gets                                                         | Tier            | Source                                                    |
+| ---- | ------------------------------------------- | -------------------------------------------------------------------------- | --------------- | --------------------------------------------------------- |
+| F-40 | Daily allowance of 30 sentences per account | A known allowance that resets at midnight UTC (Coordinated Universal Time) | Launch-critical | "A free account gets 30 sentences a day and keeps them."  |
+| F-41 | Shared daily pool for visitors              | Visitors can use the app within a bounded total                            | Launch-critical | "from a shared daily pool"                                |
+| F-42 | Global daily cap enforced on the server     | The service cannot run past its budget, and the caps cannot be bypassed    | Launch-critical | "per-user and global daily caps bound cost"               |
+| F-43 | Limit-reached message                       | What ran out, when it resets, and what still works, such as samples        | Launch          | implied: a judge may arrive when the shared pool is empty |
+| F-44 | Public Costs page                           | Today's use shown against the limits                                       | Launch-critical | "a public Costs page shows today's use against them"      |
+
+## Quality and operation
+
+| ID   | Feature                                      | What the user gets                                                | Tier            | Source                                                             |
+| ---- | -------------------------------------------- | ----------------------------------------------------------------- | --------------- | ------------------------------------------------------------------ |
+| F-45 | iPhone Safari and desktop Chrome support     | The loop works, including recording and playback, on both         | Launch-critical | "works on an iPhone in mobile Safari and on desktop Chrome"        |
+| F-46 | Accessible controls and readable text        | The loop works by keyboard and screen reader, with visible labels | Launch          | implied: a public learning app must work with assistive technology |
+| F-47 | Translation, reading and gloss quality check | A fixed sentence set in each language is reviewed before launch   | Launch          | implied: a wrong reading or word meaning teaches an error          |
+| F-48 | Availability through judging                 | The public URL answers without an account through 2027-02-12      | Launch-critical | "reachable by judges and an AI scorer without an account"          |
+| F-49 | Failure alerts and a budget alert            | The owner learns of an outage or unusual spend early              | Launch          | "bounded by daily caps and an optional budget alert"               |
+
+## Open source and competition entry
+
+| ID   | Feature                               | What the user gets                                                          | Tier            | Source                                         |
+| ---- | ------------------------------------- | --------------------------------------------------------------------------- | --------------- | ---------------------------------------------- |
+| F-50 | Public MIT-licensed repository        | Anyone can read and reuse the source, which holds no secrets or account IDs | Launch-critical | "The source is MIT-licensed on GitHub"         |
+| F-51 | README and one-script deploy          | Someone else can run their own copy on AWS Amplify                          | Launch-critical | "with a one-script deploy to AWS Amplify"      |
+| F-52 | Demo video and Builder Center article | Judges see the loop in under 3 minutes and read measured running costs      | Launch-critical | "A demo video under 3 minutes and a 500+ word" |
+| F-53 | Owner's list of manual steps          | One list of every step only the owner can do                                | Launch          | "one list of every step only they can do"      |
 
 ## Deliberately excluded
 
-- Native iPhone or Android apps and store listings (intent non-goal; "no native app to install").
-- Pronunciation scoring or any right-or-wrong mark on an attempt (intent non-goal; release Stance).
-- Voice cloning (intent non-goal for the first version).
-- Source languages other than English.
-- A third target language before 2027-02-12.
-- Payments, paid tiers, trials, card fields.
-- Sign-in through Google, Apple or other providers, and passkeys (intent: "email and password").
-- Data export of history (release Internal FAQ, out of scope).
-- Sharing a sentence or a phrasebook with another person (intent: phrases are private).
-- Server-side storage of practice attempts, so no attempt history across visits.
-- Human review of translations.
-- Third-party analytics, advertising, or marketing email.
-- Streaks, reminders, spaced-repetition scheduling and other course mechanics (the release sets the product against course-chosen sentences; the Practice again list is the only review tool).
-- Any service with a standing monthly charge that the owner has not approved.
+Left out of the release on purpose, so not promised. The Internal FAQ calls such features candidates to hide or cut:
+
+- Weekly proof, the role-play with an AI partner.
+- Streak.
+- Word bank.
+- The three translation tabs. The natural translation (F-09) and word meanings on tap (F-12) remain; a separate literal word-order view does not.
+- Sound-level drill.
+
+Out of scope in the release or the intent:
+
+- Pronunciation scoring or any pronunciation grade.
+- Native iOS or Android apps and app-store listings.
+- Source languages other than English. F-28 takes speech in the language being learned, as practice, and does not add a source language.
+- A fourth language to learn.
+- Voice cloning.
+- Payments, paid tiers and trials.
+- Data export.
+- Stored recordings.
+- Ads and trackers.
+- Any other new feature before the entry is submitted.
 
 ## Count per tier
 
 | Tier            | Count |
 | --------------- | ----- |
-| Launch-critical | 50    |
-| Launch          | 19    |
+| Launch-critical | 41    |
+| Launch          | 11    |
 | Post-launch     | 1     |
-| Total           | 70    |
+| Total           | 53    |

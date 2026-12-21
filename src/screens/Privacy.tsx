@@ -1,6 +1,6 @@
-// Set VITE_ISSUES_URL at build time to the repository's issues page; without it the
-// contact line names the repository without a link.
-const ISSUES_URL = import.meta.env.VITE_ISSUES_URL ?? ''
+// A fork sets VITE_ISSUES_URL at build time to its own issues page.
+const ISSUES_URL =
+  import.meta.env.VITE_ISSUES_URL ?? 'https://github.com/Andrew-Chemis/self-translate/issues'
 
 export function Privacy({ onBack }: { onBack: () => void }) {
   return (
@@ -15,29 +15,35 @@ export function Privacy({ onBack }: { onBack: () => void }) {
           and the generated audio.
         </li>
         <li>
+          Your practice while signed in: the words and sounds you missed, review dates, daily
+          sessions, and the text of your replies in a weekly proof.
+        </li>
+        <li>
           How many sentences you used today, so the daily limit works. These counts are deleted
           after 30 days.
         </li>
       </ul>
       <p>
-        Your voice is never stored. Speech is streamed to Amazon Transcribe to produce text and is
-        not kept by this app. The attempts you record to compare yourself with the voice stay in
-        your browser and are gone when you close the page.
+        This app never stores your voice. Your browser streams speech to Amazon Transcribe, which
+        turns it into text. Sentences go to Claude on Amazon Bedrock to be translated and checked,
+        and to Amazon Polly to be spoken. The attempts you record to compare yourself with the voice
+        stay in your browser and are gone when you close the page.
       </p>
       <p>
         The few built-in samples on the Speak tab are generated once and stored for everyone; they
         are not tied to any account.
       </p>
       <p>
-        Without an account nothing of yours is saved. The app has no ads and no third-party
+        Without an account, your practice is kept in this browser and not on our server. Clearing
+        the browser&apos;s data for this site removes it. The app has no ads and no third-party
         trackers.
       </p>
 
       <h3>Deleting your data</h3>
       <p>
         Delete one sentence from History. To delete everything, open Account and choose Delete
-        account: we email a confirmation link, and opening it removes your account and all your
-        saved sentences and audio.
+        account: we email a confirmation link, and opening it removes your account, your saved
+        sentences and audio, and your practice.
       </p>
 
       <p>
@@ -61,19 +67,11 @@ export function Privacy({ onBack }: { onBack: () => void }) {
 
       <h3>Help and contact</h3>
       <p>
-        Found a bug or a bad translation? Open an issue in the project&apos;s GitHub repository
-        {ISSUES_URL ? (
-          <>
-            :{' '}
-            <a href={ISSUES_URL} rel="noopener noreferrer" target="_blank">
-              open an issue
-            </a>
-            .
-          </>
-        ) : (
-          ' (the Issues tab; the README links to it).'
-        )}{' '}
-        Please do not paste private information into an issue.
+        Found a bug or a bad translation? Open an issue in the project&apos;s GitHub repository:{' '}
+        <a href={ISSUES_URL} rel="noopener noreferrer" target="_blank">
+          open an issue
+        </a>
+        . Please do not paste private information into an issue.
       </p>
 
       <button className="btn" onClick={onBack}>
