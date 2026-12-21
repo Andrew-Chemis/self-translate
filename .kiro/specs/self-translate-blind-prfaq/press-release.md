@@ -27,6 +27,13 @@ has three views: a natural translation, a literal version that keeps the target
 language's word order in English, and a word-by-word list with kana and romaji for
 Japanese. Play the audio at normal speed or slowly. You can type instead of speaking.
 
+**Or start in their language.** Switch Speak to "From Japanese" (or Spanish, or Italian) and
+say what you can, with no prompt. The app shows what the speech check heard and what it means in
+English, and asks whether that is what you meant. Yes keeps it as a phrase. No asks for the
+English you had in mind, then sets your sentence beside one that says it, with the missing words
+marked and sent to Today. The meaning is a machine translation of the words heard, never a
+judgement of how they sounded.
+
 **Build it up by ear.** This is the part we have not seen elsewhere. Each word in the
 list is tied to its moment in the audio, so tapping a word plays just that word, and the
 word lights up as the full sentence plays. Tap Build up and the app teaches the sentence
@@ -146,6 +153,7 @@ owner's, bounded by daily caps and an optional budget alert.
 | ---------------------------------------------- | --------------------------------------------------------------- |
 | Speak, live transcript, fix, translate         | Partial: built, never run against AWS or on an iPhone           |
 | Type a sentence instead                        | Built                                                           |
+| Speak the target language and confirm it       | Built: never run against AWS or on an iPhone                    |
 | Natural, literal, word-by-word views           | Built                                                           |
 | Play and slow play                             | Built                                                           |
 | Tap a word to hear it; highlight while playing | Built: word timings from speech marks, unproven on iOS          |

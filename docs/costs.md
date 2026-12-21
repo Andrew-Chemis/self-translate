@@ -15,6 +15,8 @@ Every figure is an estimate from the constants in `server/costs.ts` (prices date
 
 A sentence is 6 s of recording, 40 characters sent to Polly in 2 calls, 400 input and 500 output tokens. A check is 6 s of recording and 600 input and at most 300 output tokens.
 
+Speaking the language you are learning uses the same parts: the recording and one model call, then the two Polly calls only if the learner answers yes (and one more translation if the answer is no). The meaning and the audio of a yes count as two of the day's sentences.
+
 ### One weekly proof
 
 | Model            | One turn | One proof |

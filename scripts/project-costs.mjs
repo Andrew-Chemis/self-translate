@@ -115,6 +115,8 @@ export function render() {
     '',
     `A sentence is ${TYPICAL_SENTENCE.recordingSeconds} s of recording, ${TYPICAL_SENTENCE.pollyChars} characters sent to Polly in ${TYPICAL_SENTENCE.pollyCalls} calls, ${TYPICAL_SENTENCE.modelInputTokens} input and ${TYPICAL_SENTENCE.modelOutputTokens} output tokens. A check is ${TYPICAL_CHECK.recordingSeconds} s of recording and ${TYPICAL_CHECK.modelInputTokens} input and at most ${TYPICAL_CHECK.modelOutputTokens} output tokens.`,
     '',
+    "Speaking the language you are learning uses the same parts: the recording and one model call, then the two Polly calls only if the learner answers yes (and one more translation if the answer is no). The meaning and the audio of a yes count as two of the day's sentences.",
+    '',
     '### One weekly proof',
     '',
     '| Model | One turn | One proof |',
