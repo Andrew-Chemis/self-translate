@@ -207,7 +207,7 @@ describe('miss, drill, review and proof', () => {
     await e.page.getByRole('button', { name: 'Hear it slowly' }).waitFor()
     assert.match(
       await e.page.locator('.today-item .muted').first().innerText(),
-      /^(Not heard \d+ times?, last in|New in) "Nice to meet you\."/,
+      /^(Missed (once|twice|\d+ times), last in|New in) "Nice to meet you\."/,
     )
     assert.equal(await e.page.getByRole('heading', { name: 'Weekly proof' }).count(), 0)
     await shot(e, 'companion-today-session')
@@ -228,7 +228,7 @@ describe('miss, drill, review and proof', () => {
     }
     await e.page.getByText('Done for today').waitFor()
     assert.equal(await e.page.locator('.feedback li').count(), 3)
-    for (const label of ['Improved:', 'Not heard yet:', 'Next:']) {
+    for (const label of ['Practiced today:', 'Not heard yet:', 'Next:']) {
       await e.page.locator('.feedback').getByText(label).waitFor()
     }
     assert.equal(
@@ -236,7 +236,7 @@ describe('miss, drill, review and proof', () => {
       0,
       'the proof is offered once, in its row',
     )
-    assert.match(await e.page.locator('.feedback').innerText(), /\d+ sounds? now tracked/)
+    assert.match(await e.page.locator('.feedback').innerText(), /Practiced today: \d+ sounds?/)
     assert.match(await e.page.locator('.today-streak').innerText(), /1-day streak/)
     await shot(e, 'companion-today-done')
     const data = await learned(e.page)

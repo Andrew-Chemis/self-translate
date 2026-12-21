@@ -51,13 +51,18 @@ const TEN_YEARS_MS = 10 * 365 * 24 * 60 * 60 * 1000
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
+/** "once", "twice", "3 times". */
+const times = (n: number) => ['once', 'twice'][n - 1] ?? `${n} times`
+
 /** Why an item is in the session, in words the learner can check against what they did. */
 function whyText(item: PlanItem): string {
-  const from = `"${item.phrase.english}"`
-  if (item.kind === 'phrase') return `A phrase holding a sound that is due, from ${from}.`
+  const { english } = item.phrase
+  // A sentence that ends itself takes no second full stop after the quote.
+  const end = /[.!?]$/.test(english) ? `"${english}"` : `"${english}".`
+  if (item.kind === 'phrase') return `A phrase holding a sound that is due, from ${end}`
   const { lapses } = item.state
-  if (lapses > 0) return `Not heard ${plural(lapses, 'time')}, last in ${from}.`
-  return `New in ${from}; this is its first review.`
+  if (lapses > 0) return `Missed ${times(lapses)}, last in ${end}`
+  return `New in "${english}"; this is its first review.`
 }
 
 /** About 90 seconds a part and 2 minutes a phrase. */
@@ -236,7 +241,7 @@ function Summary({ feedback }: { feedback: Feedback }) {
       </p>
       <ul className="feedback">
         <li>
-          <strong>Improved:</strong> {feedback.improved}
+          <strong>{feedback.improvedLabel}:</strong> {feedback.improved}
         </li>
         <li>
           <strong>Not heard yet:</strong> {feedback.fails}

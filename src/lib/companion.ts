@@ -42,6 +42,8 @@ export interface FeedbackInput {
 }
 
 export interface Feedback {
+  /** What the first line reports: what improved, or on a first day what was practiced. */
+  improvedLabel: 'Improved' | 'Practiced today'
   improved: string
   fails: string
   next: string
@@ -96,6 +98,7 @@ export function sessionFeedback(input: FeedbackInput): Feedback {
   const fixed = fixedParts(practice)
   const failing = stillFailing(practice)
 
+  const first = fixed.length === 0 && input.firstSession === true
   const improved =
     fixed.length > 0
       ? `The check now hears ${fixed.slice(0, 3).map(name).join(', ')}.`
@@ -108,16 +111,20 @@ export function sessionFeedback(input: FeedbackInput): Feedback {
   if (proofToDo) next = "this week's proof is waiting."
   else if (nextDue)
     next = `${capital(name(nextDue.partId))} comes back ${describeDue(nextDue.at, now)}.`
-  return { improved, fails, next, proofNext: proofToDo }
+  return {
+    improvedLabel: first ? 'Practiced today' : 'Improved',
+    improved,
+    fails,
+    next,
+    proofNext: proofToDo,
+  }
 }
 
-/** With nothing fixed, a first session says what it set; a later one says the review goes on. */
+/** With nothing fixed, a first session says what it practiced; a later one says the review goes on. */
 function baseline({ firstSession = false, soundCount = 0 }: FeedbackInput): string {
   if (!firstSession) return 'no sound moved up today, so the same ones stay in review.'
-  const n = soundCount
-  return n > 0
-    ? `${n} ${n === 1 ? 'sound' : 'sounds'} now tracked.`
-    : 'the sounds you practice are now tracked.'
+  if (soundCount === 0) return 'your own sentences.'
+  return `${soundCount} ${soundCount === 1 ? 'sound' : 'sounds'}`
 }
 
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
