@@ -697,6 +697,9 @@ rt {
   color: var(--muted);
   font-size: 0.85rem;
 }
+.chunk {
+  scroll-margin-block: 8px calc(var(--nav-h) + var(--dock-h, 0px) + 8px);
+}
 .chunk.in-step {
   border-color: currentColor;
 }

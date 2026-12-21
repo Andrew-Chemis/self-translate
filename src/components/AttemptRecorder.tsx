@@ -109,6 +109,7 @@ export function AttemptRecorder({
   check,
   dock = true,
   buildCue = '',
+  building = false,
   onBuildFrom,
 }: {
   getTarget: () => PhraseAudio
@@ -120,6 +121,8 @@ export function AttemptRecorder({
   dock?: boolean
   /** The Build up step shown in the status line while it runs, so a phone sees it. */
   buildCue?: string
+  /** Build up is running, so the buttons that would talk over it are off. */
+  building?: boolean
   /** Starts Build up at a chunk, offered when the attempt stopped before the end. */
   onBuildFrom?: (chunk: number) => void
   /** Enables the optional "Heard as" step for this phrase. */
@@ -333,6 +336,7 @@ export function AttemptRecorder({
                   : 'btn tone tone-record span-all'
               }
               aria-disabled={starting}
+              disabled={building}
               onClick={() => !starting && void start()}
             >
               {state === 'recorded'
@@ -346,6 +350,7 @@ export function AttemptRecorder({
                 className="btn iconed tone tone-compare"
                 aria-pressed={comparing !== 'off'}
                 aria-describedby="compare-order"
+                disabled={building}
                 onClick={compare}
               >
                 <span className="seg-icon" aria-hidden="true">
@@ -360,6 +365,7 @@ export function AttemptRecorder({
                 <button
                   className="btn iconed tone tone-check"
                   aria-disabled={heard.status === 'checking'}
+                  disabled={building}
                   onClick={() => heard.status !== 'checking' && void checkAttempt()}
                 >
                   <span
