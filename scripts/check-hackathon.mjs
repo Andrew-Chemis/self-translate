@@ -83,6 +83,7 @@ export { InMemoryUsageStore } from './server/services/usage.ts'`,
   const app = createApp({
     config: { ...loadConfig({}), ipRequestsPerMinute: 0 },
     translate: async () => translation,
+    meaning: async () => ({ understood: false }),
     speak: async () => ({ audioBase64: 'QUJD', voiceId: 'Lupe', marks: null, durationMs: 500 }),
     presignTranscribe: async () => 'wss://transcribe.invalid/x',
     check: async () => ({ back_translation: 'hello', verdict: 'correct', note: 'ok' }),

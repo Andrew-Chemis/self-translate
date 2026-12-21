@@ -1,13 +1,13 @@
 # Self-translate
 
-> Self-translate teaches Japanese, Spanish and Italian from your own sentences. Say or type an English sentence, hear it back three ways (natural, literal word order, word by word), slow it down, build it up and say it back. When a check misses, it names the words not heard and offers a drill, then brings them back on Today and in a weekly proof. It shows what a speech engine heard, never a grade. Speak needs no account and no microphone.
+> Self-translate teaches Japanese, Spanish and Italian from your own sentences. Say or type an English sentence, hear it back three ways (natural, literal word order, word by word), slow it down, build it up and say it back. You can also speak or type the language you are learning, see what was heard and its English meaning, and say whether that is what you meant. When a check misses, it names the words not heard and offers a drill, then brings them back on Today and in a weekly proof. It shows what a speech engine heard, never a grade. Speak needs no account and no microphone.
 
 It is a phone-first web app on AWS Amplify Gen 3, built for the AWS "Amplify Your Ideas" competition (#AWSAmplifyCompetition, category #daily-life-enhancement). The source is MIT licensed. Every cost figure is an estimate from server/costs.ts, not a measurement.
 
 ## AWS services
 
 - AWS Amplify Gen 3: hosting, one compute function for the API, Postgres with row-level security, and email sign-in
-- Amazon Bedrock: Claude translates each sentence and checks your Say it answer
+- Amazon Bedrock: Claude translates each sentence, from English and back into English, and checks your Say it answer
 - Amazon Polly: neural voices (Kazuha for Japanese, Lupe for Spanish, Bianca for Italian) and word timings
 - Amazon Transcribe: streaming speech to text, from your browser, for your own sentence and Say it
 

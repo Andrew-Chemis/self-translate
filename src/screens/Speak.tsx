@@ -19,6 +19,9 @@ import { Skeleton } from '../components/Skeleton.tsx'
 const ProgressLine = lazy(() =>
   import('../components/ProgressLine.tsx').then((m) => ({ default: m.ProgressLine })),
 )
+const TargetSpeak = lazy(() =>
+  import('./TargetSpeak.tsx').then((m) => ({ default: m.TargetSpeak })),
+)
 
 /** Which screen is open; the open example's id exists only in the view that shows it. */
 type View = { name: 'list' } | { name: 'example'; id: string }
@@ -93,7 +96,9 @@ export function Speak({
   onSignUp: () => void
 }) {
   const lang = LANGUAGES[targetLang]
-  const { difficulty, setDifficulty, script } = usePrefs()
+  const { difficulty, setDifficulty, script, direction, setDirection } = usePrefs()
+  // A result takes the composer's place, and the direction switch goes with it.
+  const [resultOpen, setResultOpen] = useState(false)
   // The three phrases on offer; Shuffle replaces them client side, from the same level.
   const [shown, setShown] = useState(() => pickPhrases(difficulty))
   // The open example is held by id. Its phrase is derived from the language, so switching
@@ -241,28 +246,59 @@ export function Speak({
     </section>
   )
 
+  const progress = (
+    <Suspense fallback={null}>
+      <ProgressLine key={targetLang} lang={targetLang} onToday={onToday} />
+    </Suspense>
+  )
+
+  const composer =
+    direction === 'target' ? (
+      <Suspense fallback={<Skeleton lines={6} reserve="26rem" />}>
+        <TargetSpeak
+          key={targetLang}
+          targetLang={targetLang}
+          anonymous={anonymous}
+          progress={progress}
+          onSignUp={onSignUp}
+          onOpen={setResultOpen}
+        />
+      </Suspense>
+    ) : (
+      <PracticePanel
+        onOpen={setResultOpen}
+        targetLang={targetLang}
+        anonymous={anonymous}
+        onSignUp={onSignUp}
+        intro={
+          <>
+            <h2 className="hero">Your own sentences, in {lang.label}.</h2>
+            <p className="speak-line">Say it in English. Hear it, then learn to say it.</p>
+          </>
+        }
+        idleStatus={
+          anonymous ? `No account. Up to ${MAX_RECORD_SECONDS} seconds, or type below.` : progress
+        }
+        statusClass={anonymous ? 'start' : 'start tall'}
+        below={samples}
+      />
+    )
+
   return (
-    <PracticePanel
-      targetLang={targetLang}
-      anonymous={anonymous}
-      onSignUp={onSignUp}
-      intro={
-        <>
-          <h2 className="hero">Your own sentences, in {lang.label}.</h2>
-          <p className="speak-line">Say it in English. Hear it, then learn to say it.</p>
-        </>
-      }
-      idleStatus={
-        anonymous ? (
-          `No account. Up to ${MAX_RECORD_SECONDS} seconds, or type below.`
-        ) : (
-          <Suspense fallback={null}>
-            <ProgressLine key={targetLang} lang={targetLang} onToday={onToday} />
-          </Suspense>
-        )
-      }
-      statusClass={anonymous ? 'start' : 'start tall'}
-      below={samples}
-    />
+    <div>
+      {!resultOpen && (
+        <Segmented
+          label="Direction"
+          className="direction"
+          value={direction}
+          onSelect={setDirection}
+          options={[
+            { value: 'english', label: 'Say it in English' },
+            { value: 'target', label: `Try it in ${lang.label}` },
+          ]}
+        />
+      )}
+      {composer}
+    </div>
   )
 }

@@ -36,16 +36,16 @@ function drillStatus(s: {
   if (s.phase !== 'idle') return 'Checking'
   if (s.awaitingRating) {
     return s.spelled
-      ? `You typed ${s.checkedText}, which is the word. Say it aloud, then rate it.`
-      : `You typed ${s.checkedText}, which is not ${s.wordName}. Say the word aloud, then rate it.`
+      ? 'Typed correctly. Now say it aloud, then rate it.'
+      : `Not a match, because you typed ${s.checkedText} and the word is ${s.wordName}: say it aloud, then rate it.`
   }
-  if (s.typing && s.result === 'heard') return 'Marked as said.'
-  if (s.typing && s.result === 'missed') return 'Marked not yet. It stays in your review.'
-  if (s.result === 'heard') return `Heard ${s.unitName}. Well done.`
+  if (s.typing && s.result === 'heard') return 'Marked as said, from your own rating.'
+  if (s.typing && s.result === 'missed') return 'Marked not yet, so it stays in your review.'
+  if (s.result === 'heard') return `Heard ${s.unitName} in what you said.`
   if (s.result === 'missed') {
-    return s.done
-      ? `Still not heard after ${s.tries} tries.`
-      : `Not heard yet. Try ${s.attempt + 1} of ${s.tries}.`
+    if (!s.done) return `Not heard yet, so try again (${s.attempt + 1} of ${s.tries}).`
+    const after = s.tries > 1 ? ` after ${s.tries} tries` : ''
+    return `Not heard${after}, so it stays in your review.`
   }
   return ''
 }

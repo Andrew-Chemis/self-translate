@@ -38,6 +38,12 @@ describe('Build up', () => {
     const stopWatching = await watchButtons(e.page)
     await e.page.getByRole('button', { name: 'Build up' }).click()
     await e.page.getByText('Listen', { exact: false }).first().waitFor()
+    const record = e.page.getByRole('button', { name: /^Record yourself/ })
+    assert.equal(await record.isDisabled(), true, 'the record bar is quiet while Build up runs')
+    await settle(e.page)
+    const added = await e.page.locator('.chunk.added').boundingBox()
+    const dock = await e.page.locator('.dock').boundingBox()
+    assert.ok(added.y >= 0 && added.y + added.height <= dock.y, 'the added piece is in view')
     await shot(e, 'buildup-listen')
     const samples = await sampleUntil(
       e.page,
@@ -54,6 +60,7 @@ describe('Build up', () => {
     assert.deepEqual([...new Set(samples.map((s) => s.h))], [idleHeight], 'card height')
     assert.equal(new Set(samples.map((s) => s.t)).size, 1, 'Your turn heading y')
     assert.equal(new Set(samples.map((s) => s.b)).size, 1, 'Build up button y')
+    assert.equal(await e.page.getByRole('button', { name: /^Record yourself/ }).isDisabled(), false)
     await shot(e, 'buildup-done')
     assert.deepEqual(await stableBoxes(e), idle, 'after Build up')
     assert.ok((await cls(e.page)) < 0.01, `CLS ${await cls(e.page)}`)

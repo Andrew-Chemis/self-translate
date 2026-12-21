@@ -43,6 +43,7 @@ function setup(overrides: Partial<AppDeps> = {}) {
       anonymousProofPerIpDaily: 4,
     },
     translate: vi.fn(),
+    meaning: vi.fn(),
     speak: vi.fn(async () => speech),
     check: vi.fn(),
     proofTurn: vi.fn(async () => ({

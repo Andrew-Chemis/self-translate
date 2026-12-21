@@ -29,8 +29,9 @@ export function Privacy({ onBack }: { onBack: () => void }) {
         are not tied to any account.
       </p>
       <p>
-        Without an account nothing of yours is saved. The app has no ads and no third-party
-        trackers.
+        Without an account nothing of yours is saved on our side. Your review progress, and the
+        sentences you keep after speaking the language, stay on this device. The app has no ads and
+        no third-party trackers.
       </p>
 
       <h3>Deleting your data</h3>

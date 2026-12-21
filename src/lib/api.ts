@@ -5,6 +5,7 @@ import type {
   ApiErrorCode,
   CheckResult,
   CostsSummary,
+  Meaning,
   PhraseResult,
   UsageSummary,
 } from '../../shared/types.ts'
@@ -91,6 +92,19 @@ export function createPhrase(
   })
 }
 
+/** What something said in the target language means; no audio is made. */
+export function getMeaning(
+  heard: string,
+  targetLang: LangCode,
+  opts: { anonymous: boolean },
+): Promise<Meaning> {
+  return request<Meaning>('/api/phrases', {
+    method: 'POST',
+    body: { heard, targetLang },
+    anonymous: opts.anonymous,
+  })
+}
+
 /** A recording waits no longer than this for its address, so a slow start fails while the learner is still looking. */
 const TRANSCRIBE_URL_TIMEOUT_MS = 8000
 
@@ -142,9 +156,9 @@ export function getCosts(): Promise<CostsSummary> {
   return request<CostsSummary>('/api/costs', { anonymous: true })
 }
 
-/** Makes the audio again for a translation whose speech failed. */
+/** Makes the audio for a translation that has none yet, or whose speech failed. */
 export function retryAudio(
-  result: PhraseResult,
+  result: Pick<PhraseResult, 'english' | 'natural' | 'literal' | 'gloss' | 'target_lang'>,
   opts: { anonymous: boolean },
 ): Promise<PhraseResult> {
   return request<PhraseResult>('/api/speech', {

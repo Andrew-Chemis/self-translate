@@ -1,8 +1,8 @@
 import { partsOfPhrase, type Part } from '../../shared/parts.ts'
 import type { LangCode } from '../../shared/languages.ts'
 import type { Timings, Translation } from '../../shared/types.ts'
-import { getExample } from './api.ts'
-import { LEARN_KEY } from './learnKey.ts'
+import { getExample, retryAudio } from './api.ts'
+import { LEARN_KEY, OWN_KEY_PREFIX } from './learnKey.ts'
 import { byUrgency, type PartState } from './fsrs.ts'
 import type {
   AttemptRecord,
@@ -53,10 +53,19 @@ function defaultStorage(): Storage2 | null {
   }
 }
 
-const deckPhrase = (p: StoredPhrase): DeckPhrase => ({
-  ...p,
-  getAudio: async () => (await getExample(p.key, p.lang)).audio_mp3,
-})
+/** No audio is stored for the visitor's own sentences, so playing one makes it again, for one sentence slot. */
+async function deckAudio(p: StoredPhrase): Promise<string> {
+  if (!p.key.startsWith(OWN_KEY_PREFIX)) return (await getExample(p.key, p.lang)).audio_mp3
+  const { natural, literal, gloss } = p.translation
+  const spoken = { english: p.english, natural, literal, gloss, target_lang: p.lang }
+  return (await retryAudio(spoken, { anonymous: true })).audio_mp3
+}
+
+/** The ids of every part some phrase of these holds. */
+const partIds = (deck: readonly StoredPhrase[]): Set<string> =>
+  new Set(deck.flatMap((p) => partsOfPhrase(p.lang, p.translation).map((part) => part.id)))
+
+const deckPhrase = (p: StoredPhrase): DeckPhrase => ({ ...p, getAudio: () => deckAudio(p) })
 
 /** The anonymous learner's progress, kept in one localStorage entry on this device. */
 export function createLocalStore(storage: Storage2 | null = defaultStorage()): LearnStore {
@@ -74,16 +83,23 @@ export function createLocalStore(storage: Storage2 | null = defaultStorage()): L
     }
     return cache
   }
-  const change = (fn: (data: Data) => void) => {
+  // False when storage is full or unavailable; the page then keeps the progress only until it closes.
+  const change = (fn: (data: Data) => void): boolean => {
     const data = read()
     fn(data)
+    if (!storage) return false
     try {
       const text = JSON.stringify(data)
-      storage?.setItem(LEARN_KEY, text)
+      storage.setItem(LEARN_KEY, text)
       cachedRaw = text
+      return true
     } catch {
-      // full or unavailable storage only means progress is not kept
+      return false
     }
+  }
+  /** For what the screen reports as saved, which it must not when it was not. */
+  const keep = (fn: (data: Data) => void) => {
+    if (!change(fn)) throw new Error('Progress could not be kept on this device.')
   }
 
   return {
@@ -92,9 +108,13 @@ export function createLocalStore(storage: Storage2 | null = defaultStorage()): L
       return new Map(ids.flatMap((id) => (states[id] ? [[id, states[id]] as const] : [])))
     },
     async due(lang, now, limit) {
-      const { states, parts } = read()
+      const { states, parts, deck } = read()
+      const held = partIds(deck)
       const due = Object.values(states).filter(
-        (s) => parts[s.part_id]?.lang === lang && Date.parse(s.due_at) <= now.getTime(),
+        (s) =>
+          parts[s.part_id]?.lang === lang &&
+          held.has(s.part_id) &&
+          Date.parse(s.due_at) <= now.getTime(),
       )
       return byUrgency(due)
         .slice(0, limit)
@@ -102,12 +122,7 @@ export function createLocalStore(storage: Storage2 | null = defaultStorage()): L
     },
     async dueCount(lang, now) {
       const { states, parts, deck } = read()
-      const held = new Set(
-        deck
-          .filter((p) => p.lang === lang)
-          .flatMap((p) => partsOfPhrase(lang, p.translation))
-          .map((p) => p.id),
-      )
+      const held = partIds(deck)
       return Object.values(states).filter(
         (s) =>
           parts[s.part_id]?.lang === lang &&
@@ -116,13 +131,13 @@ export function createLocalStore(storage: Storage2 | null = defaultStorage()): L
       ).length
     },
     async saveReviews(parts, states) {
-      change((d) => {
+      keep((d) => {
         for (const p of parts) d.parts[p.id] = p
         for (const s of states) d.states[s.part_id] = s
       })
     },
     async addAttempt(attempt) {
-      change((d) => {
+      keep((d) => {
         d.attempts = [...d.attempts, attempt].slice(-MAX_ATTEMPTS)
       })
     },
@@ -142,11 +157,19 @@ export function createLocalStore(storage: Storage2 | null = defaultStorage()): L
     },
     async remember(phrase) {
       const { getAudio: _audio, ...stored } = phrase
-      change((d) => {
+      keep((d) => {
+        const before = d.deck
         d.deck = [
-          ...d.deck.filter((p) => !(p.key === phrase.key && p.lang === phrase.lang)),
+          ...before.filter((p) => !(p.key === phrase.key && p.lang === phrase.lang)),
           stored,
         ].slice(-MAX_DECK)
+        // Parts only a dropped phrase held would otherwise stay, and grow without bound.
+        const held = partIds(d.deck)
+        for (const id of partIds(before)) {
+          if (held.has(id)) continue
+          delete d.parts[id]
+          delete d.states[id]
+        }
       })
     },
     async session(day) {
