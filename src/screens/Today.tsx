@@ -6,6 +6,7 @@ import { countedProofs, isTypedProof, weekStart, wordsUsed } from '../../shared/
 import { Notice } from '../components/Notice.tsx'
 import { PhraseSession } from '../components/PhraseSession.tsx'
 import { WeekDots } from '../components/WeekDots.tsx'
+import { usedWords } from '../components/ProofParts.tsx'
 import { ProofRun } from '../components/ProofRun.tsx'
 import { SoundDrill } from '../components/SoundDrill.tsx'
 import type { PhraseRow } from '../../shared/types.ts'
@@ -38,10 +39,8 @@ type NextDue = { partId: string; at: string } | null
 
 function proofHeadline(proof: ProofRecord): string {
   const counts = wordsUsed(proof.turns)
-  const text = counts
-    ? `${counts.used} of ${counts.total} words used`
-    : `${proof.score}% of words used`
-  return isTypedProof(proof.turns) ? `typed proof, ${text}` : text
+  const text = counts ? `Used ${usedWords(counts)}` : 'Proof taken'
+  return isTypedProof(proof.turns) ? `Typed proof. ${text}` : text
 }
 
 /** Saved sentences one session reviews. */

@@ -245,7 +245,7 @@ describe('miss, drill, review and proof', () => {
 
   it('runs a proof in its own view, judges each reply and compares it with the last proof', async () => {
     await e.go('/')
-    await seedDue(e.page, { proofs: [{ score: 50, daysAgo: 14 }] })
+    await seedDue(e.page, { proofs: [{ used: 1, total: 2, daysAgo: 14 }] })
     await e.page.getByRole('button', { name: 'Today', exact: true }).click()
     await e.page.getByRole('button', { name: 'Take the proof' }).click()
     await e.page.getByRole('heading', { name: /^Proof: / }).waitFor()
@@ -274,8 +274,9 @@ describe('miss, drill, review and proof', () => {
       }
     }
     assert.equal(heard.size, 3, 'the partner does not repeat one line')
-    await e.page.getByText(/Used \d+ of \d+ of your words/).waitFor()
-    await e.page.getByText(/Up from 50% on /).waitFor()
+    await e.page.getByText(/Used 1 of your 1 word\./).waitFor()
+    await e.page.getByText(/Up from 1 of your 2 words on /).waitFor()
+    assert.doesNotMatch(await e.page.locator('.proof').innerText(), /%/)
     await e.page.getByText(/set to retest on [A-Z][a-z]{2} \d+/).waitFor()
     assert.equal(await e.page.getByText(/Proof score/).count(), 0)
     assert.ok((await e.page.locator('.judged').count()) >= 1)

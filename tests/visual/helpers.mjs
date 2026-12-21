@@ -165,6 +165,17 @@ export async function watchButtons(page, { scope = 'body', skip = 'footer *' } =
 
 export const LEARN_KEY = 'self-translate.learn.v1'
 
+const proofTurnOf = (used, total) => {
+  const ids = Array.from({ length: total }, (_, i) => `ja:w:${i}`)
+  return {
+    who: 'learner',
+    text: 'x',
+    match: null,
+    used: ids.slice(0, used),
+    missed: ids.slice(used),
+  }
+}
+
 /** A visitor's saved progress: one sample phrase in the deck and every one of its parts due, two of them failing often. */
 export async function seedDue(page, { proofs = [] } = {}) {
   const b = build('Nice to meet you.', 'ja')
@@ -174,12 +185,13 @@ export async function seedDue(page, { proofs = [] } = {}) {
     states: {},
     attempts: [],
     sessions: {},
-    proofs: proofs.map(({ score, daysAgo }) => ({
+    // `used` of `total` words, as the proof keeps them.
+    proofs: proofs.map(({ used, total, daysAgo }) => ({
       lang: 'ja',
       week_start: weekStartOf(new Date(Date.now() - daysAgo * 86_400_000)),
       scenario: 'Meeting someone for the first time',
-      turns: [],
-      score,
+      turns: [proofTurnOf(used, total)],
+      score: Math.round((100 * used) / total),
       retest_at: new Date(Date.now() - (daysAgo - 7) * 86_400_000).toISOString(),
       created_at: new Date(Date.now() - daysAgo * 86_400_000).toISOString(),
     })),

@@ -211,12 +211,10 @@ export function ProofResult({
     <div className="heard">
       <p className="proof-score">
         {typedProof ? 'Typed proof. ' : ''}
-        {counts
-          ? `Used ${counts.used} of ${counts.total} of your words.`
-          : `${proof.score}% of your words were used.`}
+        {counts ? `Used ${usedWords(counts)}.` : 'Proof finished.'}
       </p>
       <p className="muted small">
-        The proof counts how many of your own phrases you used, not whether each reply fits the
+        The proof counts how many of your own words you used, not whether each reply fits the
         question.
       </p>
       {typedProof && (
@@ -237,21 +235,25 @@ export function ProofResult({
   )
 }
 
-/** A proof's result in words: "1 of 2", or the stored percent for a proof saved before counts were kept. */
-function usedOf(proof: ProofRecord): string {
-  const counts = wordsUsed(proof.turns)
-  return counts ? `${counts.used} of ${counts.total}` : `${proof.score}%`
-}
+/** "1 of your 2 words". */
+export const usedWords = ({ used, total }: { used: number; total: number }): string =>
+  `${used} of your ${total} ${total === 1 ? 'word' : 'words'}`
 
 function compareLine(proof: ProofRecord, previous: ProofRecord | null, practice: boolean): string {
-  if (practice && previous) {
-    return `This try is practice. This week's proof was ${usedOf(previous)} words used on ${formatDay(previous.created_at)}.`
-  }
   if (!previous) return 'First proof: this is your baseline.'
   const when = formatDay(previous.created_at)
-  if (proof.score > previous.score) return `Up from ${usedOf(previous)} on ${when}.`
-  if (proof.score < previous.score) return `Down from ${usedOf(previous)} on ${when}.`
-  return `Same as ${usedOf(previous)} on ${when}.`
+  const counts = wordsUsed(previous.turns)
+  // A proof saved without its words has only a share, which is not shown.
+  const before = counts ? usedWords(counts) : null
+  if (practice) {
+    const was = before ? `: ${before} used` : ''
+    return `This try is practice. This week's proof was on ${when}${was}.`
+  }
+  if (!before) return `Your last proof was on ${when}.`
+  let change = 'Same as'
+  if (proof.score > previous.score) change = 'Up from'
+  else if (proof.score < previous.score) change = 'Down from'
+  return `${change} ${before} on ${when}.`
 }
 
 /** The proof the next one is compared with, and whether this week's already counts. */
@@ -281,6 +283,8 @@ export interface ProofControlsProps {
   hasReadings: boolean
   bank: readonly BankToken[]
   glue: string
+  /** There is no microphone to use, or it was refused. */
+  noMic: boolean
   /** Changes after each reply, so the word bank starts empty again. */
   bankKey: number
   error: { message: string; cap: boolean } | null
@@ -305,7 +309,9 @@ const CAPPED_TEXT =
 
 /** The action row, the error right under it, the status line and the typed reply with its word bank. */
 export function ProofControls(props: ProofControlsProps) {
-  const { ready, busy, recording, waiting, typing, typed, error } = props
+  const { ready, busy, recording, waiting, typing, typed, error, noMic } = props
+  let replyClass = noMic ? 'btn' : 'btn tone tone-record'
+  if (recording) replyClass = 'btn tone tone-record live'
   const capped = isCapped(error, props.anonymous)
   return (
     <>
@@ -318,7 +324,7 @@ export function ProofControls(props: ProofControlsProps) {
           <>
             {!typing && (
               <button
-                className={recording ? 'btn tone tone-record live' : 'btn tone tone-record'}
+                className={replyClass}
                 disabled={waiting || !props.canReply}
                 onClick={props.onReply}
               >
@@ -326,7 +332,7 @@ export function ProofControls(props: ProofControlsProps) {
               </button>
             )}
             <button
-              className="btn small"
+              className={noMic && !typing ? 'btn small primary' : 'btn small'}
               aria-pressed={typing}
               disabled={waiting || recording}
               onClick={props.onToggleTyping}
@@ -336,6 +342,9 @@ export function ProofControls(props: ProofControlsProps) {
           </>
         )}
       </div>
+      {noMic && !ready && (
+        <p className="muted small proof-mic">No microphone to use here, so type your replies.</p>
+      )}
       {error && (
         <Notice kind="error" onRetry={props.onRetry}>
           {capped ? CAPPED_TEXT : error.message}
