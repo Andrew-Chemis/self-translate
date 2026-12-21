@@ -30,6 +30,14 @@ export interface Translation {
   gloss: GlossEntry[]
 }
 
+/**
+ * What something said in the target language means, or that no sentence could be made out. The
+ * translation is the sentence as said; `corrected` is the natural way to say its English.
+ */
+export type Meaning =
+  | { understood: false }
+  | ({ understood: true; english: string; corrected: Translation } & Translation)
+
 export interface PhraseResult extends Translation {
   /** Null when the phrase was not saved (anonymous try-it, or a failed save). */
   id: string | null

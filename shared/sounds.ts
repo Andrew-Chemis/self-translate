@@ -13,7 +13,10 @@ import { isRomajiInput } from './romaji.ts'
 import { latinSyllables } from './syllables.ts'
 import type { GlossEntry } from './types.ts'
 
-const HAS_JAPANESE = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u
+const JAPANESE_SCRIPT = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u
+
+/** Whether the text holds any kana or kanji. */
+export const hasJapanese = (text: string): boolean => JAPANESE_SCRIPT.test(text)
 
 /** A sound the speech check did not hear, and the gloss entry (word) that holds it. */
 export interface MissedSound {
@@ -66,7 +69,7 @@ export function missedSounds(
       ? japaneseMarks(target, units, transcript)
       : latinMarks(lang, target, units, transcript)
   // A spoken Japanese transcript with no kana or kanji ("OK") covers none of the target.
-  const noJapanese = lang === 'ja' && !typed && !HAS_JAPANESE.test(transcript)
+  const noJapanese = lang === 'ja' && !typed && !hasJapanese(transcript)
   return units.flatMap((list, wordIndex) =>
     list.flatMap((unit, position) =>
       !noJapanese && marks[wordIndex]?.[position] ? [] : [{ unit, wordIndex, position }],

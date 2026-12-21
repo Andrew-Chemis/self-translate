@@ -10,15 +10,15 @@ Tracks launch work; it designs nothing. Inputs: [intent](../self-translate-blind
   - direct, codebase cleanup
 - [ ] 2. Per-visitor daily limit and the sentence cap enforced in the database (F-41, F-42)
   - direct, codebase cleanup
-- [ ] 3. `spa_fallback`, so password reset opens (F-31)
+- [x] 3. `spa_fallback`, so password reset opens (F-31)
   - direct
 - [ ] 4. A visitor's own sentences and a learner's sample practice reach Today (F-24, F-27)
   - direct
 - [ ] 5. Meaning on tap; a correct answer stores no misses (F-12, F-21)
   - direct
-- [ ] 6. Privacy and Costs pages say what is true (F-39, F-44)
+- [x] 6. Privacy and Costs pages say what is true (F-39, F-44)
   - direct
-- [ ] 7. From Japanese (F-28, F-29)
+- [x] 7. From Japanese (F-28, F-29)
   - direct, build thread
 
 ## Wave 2: simplify

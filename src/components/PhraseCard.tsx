@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
 import type { Script } from '../lib/script.ts'
 import { BackChevron } from './BackChevron.tsx'
+import { ScriptSwitch } from './ScriptSwitch.tsx'
 import { Segmented } from './Segmented.tsx'
 
 export type PhraseMode = 'learn' | 'say'
@@ -65,17 +66,7 @@ export function PhraseCard({
           />
         </div>
         {mode === 'learn' && lang.hasReadings && (
-          <Segmented
-            label="Writing"
-            className="compact"
-            value={script}
-            onSelect={onScript}
-            options={[
-              { value: 'kanji', label: '漢字', lang: 'ja', name: 'Kanji' },
-              { value: 'kana', label: 'かな', lang: 'ja', name: 'Kana' },
-              { value: 'romaji', label: 'abc', name: 'Romaji' },
-            ]}
-          />
+          <ScriptSwitch value={script} onSelect={onScript} />
         )}
       </div>
       <p className="phrase-english" lang="en">

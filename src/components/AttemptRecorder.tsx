@@ -98,8 +98,8 @@ function statusText(s: {
 function outcomeLine(match: MatchResult): string {
   const { heard, total } = countWords(match)
   const missed = notHeardWords(match.words)
-  const head = `Heard ${heard} of ${total} words.`
-  return missed.length > 0 ? `${head} Not heard: ${missed.join(' ')}` : head
+  const count = `Heard ${heard} of ${total} words.`
+  return missed.length > 0 ? `Not heard: ${missed.join(' ')}. ${count}` : count
 }
 
 export function AttemptRecorder({
@@ -109,6 +109,7 @@ export function AttemptRecorder({
   check,
   dock = true,
   buildCue = '',
+  building = false,
   onBuildFrom,
 }: {
   getTarget: () => PhraseAudio
@@ -120,6 +121,8 @@ export function AttemptRecorder({
   dock?: boolean
   /** The Build up step shown in the status line while it runs, so a phone sees it. */
   buildCue?: string
+  /** Build up is running, so the buttons that would talk over it are off. */
+  building?: boolean
   /** Starts Build up at a chunk, offered when the attempt stopped before the end. */
   onBuildFrom?: (chunk: number) => void
   /** Enables the optional "Heard as" step for this phrase. */
@@ -333,6 +336,7 @@ export function AttemptRecorder({
                   : 'btn tone tone-record span-all'
               }
               aria-disabled={starting}
+              disabled={building}
               onClick={() => !starting && void start()}
             >
               {state === 'recorded'
@@ -346,6 +350,7 @@ export function AttemptRecorder({
                 className="btn iconed tone tone-compare"
                 aria-pressed={comparing !== 'off'}
                 aria-describedby="compare-order"
+                disabled={building}
                 onClick={compare}
               >
                 <span className="seg-icon" aria-hidden="true">
@@ -360,6 +365,7 @@ export function AttemptRecorder({
                 <button
                   className="btn iconed tone tone-check"
                   aria-disabled={heard.status === 'checking'}
+                  disabled={building}
                   onClick={() => heard.status !== 'checking' && void checkAttempt()}
                 >
                   <span
@@ -389,10 +395,6 @@ export function AttemptRecorder({
           <h3 ref={resultHeading} tabIndex={-1}>
             What the check heard
           </h3>
-          <p>
-            Heard as: <strong lang={LANGUAGES[check.lang].bcp47}>{heard.heard || 'nothing'}</strong>
-          </p>
-          <WordMarks words={heard.match.words} lang={LANGUAGES[check.lang].bcp47} showMisses />
           <NotHeard
             key={drillKey}
             lang={check.lang}
@@ -409,7 +411,15 @@ export function AttemptRecorder({
               beforeRef.current = countWords(heard.match)
               setAfterDrill(true)
             }}
-          />
+          >
+            <CheckNote
+              count={`${countWords(heard.match).heard} of ${countWords(heard.match).total} words heard.`}
+            />
+          </NotHeard>
+          <p>
+            Heard as: <strong lang={LANGUAGES[check.lang].bcp47}>{heard.heard || 'nothing'}</strong>
+          </p>
+          <WordMarks words={heard.match.words} lang={LANGUAGES[check.lang].bcp47} showMisses />
           {heard.before && (
             <p>
               Before: {heard.before.heard} of {heard.before.total} words. Now:{' '}
@@ -418,7 +428,6 @@ export function AttemptRecorder({
           )}
           <p className="muted small saved-note">{saved}</p>
           {afterDrill && <p>Now record the whole phrase again.</p>}
-          <CheckNote />
         </div>
       )}
     </div>

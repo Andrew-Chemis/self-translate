@@ -57,7 +57,7 @@ Hiding and folding are reversible. Cutting is the owner's decision.
 | 4    | F-30, F-31, F-45 | `spa_fallback`; sign up, reset and record once on real phones       | S      | Never recorded as working                                                         |
 | 5    | F-24, F-27       | Keep a visitor's own sentences; file sample practice in the account | S      | The main promise                                                                  |
 | 6    | F-12, F-21, F-19 | Meaning on tap; stop storing a correct answer's words as misses     | S      | First-minute quality                                                              |
-| 7    | F-28, F-29       | Finish From Japanese                                                | M      | In progress                                                                       |
+| 7    | F-28, F-29       | Finish From Japanese                                                | M      | Built at 8b11cc9; test it live                                                    |
 | 8    | F-41, F-42       | Per-visitor daily limit; enforce the sentence cap in the database   | M      | One visitor can empty the pool in front of a judge                                |
 
 Judges start the week of January 18, and an app that is not live does not move on, so ranks 1 to 4 come before any polish.

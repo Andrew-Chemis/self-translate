@@ -62,6 +62,7 @@ export function NotHeard({
   onBuildFrom,
   verb = 'heard',
   onDrillEnd,
+  children,
 }: {
   lang: LangCode
   target: MatchTarget
@@ -79,6 +80,8 @@ export function NotHeard({
   /** How the words arrived: spoken, typed or tapped. */
   verb?: 'heard' | 'typed' | 'placed'
   onDrillEnd: () => void
+  /** Goes directly under the words not heard. */
+  children?: React.ReactNode
 }) {
   const l = LANGUAGES[lang]
   const { script } = usePrefs()
@@ -142,6 +145,7 @@ export function NotHeard({
           `Every word was ${verb}.`
         )}
       </p>
+      {children}
       <TodayNote show={notHeard.length > 0 && tracked} />
       {action && (
         <button className="btn primary" disabled={drill !== null} onClick={action.run}>

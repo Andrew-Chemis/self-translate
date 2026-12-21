@@ -215,6 +215,7 @@ export function SayIt({
 
   const busy = phase !== 'idle' && phase !== 'recording'
   const status = recorderStatus(phase, secondsLeft)
+  const mark = shownGrade(outcome, source)
   const hintText = `Starts with: ${firstChunkHint(targetLang, translation.natural, translation.gloss)}`
 
   return (
@@ -258,8 +259,8 @@ export function SayIt({
       </Recorder>
 
       <div className="grade-row" ref={gradeRow}>
-        <GradeIcon grade={outcome?.grade} />
-        <p className={`grade ${outcome ? `grade-${outcome.grade}` : ''}`} aria-live="polite">
+        <GradeIcon grade={mark} />
+        <p className={`grade ${mark ? `grade-${mark}` : ''}`} aria-live="polite">
           {outcome ? gradeText(outcome.grade, source) : ''}
         </p>
       </div>
@@ -363,24 +364,42 @@ function Graded({
   const meaningRepeatsGrade = check !== null && VERDICT_GRADE[check.verdict] === grade
   return (
     <div className="heard">
-      <dl className="kv">
-        {!meaningRepeatsGrade && (
-          <>
-            <dt>Meaning</dt>
-            <dd>{check ? MEANING_TEXT[check.verdict] : 'not checked'}</dd>
-          </>
-        )}
-        {check && (
-          <>
-            <dt>Meaning we heard</dt>
-            <dd lang="en">{check.back_translation}</dd>
-          </>
-        )}
-        <dt>Words {SOURCE_VERB[source]}</dt>
-        <dd className="num">
-          {heardCount} of {totalCount}
-        </dd>
-      </dl>
+      <NotHeard
+        key={outcome.heard}
+        lang={lang}
+        target={translation}
+        timings={timings}
+        anonymous={anonymous}
+        words={match.words}
+        misses={misses}
+        getTarget={getTarget}
+        tracking={tracking}
+        tracked={saved !== ''}
+        onBuildFrom={onBuildFrom}
+        verb={SOURCE_VERB[source]}
+        onDrillEnd={() => {}}
+      >
+        <CheckNote
+          source={source}
+          count={`${heardCount} of ${totalCount} words ${SOURCE_VERB[source]}.`}
+        />
+      </NotHeard>
+      {(check || !meaningRepeatsGrade) && (
+        <dl className="kv">
+          {!meaningRepeatsGrade && (
+            <>
+              <dt>Meaning</dt>
+              <dd>{check ? MEANING_TEXT[check.verdict] : 'not checked'}</dd>
+            </>
+          )}
+          {check && (
+            <>
+              <dt>{source === 'voice' ? 'Meaning we heard' : 'Meaning we read'}</dt>
+              <dd lang="en">{check.back_translation}</dd>
+            </>
+          )}
+        </dl>
+      )}
       {check?.note && <p className="muted small">{check.note}</p>}
       <WordMarks
         words={match.words}
@@ -397,26 +416,16 @@ function Graded({
           Wavy line: missed
         </span>
       </p>
-      <NotHeard
-        key={outcome.heard}
-        lang={lang}
-        target={translation}
-        timings={timings}
-        anonymous={anonymous}
-        words={match.words}
-        misses={misses}
-        getTarget={getTarget}
-        tracking={tracking}
-        tracked={saved !== ''}
-        onBuildFrom={onBuildFrom}
-        verb={SOURCE_VERB[source]}
-        onDrillEnd={() => {}}
-      />
       <p className="muted small saved-note">{saved}</p>
-      <CheckNote />
     </div>
   )
 }
+
+/** The mark beside the grade. Pieces that hold every word show the tick, though they grade close. */
+const shownGrade = (outcome: SayItOutcome | null, source: AnswerSource): SayItGrade | undefined =>
+  source === 'bank' && outcome?.match.words.every((w) => w.matched !== false)
+    ? 'correct'
+    : outcome?.grade
 
 /** The grade's icon box is always mounted; it only becomes visible once there is a grade. */
 function GradeIcon({ grade }: { grade: SayItGrade | undefined }) {

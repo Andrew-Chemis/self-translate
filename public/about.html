@@ -126,9 +126,17 @@
         microphone.
       </p>
       <p>
+        It works the other way round too. Choose "Try it in Japanese" (or Spanish, or Italian) on
+        Speak, say or type something in that language, and read what was heard and what it means in
+        English. Answer yes if that is the meaning: a more natural way to say it is shown when there
+        is one. Answer no, write what you meant, and see your sentence beside how to say that, with
+        the missing words marked.
+      </p>
+      <p>
         The loop is: hear it, say it, fix the miss. The Today tab brings back what you missed, and a
         weekly proof shows your progress. Sample audio is made once and shared with every visitor.
-        Your own sentences are not saved without an account.
+        Your own sentences are not saved on a server without an account; the ones you keep from the
+        other direction stay on your device for review.
       </p>
       <p>
         It runs on AWS Amplify Gen 3 (hosting, one compute function, Postgres and sign-in). Claude
@@ -177,6 +185,11 @@
         "not heard" may have been said correctly and written down differently, which is common in
         Japanese. A recording is never kept: only the words that were heard, your scores and your
         review dates are saved.
+      </p>
+      <p>
+        From the language you are learning, the English you see is a machine translation of what the
+        speech engine heard, or of what you typed. It does not judge how you said it: if the words
+        heard are not the ones you meant, answer no.
       </p>
       <p>
         When a check misses, the app names the words not heard, then offers one next step: a drill

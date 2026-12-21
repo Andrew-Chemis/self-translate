@@ -1,5 +1,7 @@
 import { locateWords } from '../../shared/align.ts'
+import { LANGUAGES, type LangCode } from '../../shared/languages.ts'
 import { moraRomaji } from '../../shared/romaji.ts'
+import { hasJapanese } from '../../shared/sounds.ts'
 import type { GlossEntry } from '../../shared/types.ts'
 
 /** Japanese writing: kanji as written, kana readings, or romaji. */
@@ -166,4 +168,11 @@ export function wordLabel(entry: Readable, script: Script, hasReadings: boolean)
     script === 'kanji' ? true : /^[a-z\s-]+$/i.test(f),
   )
   return rest.length > 0 ? `${head} (${rest.join(', ')})` : head
+}
+
+/** The language of what a learner typed or said, so a screen reader does not read an English hint in it. */
+export function typedLang(lang: LangCode, text: string): string | undefined {
+  if (!text) return undefined
+  if (lang !== 'ja') return LANGUAGES[lang].bcp47
+  return hasJapanese(text) ? LANGUAGES.ja.bcp47 : 'ja-Latn'
 }

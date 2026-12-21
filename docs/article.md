@@ -9,6 +9,7 @@ Courses choose the sentences. A year of textbook dialogue about someone else's t
 ## What I built
 
 - **Speak**, with no account and no microphone: 32 sample phrases at three levels (12 Beginner, 12 Everyday, 8 Challenge), three on screen at a time, with Shuffle.
+- **The other direction.** I speak Japanese with no prompt, see what was heard and what it means, and answer whether I meant it. If not, I write what I meant and get my sentence beside a correct one, with the missing words sent to review. No audio is made until I say yes.
 - Three views of every translation: natural, literal (the target word order, in English) and word by word. Japanese has a kanji, kana and romaji toggle.
 - Normal and slow speed modes. Slow is `playbackRate` 0.7 in the browser rather than a second synthesis, and tapping any word plays only that word, because Amazon Polly's word speech marks tie each word to its moment in the audio.
 - **Build up** plays the last chunk, then the last two, then three, with a pause after each for me to repeat.

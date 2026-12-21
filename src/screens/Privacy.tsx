@@ -34,9 +34,9 @@ export function Privacy({ onBack }: { onBack: () => void }) {
         are not tied to any account.
       </p>
       <p>
-        Without an account, your practice is kept in this browser and not on our server. Clearing
-        the browser&apos;s data for this site removes it. The app has no ads and no third-party
-        trackers.
+        Without an account, nothing of yours is saved on our side. Your practice, and the sentences
+        you practised, stay in this browser until you clear its data for this site. The app has no
+        ads and no third-party trackers.
       </p>
 
       <h3>Deleting your data</h3>

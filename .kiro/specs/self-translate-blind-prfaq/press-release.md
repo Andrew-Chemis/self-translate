@@ -117,7 +117,7 @@ cut; the gap analysis says which.
 | Build up, record, compare                        | Built and live; no recorded run of the phone checklist             |
 | Say it back, spoken or typed                     | Built and live                                                     |
 | Today brings back misses                         | Built and live; the signed-in store has no live end-to-end test    |
-| The other way round ("From Japanese")            | Not built on this commit; in progress on the same branch           |
+| The other way round ("From Japanese")            | Built at 8b11cc9; the model and speech steps are unproven live     |
 | Sign up, verify, sign in, reset, delete          | Partial: built, no recorded run against the live backend           |
 | Daily limits and Costs page                      | Built and live; the per-sentence cost is an estimate, not measured |
 | Stays up through judging                         | Partial: the keep-alive workflow cannot run (see below)            |

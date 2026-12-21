@@ -1,6 +1,6 @@
 # Self-translate
 
-People learning Japanese, Spanish or Italian get taught sentences about someone else's day, so they still cannot say what they said to a coworker this morning. Self-translate is for those learners: say or type your own English sentence, and hear it back in Japanese, Spanish or Italian three ways (natural, literal word order, word by word) with neural audio you can slow down, tap word by word and build up from the last chunk. Then switch to Say it, see only the English, and say or type the translation.
+Courses teach sentences about someone else's day, never yours. Self-translate is for learners of Japanese, Spanish or Italian who want their own: say or type your own English sentence, and hear it back in Japanese, Spanish or Italian three ways (natural, literal word order, word by word) with neural audio you can slow down, tap word by word and build up from the last chunk. Then switch to Say it, see only the English, and say or type the translation.
 
 ![Self-translate on a phone: open an example, hear it, build it up, say it back](docs/media/demo.gif)
 
@@ -8,10 +8,11 @@ Live app: https://self-translate.amplify.app
 
 Built for the AWS Builder Center "Amplify Your Ideas" competition. **#AWSAmplifyCompetition**, category **#daily-life-enhancement**. Source under the MIT license: https://github.com/Andrew-Chemis/self-translate
 
-Speak needs no account and no microphone: every sample phrase, your own typed sentence and a typed Say it work for an anonymous visitor. [About](public/about.html), [article](docs/article.md), [deploy and configuration](docs/deploy.md).
+Speak needs no account and no microphone: samples and typing work for visitors. [About](public/about.html), [article](docs/article.md), [deploy and configuration](docs/deploy.md).
 
 ## What it does
 
+- **The other way round**: say something in the language you are learning, read its English and confirm or correct it.
 - **Speak**: 32 sample phrases in three levels, generated once after each deploy and stored, so they load without a model call (0.47 s cached against 4.0 s uncached in one smoke test).
 - **Learn**: natural, literal and word-by-word views, with a kanji, kana and romaji toggle for Japanese.
 - **Slow, word taps, Build up**: slow is 0.7x playback in the browser; Polly word marks place each word in the audio.
@@ -27,14 +28,12 @@ A phone-first PWA (React, Vite, TypeScript) on AWS Amplify Gen 3: static hosting
 
 ### AWS services, by file and route
 
-| Service                     | Role                                                  | File                                                           | Route                                              |
-| --------------------------- | ----------------------------------------------------- | -------------------------------------------------------------- | -------------------------------------------------- |
-| Amazon Transcribe streaming | Live transcript of your speech; the Say it word check | `server/services/transcribeUrl.ts`, `src/lib/useTranscribe.ts` | `POST /api/transcribe-url`                         |
-| Amazon Bedrock (Claude)     | Translation; the Say it meaning check                 | `server/services/translate.ts`, `server/services/check.ts`     | `POST /api/phrases`, `/api/examples`, `/api/check` |
-| Amazon Polly                | Neural audio (Kazuha, Lupe) and word marks            | `server/services/speak.ts`                                     | `POST /api/speech`                                 |
-| AWS Amplify Gen 3           | Hosting, compute, Postgres with RLS, sign-in          | `server/services/db.ts`, `migrations/`                         | `GET /api/usage`, `/api/health`                    |
-
-`GET /api/health` reports the configured model, voices, languages, caps and version, with no secrets.
+| Service                     | Role                                                  | File                                                                                     | Route                                              |
+| --------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| Amazon Transcribe streaming | Live transcript of your speech; the Say it word check | `server/services/transcribeUrl.ts`, `src/lib/useTranscribe.ts`                           | `POST /api/transcribe-url`                         |
+| Amazon Bedrock (Claude)     | Translation both ways; the Say it meaning check       | `server/services/translate.ts`, `server/services/meaning.ts`, `server/services/check.ts` | `POST /api/phrases`, `/api/examples`, `/api/check` |
+| Amazon Polly                | Neural audio (Kazuha, Lupe) and word marks            | `server/services/speak.ts`                                                               | `POST /api/speech`                                 |
+| AWS Amplify Gen 3           | Hosting, compute, Postgres with RLS, sign-in          | `server/services/db.ts`, `migrations/`                                                   | `GET /api/usage`, `/api/health`                    |
 
 ## Run it locally
 
@@ -70,7 +69,7 @@ Projected monthly costs at 100 and 1,000 users a day are in [docs/costs.md](docs
 - Haiku 5.5 is the default model, but its quota was 0 in the accounts checked, so the live app runs Haiku 4.5.
 - Checks show what a speech engine heard, not a grade. Translations are machine output and can be wrong.
 - Not exercised against AWS in the build sessions: the migrations, row-level security and Gen 3 specifics are listed in `docs/build-notes.md`.
-- Audio and iOS Safari were not tried on a real device by the build sessions; the screenshot suite runs against mocks.
+- Audio and iOS Safari are untried on a real device; screenshots use mocks.
 
 ## License
 
