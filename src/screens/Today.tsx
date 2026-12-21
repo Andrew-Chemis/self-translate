@@ -8,6 +8,7 @@ import { PhraseSession } from '../components/PhraseSession.tsx'
 import { WeekDots } from '../components/WeekDots.tsx'
 import { usedWords } from '../components/ProofParts.tsx'
 import { ProofRun } from '../components/ProofRun.tsx'
+import { Skeleton } from '../components/Skeleton.tsx'
 import { SoundDrill } from '../components/SoundDrill.tsx'
 import type { PhraseRow } from '../../shared/types.ts'
 import { PhraseAudio, audioErrorMessage } from '../lib/audio.ts'
@@ -188,6 +189,7 @@ function RunningStep({
             timings={item.phrase.timings}
             getAudio={item.phrase.getAudio}
             anonymous={anonymous}
+            initialMode="say"
             {...(anonymous ? { learnKey: item.phrase.key } : { practiceId: item.phrase.key })}
           />
           <button className="btn primary" onClick={onNext}>
@@ -256,12 +258,28 @@ function Summary({ feedback }: { feedback: Feedback }) {
 
 interface Loaded {
   saved: PhraseRow[]
+  /** The learner has finished a session or a first try; until then there is no streak or proof to show. */
+  started: boolean
   days: boolean[]
 }
 
 const EMPTY: Loaded = {
   saved: [],
+  started: false,
   days: [false, false, false, false, false, false, false],
+}
+
+/** The week and the streak, once there is one to keep. */
+function Streak({ loaded, streak, today }: { loaded: Loaded; streak: number; today: Date }) {
+  if (!loaded.started) return null
+  return (
+    <>
+      <WeekDots days={loaded.days} today={today} />
+      <p className="today-streak">
+        <strong>{streak > 0 ? `${streak}-day streak.` : 'Start a new streak today.'}</strong>
+      </p>
+    </>
+  )
 }
 
 /** The daily session: due sounds, words and saved sentences in one plan, with one streak. */
@@ -354,7 +372,7 @@ export function Today({
         setProof(latest)
         setAsOf(now.getTime())
         setPlan(items)
-        setLoaded({ saved, days: weekDots(days, now) })
+        setLoaded({ saved, started: days.length > 0, days: weekDots(days, now) })
         setAgain(Boolean(today?.finished) && items.length + saved.length > 0)
         setStage(today?.finished ? 'finished' : 'ready')
         if (today?.finished) await summarise(latest)
@@ -416,7 +434,7 @@ export function Today({
     const days = await store.finishedDays().catch(() => [])
     const now = new Date()
     setStreak(streakOf(days, now))
-    setLoaded((l) => ({ ...l, days: weekDots(days, now) }))
+    setLoaded((l) => ({ ...l, started: l.started || days.length > 0, days: weekDots(days, now) }))
     await summarise(proof).catch(() => {})
     setStage('finished')
     onSessionEnd()
@@ -457,16 +475,10 @@ export function Today({
     <div>
       <section className="card today">
         <h2>Today</h2>
-        <WeekDots days={loaded.days} today={pageDate} />
-        <p className="today-streak">
-          <strong>{streak > 0 ? `${streak}-day streak.` : 'Start your streak today.'}</strong>
-        </p>
-        {(stage === 'loading' || stage === 'ready') && (
-          <button
-            className="btn primary wide"
-            disabled={stage !== 'ready'}
-            onClick={nothingDue ? onSpeak : () => void start()}
-          >
+        <Streak loaded={loaded} streak={streak} today={pageDate} />
+        {stage === 'loading' && <Skeleton lines={3} />}
+        {stage === 'ready' && (
+          <button className="btn primary wide" onClick={nothingDue ? onSpeak : () => void start()}>
             {nothingDue ? 'Say a sentence' : "Start today's session"}
           </button>
         )}
@@ -504,7 +516,7 @@ export function Today({
         )}
       </section>
 
-      {!running && (
+      {loaded.started && !running && (
         <section className="card proof-card">
           <div>
             <h2>Weekly proof</h2>
@@ -526,11 +538,11 @@ export function Today({
 
       {anonymous && !running && (
         <p className="muted small kept-note">
-          Kept on this device.{' '}
+          Your practice is kept on this device.{' '}
           <button className="link" onClick={onSignUp}>
-            Sign up to keep it
-          </button>
-          .
+            Sign up
+          </button>{' '}
+          to save new sentences to an account.
         </p>
       )}
     </div>

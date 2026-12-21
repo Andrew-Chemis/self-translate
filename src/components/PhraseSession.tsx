@@ -206,6 +206,17 @@ export function PhraseSession(props: PhraseSessionProps) {
     audioRef.current?.stop()
   }
 
+  // Nothing the app plays may run into a recording or into the other mode.
+  const quiet = () => {
+    audioRef.current?.stop()
+    playback.set({ playing: false })
+  }
+  const changeMode = (next: PhraseMode) => {
+    endBuild()
+    quiet()
+    setMode(next)
+  }
+
   const hasSteps = timings ? buildUpSteps(timings.chunks).length > 0 : false
 
   return (
@@ -213,7 +224,7 @@ export function PhraseSession(props: PhraseSessionProps) {
       english={english}
       targetLang={props.targetLang}
       mode={mode}
-      onMode={setMode}
+      onMode={changeMode}
       script={script}
       onScript={setScript}
       scrollOnMount={focusOnMount}
@@ -240,6 +251,7 @@ export function PhraseSession(props: PhraseSessionProps) {
             : {})}
           onSeeAnswer={() => setMode('learn')}
           onGraded={onSayItGraded}
+          onRecord={quiet}
         />
       ) : (
         <ResultCard
@@ -268,18 +280,12 @@ export function PhraseSession(props: PhraseSessionProps) {
               getTarget={audio}
               getRate={() => speedRate(speedRef.current)}
               onCompare={practiced}
+              onRecord={quiet}
               dock={!reviewMode}
               buildCue={buildStatus(build, buildDone)}
               building={build !== null}
-              {...(hasSteps ? { onBuildFrom: startBuild } : {})}
-              check={{
-                lang: props.targetLang,
-                target: props.translation,
-                timings,
-                anonymous,
-                savedId: practiceId,
-                learnKey: practiceId ?? learnKey,
-              }}
+              lang={props.targetLang}
+              onSayIt={() => changeMode('say')}
             />
           }
         />

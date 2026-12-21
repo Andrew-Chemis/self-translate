@@ -102,6 +102,8 @@ export function recordFullAttempt(
     typed?: boolean
     /** Built from a word bank: the pieces were handed over, so a heard word is only Hard. */
     assembled?: boolean
+    /** The meaning was right in other words: words the answer did without are not misses. */
+    accepted?: boolean
     now?: Date
   },
 ): Promise<Recorded> {
@@ -111,7 +113,7 @@ export function recordFullAttempt(
   const { drilled = new Set<string>(), now = new Date() } = input
   const missed = new Set(missedIds)
   const reviewed = parts.flatMap((part): Reviewed[] => {
-    if (missed.has(part.id)) return [{ part, outcome: 'again' }]
+    if (missed.has(part.id)) return input.accepted ? [] : [{ part, outcome: 'again' }]
     if (drilled.has(part.id)) return []
     return [{ part, outcome: input.assembled ? 'hard' : 'good' }]
   })

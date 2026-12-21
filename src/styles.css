@@ -205,7 +205,6 @@ h3,
   width: 100%;
 }
 .btn,
-.tab,
 .nav {
   white-space: nowrap;
 }
@@ -408,37 +407,12 @@ textarea {
   height: 20px;
 }
 
-.tabs {
-  display: flex;
-  gap: 4px;
-  margin: 12px 0 0;
-  border-bottom: 1px solid var(--border);
-}
-.tab {
-  flex: 1;
-  min-height: 44px;
-  background: none;
-  border: 0;
-  border-bottom: 3px solid transparent;
-  color: var(--muted);
-  font: inherit;
-  font-size: 15px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.tab.active {
-  color: var(--text);
-  border-bottom-color: var(--text);
-}
 /* The one filled surface: the sentence, its machine note and the play controls. */
 .stage {
   background: var(--surface-2);
   border-radius: var(--radius-l);
   padding: 16px;
   margin: 12px 0 0;
-}
-.panel {
-  padding: 0;
 }
 
 .english {
@@ -469,6 +443,13 @@ rt {
 .literal {
   color: var(--muted);
   margin: 4px 0;
+}
+.word-meaning {
+  color: var(--muted);
+  margin: 8px 0 0;
+}
+.word-meaning strong {
+  color: var(--text);
 }
 
 .gloss {
@@ -664,7 +645,6 @@ rt {
   text-align: left;
   cursor: pointer;
 }
-.gloss li.now .gloss-word,
 .chunk.now {
   background: var(--highlight);
   border-radius: var(--radius-s);
@@ -868,9 +848,6 @@ table.costs td {
   min-width: 0;
   padding: 6px 1px;
   border-radius: var(--radius-s);
-}
-.gloss-word.word-btn {
-  display: inline-block;
 }
 .chunk-other {
   display: block;
@@ -1202,17 +1179,9 @@ table.costs td {
   justify-content: center;
   gap: 6px;
 }
-.seg-icon.pulsing {
-  animation: pulse 1.4s ease-in-out infinite;
-}
 .btn[aria-disabled='true'] {
   opacity: 0.5;
   cursor: progress;
-}
-@media (prefers-reduced-motion: reduce) {
-  .seg-icon.pulsing {
-    animation: none;
-  }
 }
 
 table.costs thead th {
@@ -1545,16 +1514,8 @@ table.costs tr.total td {
   min-width: 44px;
 }
 
-.check-result,
 .grade-row {
   scroll-margin-top: 12px;
-}
-.check-result h3 {
-  margin: 4px 0;
-}
-.check-result h3:focus-visible {
-  outline: 2px solid var(--brand);
-  outline-offset: 2px;
 }
 .not-heard {
   min-height: 1.5em;

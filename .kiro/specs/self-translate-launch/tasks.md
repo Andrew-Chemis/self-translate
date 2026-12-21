@@ -2,49 +2,39 @@
 
 Status: active
 
-Tracks launch work; it designs nothing. Inputs: [intent](../self-translate-prfaq/intent.md), [gap analysis](../self-translate-prfaq/gap-analysis.md).
+Tracks launch work; it designs nothing. Inputs: [intent](../self-translate-blind-prfaq/intent.md), [gap analysis](../self-translate-blind-prfaq/gap-analysis.md).
 
-## Wave 1: before the first deploy
+## Wave 1: fix what is wrong
 
-- [x] 1. Stop at the transcript; Translate is a separate tap (F-03)
+- [x] 1. Words from private sentences are no longer public (F-37, F-34)
+  - direct, codebase cleanup
+- [x] 2. Per-visitor daily limit and the sentence cap enforced in the database (F-41, F-42)
+  - direct, codebase cleanup
+- [x] 3. `spa_fallback`, so password reset opens (F-31)
   - direct
-- [x] 2. Examples served from a server cache outside the anonymous cap (F-26, F-28)
+- [x] 4. A visitor's own sentences and a learner's sample practice reach Today (F-24, F-27)
   - direct
-- [x] 3. Count Transcribe presigns against a daily cap; raise default caps (F-27, F-53, F-06)
+- [x] 5. Meaning on tap; a correct answer stores no misses (F-12, F-21)
   - direct
-- [x] 4. Health fails when the backend is down (F-64)
+- [x] 6. Privacy and Costs pages say what is true (F-39, F-44)
   - direct
-- [x] 5. Log provider status and code only; retry malformed output once; refund failed slots (F-47, F-14, F-52)
-  - direct
-- [x] 6. Machine-translation notice (F-13)
-  - direct
+- [x] 7. From Japanese (F-28, F-29)
+  - direct, build thread
 
-## Wave 2: account lifecycle and trust
+## Wave 2: simplify
 
-- [x] 7. Delete account, password reset, change password (F-35, F-33, F-36)
+- [x] 8. Weekly proof and streak appear after the first finished session
   - direct
-- [x] 8. Account screen: sentences left today; sign-up prompt on Try it (F-34, F-54, F-29)
-  - direct
-- [x] 9. Privacy notice and help page (F-48, F-66)
-  - direct
-- [x] 10. Budget alert in the bootstrap template; README uses first-deploy.sh (F-56, F-70)
-  - direct
-- [x] 11. Load more history past 200 (F-39)
-  - direct
+- [x] 9. One translation view; no Check in the Learn dock
+  - direct; the owner chose "Hide until useful" on 2026-12-21
 
-## Wave 3: after the first deploy
+## Wave 3: owner
 
-- [x] 12. First deploy to staging (F-63)
-  - Manual: owner runs scripts/first-deploy.sh
-- [ ] 13. Live smoke check of transcript, translation, audio, sign-up (F-02, F-08, F-65)
-  - direct
-- [ ] 14. Real iPhone and Android pass (F-07, F-59)
-  - Manual: owner
-- [ ] 15. Measure latency and cost per sentence (F-15, F-55)
-  - direct
-- [ ] 16. Flip the repo public (F-69)
-  - Manual: owner
-
-## Press-release amendments
-
-- "one live recording a visit" becomes "a few live recordings a day".
+- [ ] 10. Merge PR 1, make the repository public, set the workflow variables (F-50, F-48)
+  - Manual
+- [ ] 11. AI services opt-out policy (F-36)
+  - Manual
+- [ ] 12. Live sign-up and two phones (F-30, F-45)
+  - Manual
+- [ ] 13. Skill record, video, article, submission (F-52)
+  - Manual

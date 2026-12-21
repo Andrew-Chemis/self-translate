@@ -143,7 +143,7 @@ const ANSWERS = [
   ],
   [
     'What happens to my recording?',
-    'It is turned into text and dropped. Your voice is never stored.',
+    'Amazon Transcribe turns it into text. This app never stores your voice.',
   ],
 ] as const
 

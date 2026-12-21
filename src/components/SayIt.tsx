@@ -12,7 +12,7 @@ import {
   recordPractice,
   transcriptOutcome,
 } from '../lib/phrases.ts'
-import { errorMessage } from '../lib/errors.ts'
+import { speechErrorMessage } from '../lib/errors.ts'
 import { PHASE_LABEL, useTranscribe, type TranscribePhase } from '../lib/useTranscribe.ts'
 import type { PhraseAudio } from '../lib/audio.ts'
 import { usePrefs } from '../lib/prefs.tsx'
@@ -74,11 +74,13 @@ function storeResult(
 }
 
 function trackResult(tracking: LearnTracking, result: SayItOutcome, from: AnswerSource) {
-  const missed = result.match.words.some((w) => w.matched === false)
+  const accepted = result.check?.verdict === 'correct'
+  const missed = !accepted && result.match.words.some((w) => w.matched === false)
   return tracking.trackFull(result.heard, result.match.percent, {
     typed: from !== 'voice',
     assembled: from === 'bank',
     missed,
+    accepted,
   })
 }
 
@@ -105,6 +107,7 @@ export function SayIt({
   onBuildFrom,
   onSeeAnswer,
   onGraded,
+  onRecord,
 }: {
   english: string
   targetLang: LangCode
@@ -123,6 +126,8 @@ export function SayIt({
   onBuildFrom?: ((chunk: number) => void) | undefined
   onSeeAnswer: () => void
   onGraded?: ((grade: SayItGrade) => void) | undefined
+  /** Stops the app's own audio, so the microphone does not hear it. */
+  onRecord?: (() => void) | undefined
 }) {
   const lang = LANGUAGES[targetLang]
   const [hint, setHint] = useState(false)
@@ -179,6 +184,7 @@ export function SayIt({
   }
 
   const start = () => {
+    onRecord?.()
     setError('')
     setNotice('')
     setOutcome(null)
@@ -193,7 +199,7 @@ export function SayIt({
         }
         await grade(heard.text, 'voice')
       },
-      onError: (err) => setError(errorMessage(err)),
+      onError: (err) => setError(speechErrorMessage(err, 'Or choose Type it instead.')),
     })
   }
 
@@ -308,24 +314,19 @@ export function SayIt({
           onBuildFrom={onBuildFrom}
         />
       )}
-      <MeaningNote checked={outcome !== null} />
+      {!outcome && <MeaningNote />}
     </div>
   )
 }
 
-/** What a check adds to the words heard; the link to the long answer shows until a result carries its own. */
-function MeaningNote({ checked }: { checked: boolean }) {
+/** What a check looks at, said before the first one; a result carries its own note. */
+function MeaningNote() {
   return (
     <p className="muted small">
-      We also check the meaning, so another correct way to say it counts.
-      {!checked && (
-        <>
-          {' '}
-          <a className="link foot-link" href="/about.html#how-checking-works">
-            How checking works
-          </a>
-        </>
-      )}
+      We also check the meaning, so another correct way to say it counts.{' '}
+      <a className="link foot-link" href="/about.html#how-checking-works">
+        How checking works
+      </a>
     </p>
   )
 }
@@ -377,6 +378,7 @@ function Graded({
         tracked={saved !== ''}
         onBuildFrom={onBuildFrom}
         verb={SOURCE_VERB[source]}
+        accepted={check?.verdict === 'correct'}
         onDrillEnd={() => {}}
       >
         <CheckNote

@@ -111,7 +111,7 @@ export const STATES = [
     'proof',
     async (e) => {
       await e.go('/')
-      await seedDue(e.page)
+      await seedDue(e.page, { started: true })
       await e.page.getByRole('button', { name: 'Today', exact: true }).click()
       await e.page.getByRole('button', { name: 'Take the proof' }).click()
       await e.page.getByRole('button', { name: 'Take the proof' }).click()

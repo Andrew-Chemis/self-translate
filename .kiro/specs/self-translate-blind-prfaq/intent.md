@@ -2,7 +2,7 @@
 
 ## Outcome
 
-A public web app where an English speaker says one or two sentences, sees them transcribed, and hears them back in the language they are learning (Japanese first, Spanish second) with a natural translation, a literal word-order version and a word-by-word gloss. They repeat the sentence and listen to their attempt next to the target. Signed-in users keep a private phrase history with a "practice again" list.
+A public web app where an English speaker says one or two sentences, sees them transcribed, and hears them back in the language they are learning (Japanese first, then Spanish and Italian) with a natural translation, a literal word-order version and a word-by-word gloss. They repeat the sentence and listen to their attempt next to the target. Signed-in users keep a private phrase history with a "practice again" list.
 
 ## Why now
 
@@ -14,9 +14,12 @@ Entry for the AWS "Amplify Your Ideas" competition, due 2027-01-15 11:59 PM PT, 
 - The speak, hear, repeat loop works on an iPhone in mobile Safari and on desktop Chrome.
 - A public GitHub repo with an OSI license and a README someone else can deploy from.
 - A demo video under 3 minutes and a 500+ word Builder Center article reporting real running costs.
+- A first-time visitor understands the offer from the landing page and reaches a sentence they can hear without help.
+- The owner has one list of every step only they can do.
 
 ## Non-goals
 
+- New features after the "From Japanese" direction. The owner's worry (2026-12-21): the entry may be overengineered and carry too many features. The launch work removes or hides; it does not add.
 - Native iOS or Android apps, app-store listings.
 - Pronunciation scoring.
 - Source languages other than English.

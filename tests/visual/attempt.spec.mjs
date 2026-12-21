@@ -10,8 +10,8 @@ after(async () => {
   await browser?.close()
 })
 
-const buttons = ['Record again', 'Compare', 'Check']
-const RECORDED = 'Recorded. Compare it, or check it.'
+const buttons = ['Record again', 'Compare', 'Say it']
+const RECORDED = 'Recorded. Compare it, then Say it.'
 
 async function boxes(e) {
   return e.page.evaluate(() =>
@@ -115,21 +115,10 @@ for (const size of [MOBILE, { ...MOBILE, w: 320, h: 640 }]) {
       assert.equal(await status(), RECORDED)
     })
 
-    it('keeps its box while checking', async () => {
-      const rest = await boxes(e)
-      e.state.transcribeUrlDelay = 1200
-      await e.page.getByRole('button', { name: 'Check', exact: true }).click()
-      await e.page.getByText('Checking what you said').waitFor()
-      assert.deepEqual(await boxes(e), rest, 'unchanged while checking')
-      assert.equal(
-        await e.page.getByRole('button', { name: 'Check', exact: true }).innerText(),
-        'Check',
-      )
-      if (size.w === MOBILE.w) await shot(e, 'attempt-checking')
-      await e.page.getByText('Heard as').waitFor()
-      assert.match(await status(), /Heard \d+ of \d+ words\./)
-      assert.deepEqual(await boxes(e), rest, 'unchanged after')
-      assert.deepEqual(await wrappedButtons(e.page), [])
+    it('goes on to Say it, with the answer hidden', async () => {
+      await e.page.getByRole('button', { name: 'Say it from memory' }).click()
+      await e.page.locator('.sayit .record').waitFor()
+      assert.equal(await e.page.locator('.sentence').count(), 0)
     })
   })
 }

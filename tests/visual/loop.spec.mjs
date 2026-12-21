@@ -58,6 +58,8 @@ async function walk(e, { answer }) {
     assert.ok(!v.covered, `${what} is covered by ${v.by} after ${taps} taps`)
   }
 
+  // A wrong answer: right words in the wrong place would otherwise be accepted by the mock check.
+  e.state.checkResult = { back_translation: 'I like cats, dogs.', verdict: 'close', note: '' }
   await page.clock.install()
   await e.go('/')
   await tap(page.locator('.example-btn').first())

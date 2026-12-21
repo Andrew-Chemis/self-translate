@@ -1,5 +1,6 @@
 import { mkdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { localDay } from '../../shared/dates.ts'
 import { partsOfPhrase } from '../../shared/parts.ts'
 import { weekStart as weekStartOf } from '../../shared/proof.ts'
 import { build } from '../fixtures/phrases.ts'
@@ -192,14 +193,16 @@ const proofTurnOf = (used, total) => {
 }
 
 /** A visitor's saved progress: one sample phrase in the deck and every one of its parts due, two of them failing often. */
-export async function seedDue(page, { proofs = [] } = {}) {
+export async function seedDue(page, { proofs = [], started = proofs.length > 0 } = {}) {
   const b = build('Nice to meet you.', 'ja')
   const past = new Date(Date.now() - 3_600_000).toISOString()
+  const day = localDay(new Date(Date.now() - 3 * 86_400_000))
   const data = {
     parts: {},
     states: {},
     attempts: [],
-    sessions: {},
+    // The streak and the proof show only after a first session, here one a few days back.
+    sessions: started ? { [day]: { day, planned: 1, done: 1, seconds: 60, finished: true } } : {},
     // `used` of `total` words, as the proof keeps them.
     proofs: proofs.map(({ used, total, daysAgo }) => ({
       lang: 'ja',

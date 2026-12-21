@@ -1,6 +1,8 @@
 {
   "name": "self-translate",
   "env": { "production": {}, "preview": {} },
+  // The emailed /reset-password link is a client-side route; without this the static host answers 404.
+  "spa_fallback": "/index.html",
   "deploy": {
     "install": "pnpm install --frozen-lockfile",
     "build": "npx @aws-amplifygen3/adapter-nodejs build --entrypoint build/server/index.mjs --route /api --static-dir dist && node scripts/add-headers-route.mjs",
@@ -15,8 +17,7 @@
       },
       "emailVerification": { "sendOnSignUp": true, "sendOnSignIn": true },
       "user": { "deleteUser": { "enabled": true } },
-      // TODO(verify-gen3): add the deployed app URL here (trustedOrigins) only if the
-      // environment URL is not trusted by default for a custom domain.
+      // The environment's own URL and its custom domains are trusted by default; this adds local dev.
       "trustedOrigins": ["http://localhost:5173"]
     }
   }

@@ -143,9 +143,8 @@ export function HeardResult({
 
   if (kept) {
     const props = { result: kept, anonymous, onResult: setKept }
-    const learnKey = anonymous ? ownPhraseKey(kept.natural) : undefined
     if (!compare(kept, heard).differs) {
-      return <ResultView {...props} onBack={onBack} learnKey={learnKey} />
+      return <ResultView {...props} onBack={onBack} />
     }
     return (
       <div>
@@ -158,7 +157,7 @@ export function HeardResult({
           naturalLabel="A more natural way"
           recorded={recorded}
         />
-        <ResultView {...props} learnKey={learnKey} focus={false} />
+        <ResultView {...props} focus={false} />
       </div>
     )
   }
@@ -395,7 +394,6 @@ function Meant({
             result={result}
             anonymous={anonymous}
             onResult={(next) => current.current === result && keep(next)}
-            learnKey={anonymous ? ownPhraseKey(result.natural) : undefined}
             focus={false}
           />
         </>

@@ -9,7 +9,7 @@ import { Notice } from '../components/Notice.tsx'
 
 /**
  * The page the reset link lands on: the backend sends the user here with ?token= added.
- * TODO(verify-gen3): the static host must serve index.html for /reset-password.
+ * `spa_fallback` in amplify.jsonc makes the static host serve index.html for this path.
  */
 export function ResetPassword({ onDone }: { onDone: () => void }) {
   const token = new URLSearchParams(window.location.search).get('token') ?? ''

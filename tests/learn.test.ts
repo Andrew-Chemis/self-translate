@@ -57,6 +57,22 @@ describe('reviewPart', () => {
 })
 
 describe('recording attempts', () => {
+  it('leaves the words a right answer did without unrated', async () => {
+    const store = createLocalStore(memory())
+    const r = await recordFullAttempt(store, {
+      lang: 'ja',
+      phraseKey: 'b-when',
+      translation: itsu,
+      transcript: 'い',
+      matchPercent: 40,
+      accepted: true,
+      now: t0,
+    })
+    expect(r.missed).toEqual([])
+    expect((await store.states(['ja:s:つ'])).size).toBe(0)
+    expect((await store.states(['ja:s:い'])).get('ja:s:い')?.reps).toBe(1)
+  })
+
   it('rates missed parts Again right away and keeps the attempt', async () => {
     const store = createLocalStore(memory())
     const r = await recordFullAttempt(store, {

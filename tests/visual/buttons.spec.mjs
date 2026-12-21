@@ -175,8 +175,6 @@ describe('every control keeps its box through its own state changes', { concurre
       await e.page.waitForTimeout(800)
       await e.page.getByRole('button', { name: 'Stop' }).click()
       await e.page.getByRole('button', { name: 'Compare' }).waitFor()
-      e.state.transcribeUrlDelay = 1200
-      // The result block is new content below the bar; its controls are skipped, every other one is watched.
       await still(
         e,
         'Your turn',
@@ -186,13 +184,10 @@ describe('every control keeps its box through its own state changes', { concurre
           await e.page.waitForFunction(
             () =>
               document.querySelector('.dock .status-line').textContent ===
-              'Recorded. Compare it, or check it.',
+              'Recorded. Compare it, then Say it.',
           )
-          await e.page.getByRole('button', { name: 'Check', exact: true }).click()
-          await e.page.getByText('Checking what you said').waitFor()
-          await e.page.getByText('Heard as').waitFor()
         },
-        { skip: 'footer *, .check-result *' },
+        { skip: 'footer *' },
       )
     } finally {
       await e.close()

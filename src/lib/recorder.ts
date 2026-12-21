@@ -359,7 +359,7 @@ export function warmRecorder(): void {
 }
 
 /** Opens the Transcribe socket, after checking the server sent an address that belongs to it. */
-export async function openTranscribeSocket(url: string): Promise<WebSocket> {
+async function openTranscribeSocket(url: string): Promise<WebSocket> {
   if (!isTranscribeUrl(url)) {
     throw new RecorderError(
       'url_failed',

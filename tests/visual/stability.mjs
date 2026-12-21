@@ -24,7 +24,7 @@ export function layoutStability(name, vp, browser) {
     it('shows the card idle with every control inside the viewport', async () => {
       await shot(e, `card-idle-${name}`)
       const inside = await e.page.evaluate(() =>
-        ['.playbar', '.buildbtn', '.mode-row', '.tabs'].map((q) => {
+        ['.playbar', '.buildbtn', '.mode-row', '.literal'].map((q) => {
           const r = document.querySelector(q)?.getBoundingClientRect()
           return r ? [q, r.top >= 0, r.bottom <= innerHeight] : [q, false, false]
         }),

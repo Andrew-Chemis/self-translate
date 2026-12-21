@@ -34,15 +34,29 @@ const TargetSpeak = lazy(() =>
 type View = { name: 'list' } | { name: 'example'; id: string }
 
 const cache = new Map<string, PhraseResult>()
+/** A visitor's practice on a sample is kept on the device; an account keeps the learner's own sentences. */
+const sampleTracking = (anonymous: boolean, id: string) =>
+  anonymous
+    ? { learnKey: id }
+    : {
+        footer: (
+          <p className="muted small">
+            Practice on a sample is not saved. Say your own sentence to see it again in Today.
+          </p>
+        ),
+      }
+
 /** One sample phrase, from the server's own cache. */
 function ExampleView({
   id,
   targetLang,
+  anonymous,
   onSignUp,
   onBack,
 }: {
   id: string
   targetLang: LangCode
+  anonymous: boolean
   onSignUp: () => void
   onBack: () => void
 }) {
@@ -105,8 +119,8 @@ function ExampleView({
           timings={active.timings}
           getAudio={() => Promise.resolve(active.audio_mp3)}
           focusOnMount
-          anonymous
-          learnKey={id}
+          anonymous={anonymous}
+          {...sampleTracking(anonymous, id)}
           onBack={onBack}
         />
       )}
@@ -240,6 +254,7 @@ export function Speak({
     return (
       <ExampleView
         id={view.id}
+        anonymous={anonymous}
         targetLang={targetLang}
         onSignUp={onSignUp}
         onBack={() => goTo({ name: 'list' })}

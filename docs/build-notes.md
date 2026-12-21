@@ -369,3 +369,14 @@ Append-only. Facts only. Dates are 2026-12-16 unless stated.
 - Correction to the landing page notes: `/` makes two requests before the visitor acts, `/api/config` and `/api/example-previews`. Neither calls a model or spends a visitor's allowance.
 - `src/landing.css` is loaded with the app, so a class it shares with `src/styles.css` restyles both. `.heard` did, and turned the Say it result and the proof transcript large and green; the landing page's own class is `.one-try`.
 - Open: opening a sentence adds no history entry, so the browser's Back leaves the site. An address link that verifies an account in another browser shows the landing page with no confirmation.
+
+## Launch fixes and simplification (2026-12-21)
+
+- The owner chose "Hide until useful" on the question of too many features. The week dots, the streak and the weekly proof show only after a first finished practice (`Loaded.started` in `Today.tsx`). The Natural, Literal and Words tabs are one stage: the sentence, the meaning of the tapped or sounding word, the word-for-word line, then the controls; the word list shows only when the audio failed, because then there are no pieces below. Check is gone from the Learn dock: a recording there leads to Compare and to Say it, where the answer is hidden and the same check runs. `checkAttempt.ts` went with it.
+- A visitor's own English sentences are kept in the device deck (`own:<text>`), as those from the target language already were. A signed-in learner's practice on a sample is not saved, and the card says so; it counts against their own allowance, not the visitors' pool.
+- When the meaning check says an answer is right, the words it did without are not misses: nothing is rated Again and no drill is offered. This rests on the check's verdict, not on the combined grade. Trade-off: a dropped particle in an answer the check accepts is not brought back either.
+- Recording and switching mode stop the app's own audio. A microphone failure names typing as the way on and gives back what was typed before the tap.
+- A drill or build up is offered in Spanish and Italian when a gloss entry holds several words (`glossIndexOf`).
+- `spa_fallback` in `amplify.jsonc`: the live site answered 404 for `/reset-password` on 2026-12-21, so no reset link could have worked.
+- Checked on the live site at 8b11cc9 with no account and Chromium: a sample opens and plays, a typed sentence translates in 2.4 s, a typed answer is checked, Today opens. Unverified: every signed-in flow, the reset link after a deploy, and real phones.
+- Amazon Transcribe may store audio to improve the service unless the AWS organization sets an AI services opt-out policy. That is an owner step in the management account; the app cannot set it.
