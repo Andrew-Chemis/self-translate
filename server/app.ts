@@ -21,7 +21,15 @@ import { readProofInput } from './routes/proof.ts'
 import { utcDay } from './time.ts'
 import { API_CSP, SECURITY_HEADERS } from '../shared/securityHeaders.ts'
 import { SAMPLE_PHRASES } from '../shared/phrases.ts'
-import { isLangCode, LANGUAGES, MAX_ENGLISH_CHARS, type LangCode } from '../shared/languages.ts'
+import {
+  isLangCode,
+  LANGUAGES,
+  MAX_ENGLISH_CHARS,
+  MAX_GLOSS_ENTRIES,
+  MAX_LITERAL_CHARS,
+  MAX_NATURAL_CHARS,
+  type LangCode,
+} from '../shared/languages.ts'
 import { parseGlossEntries } from './services/translate.ts'
 import type { ProofTurnInput, ProofTurnResult } from '../shared/proof.ts'
 import type {
@@ -29,6 +37,7 @@ import type {
   CheckResult,
   CostsSummary,
   GlossEntry,
+  Meaning,
   Translation,
   UsageSummary,
 } from '../shared/types.ts'
@@ -37,6 +46,8 @@ export interface AppDeps {
   config: ServerConfig
   translate(english: string, lang: LangCode): Promise<Translation>
   speak(text: string, lang: LangCode): Promise<SpeechResult>
+  /** What something said in the target language means; no audio. */
+  meaning(text: string, lang: LangCode): Promise<Meaning>
   presignTranscribe(languageCode: string): Promise<string>
   check(english: string, transcript: string, lang: LangCode): Promise<CheckResult>
   /** One role-play line and which target words the learner's reply used. */
@@ -54,8 +65,6 @@ declare const BUILD_COMMIT: string | undefined
 const COMMIT = typeof BUILD_COMMIT === 'string' ? BUILD_COMMIT : 'dev'
 
 const MAX_TRANSCRIPT_CHARS = 600
-const MAX_NATURAL_CHARS = 600
-const MAX_GLOSS_ENTRIES = 100
 
 function readGloss(value: unknown): GlossEntry[] | null {
   if (!Array.isArray(value) || value.length > MAX_GLOSS_ENTRIES) return null
@@ -241,6 +250,7 @@ export function createApp(deps: AppDeps): Hono {
 
   app.post('/api/phrases', async (c) => {
     const body = await readBody(c)
+    if (body.heard !== undefined) return heardMeaning(c, body)
     const english = str(body, 'english')
     if (!english) throw new ApiError('bad_request', 400, 'Say or type an English sentence first.')
     if (english.length > MAX_ENGLISH_CHARS) {
@@ -253,6 +263,33 @@ export function createApp(deps: AppDeps): Hono {
     await pipeline.saveFor(caller.session, result)
     return c.json(result)
   })
+
+  /**
+   * The other direction: what the learner said in the target language. It counts one `sentence`
+   * slot like any translation; no audio is made and nothing is saved until the learner says yes.
+   */
+  async function heardMeaning(c: Context, body: Record<string, unknown>) {
+    const heard = str(body, 'heard')
+    const lang = langFrom(body.targetLang)
+    if (!heard) {
+      throw new ApiError(
+        'bad_request',
+        400,
+        `Say or type a ${LANGUAGES[lang].label} sentence first.`,
+      )
+    }
+    if (heard.length > MAX_ENGLISH_CHARS) {
+      throw new ApiError('bad_request', 400, `Keep it under ${MAX_ENGLISH_CHARS} characters.`)
+    }
+    const { owner } = await identify(c)
+    const result = await withQuota(
+      deps.usage,
+      { owner, caps: deps.config.caps, kind: 'sentence' },
+      () => deps.meaning(heard, lang),
+    )
+    c.header('Cache-Control', 'no-store')
+    return c.json(result)
+  }
 
   // Retry the audio of a translation whose speech failed; it costs one sentence slot, given
   // back if the audio fails again.
@@ -267,7 +304,7 @@ export function createApp(deps: AppDeps): Hono {
       english.length > MAX_ENGLISH_CHARS ||
       !natural ||
       natural.length > MAX_NATURAL_CHARS ||
-      literal.length > 2 * MAX_NATURAL_CHARS ||
+      literal.length > MAX_LITERAL_CHARS ||
       !gloss ||
       !isLangCode(body.targetLang)
     ) {

@@ -1,7 +1,7 @@
 // axe-core (wcag2a, wcag2aa, wcag21a, wcag21aa, best-practice, plus wcag2aaa contrast) over the app states, shared by the screenshot suite and `pnpm grade`.
 import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { openExample, seedDue, settle } from './helpers.mjs'
+import { openCompare, openConfirm, openExample, openTarget, seedDue, settle } from './helpers.mjs'
 
 const require = createRequire(import.meta.url)
 let source = null
@@ -47,6 +47,19 @@ export const STATES = [
     },
     false,
   ],
+  ['target-idle', async (e) => openTarget(e), false],
+  // The result states spend a model call, so a live run skips them.
+  ['target-confirm', async (e) => openConfirm(e), true],
+  [
+    'target-denied',
+    async (e) => {
+      await openConfirm(e)
+      await e.page.getByRole('button', { name: 'No, I meant something else' }).click()
+      await e.page.getByLabel('What did you mean? (in English)').waitFor()
+    },
+    true,
+  ],
+  ['target-compare', async (e) => openCompare(e), true],
   [
     'costs',
     async (e) => {

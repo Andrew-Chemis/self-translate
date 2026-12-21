@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
-import { MOBILE, launch, makeEnv, openExample, watchButtons } from './helpers.mjs'
+import { MOBILE, launch, makeEnv, openConfirm, openExample, watchButtons } from './helpers.mjs'
+import { MEANT_ENGLISH } from '../fixtures/spoken.ts'
 
 let browser
 before(async () => {
@@ -117,6 +118,49 @@ describe('every control keeps its box through its own state changes', { concurre
         },
         { scope: '.practice' },
       )
+    } finally {
+      await e.close()
+    }
+  })
+
+  it('confirm screen: Yes while the audio is made', async () => {
+    const e = await makeEnv({ browser, ...MOBILE })
+    try {
+      await openConfirm(e)
+      e.state.speechDelay = 1200
+      await still(
+        e,
+        'confirm Yes',
+        async () => {
+          await e.page.getByRole('button', { name: "Yes, that's it" }).click()
+          await e.page.getByText('Making the audio').waitFor()
+          await e.page.waitForTimeout(500)
+        },
+        { scope: '.shell > main', skip: '.phrase *' },
+      )
+    } finally {
+      await e.close()
+    }
+  })
+
+  it('denied screen: Show me how to say it while it works, then the comparison', async () => {
+    const e = await makeEnv({ browser, ...MOBILE })
+    try {
+      await openConfirm(e)
+      await e.page.getByRole('button', { name: 'No, I meant something else' }).click()
+      await e.page.getByLabel('What did you mean? (in English)').fill(MEANT_ENGLISH)
+      e.state.phrasesDelay = 1200
+      // Once answered the form becomes one line, so it is watched only while the answer is awaited.
+      await still(e, 'Show me how to say it', async () => {
+        await e.page.getByRole('button', { name: 'Show me how to say it' }).click()
+        await e.page.getByText('Finding how to say it').waitFor()
+        await e.page.waitForTimeout(400)
+      })
+      await e.page.waitForSelector('.phrase .result')
+      await still(e, 'compare card', async () => {
+        await e.page.getByRole('radio', { name: 'Slow' }).click()
+        await e.page.waitForTimeout(2200)
+      })
     } finally {
       await e.close()
     }

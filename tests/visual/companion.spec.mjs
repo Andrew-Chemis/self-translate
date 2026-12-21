@@ -63,7 +63,7 @@ describe('miss, drill, review and proof', () => {
     await e.page.getByRole('heading', { name: 'What the check heard' }).waitFor()
     await settle(e.page)
     const dockStatus = await e.page.locator('.dock .status-line').innerText()
-    assert.match(dockStatus, /Heard 7 of 8 words\. Not heard: と/)
+    assert.match(dockStatus, /Not heard: と\. Heard 7 of 8 words\./)
     assert.match(await e.page.locator('.not-heard').innerText(), /Not heard: と/)
     assert.equal(
       await e.page.evaluate(() => document.activeElement?.textContent),
@@ -92,7 +92,7 @@ describe('miss, drill, review and proof', () => {
     await e.page.locator('.drill textarea').fill('と')
     await e.page.getByRole('button', { name: 'Check the word' }).click()
     await e.page.getByRole('button', { name: 'I said it' }).click()
-    await e.page.getByText('Marked as said.').waitFor()
+    await e.page.getByText('Marked as said, from your own rating.').waitFor()
     const watched = await still()
     assert.deepEqual(watched.bad, [], 'typing and rating move no drill control')
     await shot(e, 'companion-drill')
@@ -150,7 +150,7 @@ describe('miss, drill, review and proof', () => {
       await f.page.getByRole('button', { name: 'Add: と' }).click()
       await f.page.getByRole('button', { name: 'Check the word' }).click()
       await f.page.getByRole('button', { name: 'Not yet' }).click()
-      await f.page.getByText('Marked not yet.').waitFor()
+      await f.page.getByText('Marked not yet, so it stays in your review.').waitFor()
       await controlsFit(f)
       await f.page.waitForFunction(
         (key) => JSON.parse(localStorage.getItem(key) ?? '{}').attempts?.length === 2,
@@ -207,7 +207,7 @@ describe('miss, drill, review and proof', () => {
     await e.page.getByRole('button', { name: 'Hear it slowly' }).waitFor()
     assert.match(
       await e.page.locator('.today-item .muted').first().innerText(),
-      /^(Not heard \d+ times?, last in|New in) "Nice to meet you\."/,
+      /^(Missed (once|twice|\d+ times), last in|New in) "Nice to meet you\."/,
     )
     assert.equal(await e.page.getByRole('heading', { name: 'Weekly proof' }).count(), 0)
     await shot(e, 'companion-today-session')
@@ -219,7 +219,7 @@ describe('miss, drill, review and proof', () => {
         await e.page.locator('.drill textarea').fill('はじめまして')
         await e.page.getByRole('button', { name: 'Check the word' }).click()
         await e.page.getByRole('button', { name: 'I said it' }).click()
-        await e.page.getByText('Marked as said.').waitFor()
+        await e.page.getByText('Marked as said, from your own rating.').waitFor()
         await e.page.getByRole('button', { name: 'Next item' }).click()
       } else {
         await e.page.getByRole('button', { name: 'Next item' }).click()
@@ -228,7 +228,7 @@ describe('miss, drill, review and proof', () => {
     }
     await e.page.getByText('Done for today').waitFor()
     assert.equal(await e.page.locator('.feedback li').count(), 3)
-    for (const label of ['Improved:', 'Not heard yet:', 'Next:']) {
+    for (const label of ['Practiced today:', 'Not heard yet:', 'Next:']) {
       await e.page.locator('.feedback').getByText(label).waitFor()
     }
     assert.equal(
@@ -236,7 +236,7 @@ describe('miss, drill, review and proof', () => {
       0,
       'the proof is offered once, in its row',
     )
-    assert.match(await e.page.locator('.feedback').innerText(), /\d+ sounds? now tracked/)
+    assert.match(await e.page.locator('.feedback').innerText(), /Practiced today: \d+ sounds?/)
     assert.match(await e.page.locator('.today-streak').innerText(), /1-day streak/)
     await shot(e, 'companion-today-done')
     const data = await learned(e.page)
@@ -245,7 +245,7 @@ describe('miss, drill, review and proof', () => {
 
   it('runs a proof in its own view, judges each reply and compares it with the last proof', async () => {
     await e.go('/')
-    await seedDue(e.page, { proofs: [{ score: 50, daysAgo: 14 }] })
+    await seedDue(e.page, { proofs: [{ used: 1, total: 2, daysAgo: 14 }] })
     await e.page.getByRole('button', { name: 'Today', exact: true }).click()
     await e.page.getByRole('button', { name: 'Take the proof' }).click()
     await e.page.getByRole('heading', { name: /^Proof: / }).waitFor()
@@ -274,8 +274,9 @@ describe('miss, drill, review and proof', () => {
       }
     }
     assert.equal(heard.size, 3, 'the partner does not repeat one line')
-    await e.page.getByText(/Used \d+ of \d+ of your words/).waitFor()
-    await e.page.getByText(/Up from 50% on /).waitFor()
+    await e.page.getByText(/Used 1 of your 1 word\./).waitFor()
+    await e.page.getByText(/Up from 1 of your 2 words on /).waitFor()
+    assert.doesNotMatch(await e.page.locator('.proof').innerText(), /%/)
     await e.page.getByText(/set to retest on [A-Z][a-z]{2} \d+/).waitFor()
     assert.equal(await e.page.getByText(/Proof score/).count(), 0)
     assert.ok((await e.page.locator('.judged').count()) >= 1)

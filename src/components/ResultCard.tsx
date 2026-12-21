@@ -424,8 +424,19 @@ function ChunkList({
   const activeChunk = usePlayback(playback, (p) =>
     p.activeWord >= 0 ? (translation.gloss[p.activeWord]?.chunk ?? -1) : -1,
   )
+  // Each step brings the piece it adds into view, clear of the record bar.
+  const list = useRef<HTMLOListElement | null>(null)
+  const from = build?.from
+  useEffect(() => {
+    if (from === undefined) return
+    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    list.current?.children[from]?.scrollIntoView?.({
+      block: 'nearest',
+      behavior: calm ? 'auto' : 'smooth',
+    })
+  }, [from])
   return (
-    <ol className="chunks" aria-labelledby="chunks-label">
+    <ol className="chunks" ref={list} aria-labelledby="chunks-label">
       {chunks.map((c) => {
         const inStep = build !== null && c.index >= build.from && c.index <= build.to
         const classes = [

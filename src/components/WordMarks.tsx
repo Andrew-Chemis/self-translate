@@ -9,33 +9,41 @@ export function WordMarks({
   words,
   lang,
   showMisses,
+  compare = false,
+  missLabel = 'missed',
 }: {
-  words: ReadonlyArray<MatchedWord>
+  words: ReadonlyArray<MatchedWord & { moved?: boolean }>
   lang: string
   showMisses: boolean
+  /** Two sentences side by side: a word in only one of them has a dashed line and no icon. */
+  compare?: boolean
+  /** What a screen reader says after a missed word. */
+  missLabel?: string
 }) {
   return (
     <p className="heard-words" lang={lang}>
       {words.map((w, i) => {
         const miss = showMisses && w.matched === false
         let cls: string | undefined
-        if (w.matched === true) cls = 'word-hit'
-        else if (miss) cls = 'word-miss'
+        if (w.moved) cls = 'word-moved'
+        else if (w.matched === true) cls = 'word-hit'
+        else if (miss) cls = compare ? 'word-missing' : 'word-miss'
         return (
           <span key={i} className={cls}>
-            {w.matched === true && (
+            {w.matched === true && !w.moved && (
               <span className="mark-icon">
                 <CheckIcon />
               </span>
             )}
-            {miss && (
+            {miss && !compare && (
               <span className="mark-icon">
                 <CrossIcon />
               </span>
             )}
             {w.text}
-            {miss && <span className="sr-only"> (missed)</span>}
-            {w.matched === true && <span className="sr-only"> (matched)</span>}{' '}
+            {miss && <span className="sr-only"> ({missLabel})</span>}
+            {w.moved && <span className="sr-only"> (different order)</span>}
+            {w.matched === true && !w.moved && <span className="sr-only"> (matched)</span>}{' '}
           </span>
         )
       })}

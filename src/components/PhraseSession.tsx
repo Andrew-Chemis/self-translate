@@ -270,6 +270,7 @@ export function PhraseSession(props: PhraseSessionProps) {
               onCompare={practiced}
               dock={!reviewMode}
               buildCue={buildStatus(build, buildDone)}
+              building={build !== null}
               {...(hasSteps ? { onBuildFrom: startBuild } : {})}
               check={{
                 lang: props.targetLang,

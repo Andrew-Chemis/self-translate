@@ -111,7 +111,7 @@ describe('Say it', () => {
     assert.equal(await e.page.locator('.grade').innerText(), 'Meaning: matches')
     assert.equal(await e.page.locator('.word-miss').count(), 0)
     assert.equal(await e.page.getByText('Meaning', { exact: true }).count(), 0)
-    assert.ok(await e.page.getByText('Words heard', { exact: true }).isVisible())
+    assert.ok(await e.page.getByText(/\d+ of \d+ words heard\./).isVisible())
     assert.match(await e.page.locator('.slot').innerText(), /Heard as/)
   })
 
@@ -183,6 +183,8 @@ describe('Say it', () => {
     await e.page.getByRole('button', { name: 'Check', exact: true }).click()
     await e.page.locator('.grade:not(:empty)').waitFor()
     await shot(e, 'sayit-typed')
+    assert.equal(await e.page.getByText(/speech engine heard/).count(), 0)
+    await e.page.getByText('Meaning we read', { exact: true }).waitFor()
     assert.equal(await e.page.locator('.grade').innerText(), 'Meaning: matches')
     assert.deepEqual(await e.rect('.slot'), start)
   })
@@ -206,8 +208,15 @@ describe('Say it', () => {
     await e.page.getByRole('button', { name: 'Check', exact: true }).click()
     await e.page.locator('.grade:not(:empty)').waitFor()
     assert.equal(await e.page.locator('.grade').innerText(), 'Built from pieces')
-    await e.page.getByText('Words placed', { exact: true }).waitFor()
-    assert.equal(await e.page.getByText('Words heard', { exact: true }).count(), 0)
+    await e.page.getByText(/8 of 8 words placed\./).waitFor()
+    assert.equal(await e.page.getByText(/speech engine heard/).count(), 0)
+    await e.page.getByText('Meaning we read', { exact: true }).waitFor()
+    assert.equal(await e.page.locator('.grade-row .gi.on').count(), 1)
+    assert.equal(
+      await e.page.locator('.grade.grade-correct').count(),
+      1,
+      'the tick, not the near mark',
+    )
     await shot(e, 'sayit-placed')
   })
 

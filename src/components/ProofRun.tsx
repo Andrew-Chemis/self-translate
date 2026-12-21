@@ -23,6 +23,7 @@ import { errorMessage } from '../lib/errors.ts'
 import { learnStore, recordProofTurn, registerPhrases } from '../lib/learn.ts'
 import type { DeckPhrase, ProofRecord } from '../lib/learnTypes.ts'
 import { NO_SPEECH_MESSAGE, transcriptOutcome } from '../lib/phrases.ts'
+import { RecorderError } from '../lib/recorder.ts'
 import { usePrefs } from '../lib/prefs.tsx'
 import { useTranscribe } from '../lib/useTranscribe.ts'
 import {
@@ -53,6 +54,25 @@ export function wordsInPlay(phrases: readonly DeckPhrase[]): Part[] {
 type Phase = 'loading' | 'empty' | 'ready' | 'running' | 'done'
 type SaveState = 'saving' | 'saved' | 'failed'
 type ProofError = { message: string; cap: boolean } | null
+
+/** Whether there is no microphone to ask for, or the browser already holds a refusal. */
+function useNoMicrophone() {
+  const [noMic, setNoMic] = useState(() => !navigator.mediaDevices?.getUserMedia)
+  useEffect(() => {
+    let live = true
+    void navigator.permissions
+      ?.query({ name: 'microphone' as PermissionName })
+      .then((status) => {
+        if (live && status.state === 'denied') setNoMic(true)
+      })
+      // A browser that cannot say is taken to have one.
+      .catch(() => {})
+    return () => {
+      live = false
+    }
+  }, [])
+  return [noMic, setNoMic] as const
+}
 
 /** Words judged in one reply, as the parts the model named. */
 function judged(words: readonly Part[], out: ProofTurnResult) {
@@ -95,6 +115,7 @@ export function ProofRun({
   const [error, setError] = useState<ProofError>(null)
   const [pending, setPending] = useState('')
   const [typing, setTyping] = useState(false)
+  const [noMic, setNoMic] = useNoMicrophone()
   const [typed, setTyped] = useState('')
   const built = useRef(false)
   const pendingSource = useRef<TurnSource>('voice')
@@ -263,6 +284,7 @@ export function ProofRun({
       onError: (err) => {
         setError({ message: errorMessage(err), cap: false })
         setTyping(true)
+        if (err instanceof RecorderError && err.code.startsWith('mic_')) setNoMic(true)
       },
     })
   }
@@ -325,6 +347,7 @@ export function ProofRun({
             hasReadings={l.hasReadings}
             bank={bank}
             glue={lang === 'ja' ? '' : ' '}
+            noMic={noMic}
             bankKey={sent}
             error={error}
             anonymous={anonymous}

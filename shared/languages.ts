@@ -54,3 +54,7 @@ export function isLangCode(value: unknown): value is LangCode {
 
 export const MAX_ENGLISH_CHARS = 300
 export const MAX_RECORD_SECONDS = 15
+/** The longest sentence that can be spoken, and what may come with it. */
+export const MAX_NATURAL_CHARS = 600
+export const MAX_LITERAL_CHARS = 1200
+export const MAX_GLOSS_ENTRIES = 100

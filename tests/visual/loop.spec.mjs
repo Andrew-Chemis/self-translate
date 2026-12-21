@@ -138,6 +138,11 @@ describe('the companion loop with no microphone and no account', () => {
       const e = await makeEnv({ browser, ...MOBILE, mic })
       try {
         const { taps, log } = await walk(e, { answer })
+        // With no microphone, refused or absent, typing becomes the main action of the proof.
+        const typeIt = e.page.locator('.proof-actions [aria-pressed]')
+        if (mic === 'denied') await e.page.getByRole('button', { name: 'Say your reply' }).click()
+        else assert.match(await typeIt.getAttribute('class'), /primary/)
+        await e.page.getByText('No microphone to use here, so type your replies.').waitFor()
         console.log(`loop (${name}): ${taps} taps\n  ${log.join('\n  ')}`)
         await shot(e, `loop-proof-${mic}`)
         assert.ok(taps <= TAP_CEILING, `the loop took ${taps} taps, the ceiling is ${TAP_CEILING}`)

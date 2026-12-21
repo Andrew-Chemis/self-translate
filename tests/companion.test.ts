@@ -75,7 +75,7 @@ describe('sessionFeedback', () => {
       soundCount: 6,
       now,
     })
-    expect(f.improved).toBe('6 sounds now tracked.')
+    expect([f.improvedLabel, f.improved]).toEqual(['Practiced today', '6 sounds'])
   })
 
   it('falls back to a new phrase when nothing is scheduled', () => {

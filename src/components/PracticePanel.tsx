@@ -51,17 +51,23 @@ function SavedControls({ id }: { id: string }) {
   )
 }
 
-/** The saved or fresh phrase under the composer, with the one retry for a failed audio call. */
-function ResultView({
+/** The saved or fresh phrase, with the one retry for a failed audio call. */
+export function ResultView({
   result,
   anonymous,
   onResult,
   onBack,
+  learnKey,
+  focus = true,
 }: {
   result: PhraseResult
   anonymous: boolean
   onResult: (next: PhraseResult) => void
-  onBack: () => void
+  onBack?: (() => void) | undefined
+  /** The key a visitor's progress on this phrase is kept under. */
+  learnKey?: string | undefined
+  /** Scroll to the card and focus its sentence when it appears. */
+  focus?: boolean
 }) {
   const [retrying, setRetrying] = useState(false)
   const [retryError, setRetryError] = useState('')
@@ -92,8 +98,9 @@ function ResultView({
             : undefined
         }
         getAudio={() => Promise.resolve(result.audio_mp3)}
-        focusOnMount
-        onBack={onBack}
+        focusOnMount={focus}
+        {...(onBack ? { onBack } : {})}
+        learnKey={learnKey}
         anonymous={anonymous}
         practiceId={result.saved && result.id ? result.id : undefined}
         footer={result.saved && result.id ? <SavedControls id={result.id} /> : null}
@@ -129,6 +136,7 @@ export function PracticePanel({
   idleStatus,
   statusClass,
   below,
+  onOpen,
 }: {
   targetLang: LangCode
   anonymous: boolean
@@ -140,6 +148,8 @@ export function PracticePanel({
   statusClass?: string
   /** Under the composer, such as the samples; hidden while a translation is open. `capped` is true while the cap's own sign-up prompt shows. */
   below?: (state: { capped: boolean }) => React.ReactNode
+  /** Told when a translation takes the composer's place, and when it gives it back. */
+  onOpen?: (open: boolean) => void
 }) {
   const [text, setText] = useState('')
   const {
@@ -238,6 +248,8 @@ export function PracticePanel({
 
   // A finished translation replaces the composer; the back chevron on its card brings it back.
   const collapsed = result !== null && !busy
+
+  useEffect(() => onOpen?.(collapsed), [collapsed, onOpen])
 
   const composer = (
     <section className="card practice">
