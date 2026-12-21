@@ -32,6 +32,15 @@ Gen 3. Read `docs/build-notes.md` first; it is append-only and lists what is unv
   `loop.spec.mjs` walks sample phrase, miss, drill, Today with the item due, proof at 390x844 with no microphone and no
   account, requires each result inside the viewport and not under a fixed bar, and fails above its tap ceiling (`TAP_CEILING`).
 
+## The landing page
+
+A browser that has not opened a phrase or signed in (`src/lib/visitor.ts`) gets the landing page at `/`: the
+composer of `src/screens/Speak.tsx` inside `src/components/Landing.tsx`, styled in `src/landing.css`.
+`vite.config.ts` prerenders it into `dist/index.html`, and `public/boot.js` hides that copy from returning
+learners. Its demo sentence is a recorded sample (`src/lib/demo.ts`, `public/demo/`), so it calls no API.
+Specs open the app itself unless they pass `firstVisit: true` to `makeEnv`. `node scripts/make-og.mjs`
+redraws the share card.
+
 ## Hackathon rules (AWS "Amplify Your Ideas")
 
 - Deadline: Jan 15 2027, 11:59pm PT.

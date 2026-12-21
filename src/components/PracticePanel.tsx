@@ -19,7 +19,8 @@ import {
 import { errorCodeOf, errorMessage } from '../lib/errors.ts'
 import { useLatest } from '../lib/useLatest.ts'
 import { PHASE_LABEL, useTranscribe, type TranscribePhase } from '../lib/useTranscribe.ts'
-import { PhraseSession } from './PhraseSession.tsx'
+import { SENTENCE_FIELD_ID } from './Landing.tsx'
+import { LazyPhraseSession } from './LazyPhraseSession.tsx'
 import { PracticeControls } from './PracticeControls.tsx'
 import { Notice } from './Notice.tsx'
 import { Recorder } from './Recorder.tsx'
@@ -86,7 +87,7 @@ export function ResultView({
   return (
     <>
       {result.warning && !result.audio_failed && <Notice>{result.warning}</Notice>}
-      <PhraseSession
+      <LazyPhraseSession
         key={`${result.target_lang}:${result.audio_mp3 || 'no-audio'}`}
         english={result.english}
         targetLang={result.target_lang}
@@ -128,6 +129,82 @@ function recordStatus(
   return phase === 'idle' ? idle : ''
 }
 
+/** The typed sentence, which also shows the transcript as it arrives. */
+function SentenceField({
+  ref,
+  text,
+  readOnly,
+  announce,
+  onLanding,
+  onChange,
+}: {
+  ref: React.Ref<HTMLTextAreaElement>
+  text: string
+  readOnly: boolean
+  announce: string
+  onLanding: boolean
+  onChange: (text: string) => void
+}) {
+  return (
+    <label className="field">
+      <span>{onLanding ? 'What did you say today?' : 'English'}</span>
+      <textarea
+        ref={ref}
+        id={SENTENCE_FIELD_ID}
+        className="slot-field"
+        value={text}
+        rows={2}
+        maxLength={MAX_ENGLISH_CHARS}
+        readOnly={readOnly}
+        placeholder={
+          onLanding
+            ? 'Sorry I’m late, the bus didn’t come.'
+            : 'Your words appear here as you speak, or type a sentence'
+        }
+        onChange={(e) => onChange(e.target.value)}
+      />
+      <output className="sr-only" aria-live="polite">
+        {announce}
+      </output>
+      <span className="muted small counter" aria-live="off">
+        {text.length} / {MAX_ENGLISH_CHARS}
+      </span>
+    </label>
+  )
+}
+
+/** On the landing page it is never greyed out: with nothing typed, a tap leads to the field. */
+function TranslateButton({
+  ref,
+  phase,
+  targetLang,
+  disabled,
+  onLanding,
+  onClick,
+}: {
+  ref: React.Ref<HTMLButtonElement>
+  phase: TranscribePhase
+  targetLang: LangCode
+  disabled: boolean
+  onLanding: boolean
+  onClick: () => void
+}) {
+  const working = phase === 'working'
+  const name = `Translate to ${LANGUAGES[targetLang].label}`
+  const label = onLanding ? 'Translate' : name
+  return (
+    <button
+      ref={ref}
+      className="btn primary wide translate"
+      disabled={onLanding ? phase !== 'idle' : disabled}
+      aria-label={onLanding && !working ? name : undefined}
+      onClick={onClick}
+    >
+      {working ? 'Translating' : label}
+    </button>
+  )
+}
+
 export function PracticePanel({
   targetLang,
   anonymous,
@@ -137,6 +214,8 @@ export function PracticePanel({
   statusClass,
   below,
   onOpen,
+  onRecord,
+  landing,
 }: {
   targetLang: LangCode
   anonymous: boolean
@@ -150,7 +229,13 @@ export function PracticePanel({
   below?: (state: { capped: boolean }) => React.ReactNode
   /** Told when a translation takes the composer's place, and when it gives it back. */
   onOpen?: (open: boolean) => void
+  /** Told as a recording starts, so nothing else is playing into the microphone. */
+  onRecord?: () => void
+  /** On the landing page: what stands beside the composer, which then asks for the sentence first. */
+  landing?: React.ReactNode
 }) {
+  const onLanding = landing !== undefined
+  const field = useRef<HTMLTextAreaElement | null>(null)
   const [text, setText] = useState('')
   const {
     phase,
@@ -220,6 +305,7 @@ export function PracticePanel({
   /* oxlint-enable react/set-state-in-effect */
 
   const startRecording = () => {
+    onRecord?.()
     setFailure(null)
     setTranslated(null)
     setText('')
@@ -245,6 +331,8 @@ export function PracticePanel({
   const busy = phase !== 'idle'
   const capped = anonymous && failure?.code === 'cap_anonymous'
   const label = LABEL[phase] ?? 'Speak'
+  // The landing page stays in place while it waits; elsewhere a skeleton takes the samples' place.
+  const waiting = phase === 'working' && !onLanding
 
   // A finished translation replaces the composer; the back chevron on its card brings it back.
   const collapsed = result !== null && !busy
@@ -254,62 +342,56 @@ export function PracticePanel({
   const composer = (
     <section className="card practice">
       {intro}
-      <Recorder
-        recording={phase === 'recording'}
-        disabled={phase !== 'idle' && phase !== 'recording'}
-        onClick={phase === 'recording' ? stopRecording : startRecording}
-        ariaLabel={recordAriaLabel(phase, targetLang)}
-        label={label}
-        status={recordStatus(phase, secondsLeft, idleStatus)}
-        statusClass={statusClass ?? 'center'}
-      >
-        <label className="field">
-          <span>English</span>
-          <textarea
-            className="slot-field"
-            value={text}
-            rows={2}
-            maxLength={MAX_ENGLISH_CHARS}
-            readOnly={phase === 'recording' || phase === 'finishing'}
-            placeholder="Your words appear here as you speak, or type a sentence"
-            onChange={(e) => setText(e.target.value)}
-          />
-          <output className="sr-only" aria-live="polite">
-            {announce}
-          </output>
-          <span className="muted small counter" aria-live="off">
-            {text.length} / {MAX_ENGLISH_CHARS}
-          </span>
-        </label>
-      </Recorder>
-      <button
-        ref={translateButton}
-        className="btn primary wide translate"
-        disabled={!canTranslate(text, targetLang, last, busy)}
-        onClick={() => void submit(text)}
-      >
-        {phase === 'working' ? 'Translating' : `Translate to ${LANGUAGES[targetLang].label}`}
-      </button>
-      {!busy && isRepeat(text, targetLang, last) && (
-        <output className="muted small">{SAME_TEXT_HINT}</output>
-      )}
-      {failure && (
-        <Notice
-          kind="error"
-          onRetry={retryable(failure.code, text, busy) ? () => void submit(text) : undefined}
+      <div className="composer">
+        <Recorder
+          fieldFirst={onLanding}
+          recording={phase === 'recording'}
+          disabled={phase !== 'idle' && phase !== 'recording'}
+          onClick={phase === 'recording' ? stopRecording : startRecording}
+          ariaLabel={recordAriaLabel(phase, targetLang)}
+          label={label}
+          status={recordStatus(phase, secondsLeft, idleStatus)}
+          statusClass={statusClass ?? 'center'}
         >
-          {failure.message}
-        </Notice>
-      )}
-      {capped && onSignUp && <SignUpPrompt onSignUp={onSignUp} />}
+          <SentenceField
+            ref={field}
+            text={text}
+            readOnly={phase === 'recording' || phase === 'finishing'}
+            announce={announce}
+            onLanding={onLanding}
+            onChange={setText}
+          />
+        </Recorder>
+        <TranslateButton
+          ref={translateButton}
+          phase={phase}
+          targetLang={targetLang}
+          disabled={!canTranslate(text, targetLang, last, busy)}
+          onLanding={onLanding}
+          onClick={() => (text.trim() ? void submit(text) : field.current?.focus())}
+        />
+        {!busy && isRepeat(text, targetLang, last) && (
+          <output className="muted small">{SAME_TEXT_HINT}</output>
+        )}
+        {failure && (
+          <Notice
+            kind="error"
+            onRetry={retryable(failure.code, text, busy) ? () => void submit(text) : undefined}
+          >
+            {failure.message}
+          </Notice>
+        )}
+        {capped && onSignUp && <SignUpPrompt onSignUp={onSignUp} />}
+      </div>
+      {landing}
     </section>
   )
 
   return (
     <div>
       {collapsed ? null : composer}
-      {collapsed || phase === 'working' ? null : below?.({ capped })}
-      {phase === 'working' && <Skeleton lines={4} reserve="22rem" />}
+      {collapsed || waiting ? null : below?.({ capped })}
+      {waiting && <Skeleton lines={4} reserve="22rem" />}
 
       {result && (
         <ResultView

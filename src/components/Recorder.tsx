@@ -17,6 +17,7 @@ export function Recorder({
   dock = false,
   dockOff = false,
   statusClass = 'center',
+  fieldFirst = false,
   children,
 }: {
   label: string
@@ -33,6 +34,8 @@ export function Recorder({
   dockOff?: boolean
   /** Classes of the status line; centered by default. */
   statusClass?: string
+  /** Puts the slot above the button, in reading and focus order too. */
+  fieldFirst?: boolean
   /** The transcript slot. */
   children: React.ReactNode
 }) {
@@ -57,10 +60,11 @@ export function Recorder({
   )
   return (
     <div className="recorder">
+      {fieldFirst && children}
       <Dock label="Record" docked={dock} off={dockOff}>
         {controls}
       </Dock>
-      {children}
+      {!fieldFirst && children}
     </div>
   )
 }

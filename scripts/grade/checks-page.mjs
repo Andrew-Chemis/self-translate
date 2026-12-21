@@ -214,7 +214,7 @@ const RESULT = '.phrase .result .playbar'
 
 /** A2, A4, A5, C1, C4, C6, C7 and D2 from one pass: an example, a typed sentence, a typed Say it. */
 async function coreLoop({ browser, mocks, base, budget, live }) {
-  const e = await openEnv({ browser, mocks, base })
+  const e = await openEnv({ browser, mocks, base, firstVisit: true })
   try {
     const tag = live ? '' : 'mocked API: '
     const t0 = Date.now()
@@ -321,7 +321,7 @@ async function coreLoop({ browser, mocks, base, budget, live }) {
 
 /** C2: getUserMedia rejects with NotFoundError; a visible message and a typed path remain. */
 async function micMissing({ browser, mocks, base, budget }) {
-  const e = await openEnv({ browser, mocks, base, mic: 'reject' })
+  const e = await openEnv({ browser, mocks, base, firstVisit: true, mic: 'reject' })
   try {
     await e.go('/')
     budget.spend('example')
@@ -467,7 +467,7 @@ async function accessibility({ browser, mocks, base, live }) {
 
 /** E2: LCP, CLS and JS transfer at 4x CPU throttle. Only a live run gates. */
 async function performance({ browser, mocks, base, live }) {
-  const e = await openEnv({ browser, mocks, base })
+  const e = await openEnv({ browser, mocks, base, firstVisit: true })
   try {
     const cdp = await e.ctx.newCDPSession(e.page)
     await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 })
@@ -512,7 +512,7 @@ async function performance({ browser, mocks, base, live }) {
 
 /** C5 inside the browser, so the mock layer answers the API targets in a local or dry run. */
 async function targetsInPage({ browser, mocks, base }) {
-  const e = await openEnv({ browser, mocks, base })
+  const e = await openEnv({ browser, mocks, base, firstVisit: true })
   try {
     await e.go('/')
     const hrefs = await e.page.$$eval('a[href^="/"]', (as) => as.map((a) => a.getAttribute('href')))

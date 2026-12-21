@@ -128,14 +128,13 @@ describe('the companion loop with no microphone and no account', () => {
       'absent',
       'word bank, no media devices',
       async (page) => {
-        for (const piece of ['私は', 'が好きです'])
-          await page.getByRole('button', { name: `Add: ${piece}` }).click()
-        return 2
+        await page.getByRole('button', { name: 'Add: ください' }).first().click()
+        return 1
       },
     ],
   ]) {
     it(`reaches the proof in at most ${TAP_CEILING} taps: ${name}`, async () => {
-      const e = await makeEnv({ browser, ...MOBILE, mic })
+      const e = await makeEnv({ browser, ...MOBILE, mic, firstVisit: true })
       try {
         const { taps, log } = await walk(e, { answer })
         // With no microphone, refused or absent, typing becomes the main action of the proof.

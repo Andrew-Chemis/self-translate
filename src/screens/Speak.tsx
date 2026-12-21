@@ -1,16 +1,23 @@
-import { Suspense, lazy, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { LANGUAGES, MAX_RECORD_SECONDS, type LangCode } from '../../shared/languages.ts'
-import { DIFFICULTIES, DIFFICULTY_LABELS, pickPhrases } from '../../shared/phrases.ts'
+import {
+  DIFFICULTIES,
+  DIFFICULTY_LABELS,
+  pickPhrases,
+  type SamplePhrase,
+} from '../../shared/phrases.ts'
 import type { PhraseResult } from '../../shared/types.ts'
-import { getExample, getExamplePreviews } from '../lib/api.ts'
+import { getExample } from '../lib/api.ts'
+import { useDemo } from '../lib/useDemo.ts'
 import { errorCodeOf, errorMessage } from '../lib/errors.ts'
 import { resultTranslation } from '../lib/phrases.ts'
 import { usePrefs } from '../lib/prefs.tsx'
-import { scriptLang, type Script } from '../lib/script.ts'
+import { usePreviews } from '../lib/usePreviews.ts'
 import { BackChevron } from '../components/BackChevron.tsx'
-import { ChevronRight } from '../components/Icons.tsx'
+import { ExampleRow } from '../components/ExampleRow.tsx'
 import { Notice } from '../components/Notice.tsx'
-import { PhraseSession } from '../components/PhraseSession.tsx'
+import { BuildDemo, LandingBelow, LandingIntro } from '../components/Landing.tsx'
+import { LazyPhraseSession, preloadPhraseSession } from '../components/LazyPhraseSession.tsx'
 import { PracticePanel } from '../components/PracticePanel.tsx'
 import { Segmented } from '../components/Segmented.tsx'
 import { SignUpPrompt } from '../components/SignUpPrompt.tsx'
@@ -27,105 +34,33 @@ const TargetSpeak = lazy(() =>
 type View = { name: 'list' } | { name: 'example'; id: string }
 
 const cache = new Map<string, PhraseResult>()
-/** Target text of examples the server holds, by `lang:id`; a miss is remembered so it is asked once. */
-/** What the server said about one example, and when; a miss is asked again after `MISS_TTL_MS`. */
-interface Preview {
-  at: number
-  text: string | null
-  kana?: string
-  romaji?: string
-}
-const previewCache = new Map<string, Preview>()
-const MISS_TTL_MS = 30_000
-
-function known(lang: LangCode, id: string): Preview | undefined {
-  const hit = previewCache.get(`${lang}:${id}`)
-  return hit && (hit.text !== null || Date.now() - hit.at < MISS_TTL_MS) ? hit : undefined
-}
-
-/** The target text under each sample row, in the chosen script. A failure leaves the lines empty. */
-function usePreviews(
-  ids: readonly string[],
-  lang: LangCode,
-  script: Script,
-): Record<string, { text: string; lang: string }> {
-  const [, bump] = useState(0)
-  const wanted = ids.join(',')
-  useEffect(() => {
-    const missing = wanted.split(',').filter((id) => !known(lang, id))
-    if (missing.length === 0) return
-    let current = true
-    getExamplePreviews(missing, lang)
-      .then(({ previews, readings }) => {
-        const at = Date.now()
-        for (const id of missing) {
-          previewCache.set(`${lang}:${id}`, { at, text: previews[id] ?? null, ...readings[id] })
-        }
-      })
-      // A failed request is not an answer, so nothing is remembered and the next visit asks again.
-      .catch(() => {})
-      .finally(() => current && bump((n) => n + 1))
-    return () => {
-      current = false
-    }
-  }, [wanted, lang])
-  const out: Record<string, { text: string; lang: string }> = {}
-  for (const id of ids) {
-    const hit = known(lang, id)
-    if (!hit?.text) continue
-    const tag = LANGUAGES[lang].bcp47
-    const form = lang === 'ja' && script !== 'kanji' ? hit[script] : hit.text
-    if (form) out[id] = { text: form, lang: scriptLang(lang === 'ja' ? script : 'kanji', tag) }
-  }
-  return out
-}
-
-/**
- * The one screen for saying a sentence, for a visitor and a signed-in learner alike: the record
- * button, the typed field and, under them, sample phrases that open a cached example.
- */
-export function Speak({
+/** One sample phrase, from the server's own cache. */
+function ExampleView({
+  id,
   targetLang,
-  anonymous,
-  onToday,
   onSignUp,
+  onBack,
 }: {
+  id: string
   targetLang: LangCode
-  anonymous: boolean
-  onToday: () => void
   onSignUp: () => void
+  onBack: () => void
 }) {
-  const lang = LANGUAGES[targetLang]
-  const { difficulty, setDifficulty, script, direction, setDirection } = usePrefs()
-  // A result takes the composer's place, and the direction switch goes with it.
-  const [resultOpen, setResultOpen] = useState(false)
-  // The three phrases on offer; Shuffle replaces them client side, from the same level.
-  const [shown, setShown] = useState(() => pickPhrases(difficulty))
-  // The open example is held by id. Its phrase is derived from the language, so switching
-  // language loads the same example in the new one instead of dropping it.
-  const [view, setView] = useState<View>({ name: 'list' })
-  const activeId = view.name === 'example' ? view.id : null
   const [results, setResults] = useState<Record<string, PhraseResult>>({})
   const [failure, setFailure] = useState<{ key: string; message: string; code: string } | null>(
     null,
   )
   const inflight = useRef(new Set<string>())
-  const key = activeId === null ? null : `${targetLang}:${activeId}`
+  const key = `${targetLang}:${id}`
   // The server serves examples from its own cache and does not spend the visitor cap.
-  const active = key ? (results[key] ?? cache.get(key) ?? null) : null
+  const active = results[key] ?? cache.get(key) ?? null
   const failed = failure && failure.key === key ? failure : null
-  const loading = key !== null && !active && !failed
-  const previews = usePreviews(
-    shown.map((p) => p.id),
-    targetLang,
-    script,
-  )
-
+  const loading = !active && !failed
   useEffect(() => {
-    if (key === null || activeId === null || active || failed) return
+    if (active || failed) return
     if (inflight.current.has(key)) return
     inflight.current.add(key)
-    getExample(activeId, targetLang)
+    getExample(id, targetLang)
       .then((result) => {
         if (result.audio_failed) {
           setFailure({
@@ -142,56 +77,69 @@ export function Speak({
         setFailure({ key, message: errorMessage(err), code: errorCodeOf(err) }),
       )
       .finally(() => inflight.current.delete(key))
-  }, [key, activeId, targetLang, active, failed])
+  }, [key, id, targetLang, active, failed])
 
-  const goTo = (next: View) => {
-    setFailure(null)
-    setView(next)
-    window.scrollTo?.(0, 0)
-  }
+  return (
+    <div>
+      {!active && (
+        <div className="mode-row">
+          <BackChevron onBack={onBack} />
+        </div>
+      )}
+      {failed && (
+        <Notice
+          kind="error"
+          {...(failed.code.startsWith('cap_') ? {} : { onRetry: () => setFailure(null) })}
+        >
+          {failed.message}
+        </Notice>
+      )}
+      {failed?.code === 'cap_example' && <SignUpPrompt onSignUp={onSignUp} />}
+      {loading && <Skeleton lines={6} reserve="26rem" />}
+      {active && active.target_lang === targetLang && (
+        <LazyPhraseSession
+          key={active.audio_mp3}
+          english={active.english}
+          targetLang={active.target_lang}
+          translation={resultTranslation(active)}
+          timings={active.timings}
+          getAudio={() => Promise.resolve(active.audio_mp3)}
+          focusOnMount
+          anonymous
+          learnKey={id}
+          onBack={onBack}
+        />
+      )}
+    </div>
+  )
+}
+
+/** The sample phrases under the composer. */
+function Samples({
+  targetLang,
+  shown,
+  onShow,
+  onOpen,
+  onSignUp,
+}: {
+  targetLang: LangCode
+  shown: SamplePhrase[]
+  onShow: (phrases: SamplePhrase[]) => void
+  onOpen: (id: string) => void
+  /** Left out where another sign-up prompt already shows. */
+  onSignUp?: (() => void) | undefined
+}) {
+  const { difficulty, setDifficulty, script } = usePrefs()
+  const previews = usePreviews(
+    shown.map((p) => p.id),
+    targetLang,
+    script,
+  )
   const chooseLevel = (level: (typeof DIFFICULTIES)[number]) => {
     setDifficulty(level)
-    setShown(pickPhrases(level))
+    onShow(pickPhrases(level))
   }
-
-  if (view.name === 'example') {
-    const back = () => goTo({ name: 'list' })
-    return (
-      <div>
-        {!active && (
-          <div className="mode-row">
-            <BackChevron onBack={back} />
-          </div>
-        )}
-        {failed && (
-          <Notice
-            kind="error"
-            {...(failed.code.startsWith('cap_') ? {} : { onRetry: () => setFailure(null) })}
-          >
-            {failed.message}
-          </Notice>
-        )}
-        {failed?.code === 'cap_example' && <SignUpPrompt onSignUp={onSignUp} />}
-        {loading && <Skeleton lines={6} reserve="26rem" />}
-        {active && active.target_lang === targetLang && (
-          <PhraseSession
-            key={active.audio_mp3}
-            english={active.english}
-            targetLang={active.target_lang}
-            translation={resultTranslation(active)}
-            timings={active.timings}
-            getAudio={() => Promise.resolve(active.audio_mp3)}
-            focusOnMount
-            anonymous
-            learnKey={activeId ?? undefined}
-            onBack={back}
-          />
-        )}
-      </div>
-    )
-  }
-
-  const samples = ({ capped }: { capped: boolean }) => (
+  return (
     <section className="card samples">
       <p className="plain-label">Or start with a sample</p>
       <Segmented
@@ -204,25 +152,12 @@ export function Speak({
       <ul className="examples">
         {shown.map((phrase) => (
           <li key={phrase.id}>
-            <button
-              className="example-btn"
-              onClick={() => goTo({ name: 'example', id: phrase.id })}
-            >
-              <span className="example-text">
-                <span className="example-en" lang="en">
-                  {phrase.english}
-                </span>
-                <span
-                  className="example-target muted small"
-                  lang={previews[phrase.id]?.lang ?? lang.bcp47}
-                >
-                  {previews[phrase.id]?.text ?? ''}
-                </span>
-              </span>
-              <span className="example-go muted" aria-hidden="true">
-                <ChevronRight />
-              </span>
-            </button>
+            <ExampleRow
+              english={phrase.english}
+              target={previews[phrase.id]?.text ?? ''}
+              targetLang={previews[phrase.id]?.lang ?? LANGUAGES[targetLang].bcp47}
+              onOpen={() => onOpen(phrase.id)}
+            />
           </li>
         ))}
       </ul>
@@ -230,7 +165,7 @@ export function Speak({
         <button
           className="btn small"
           onClick={() =>
-            setShown(
+            onShow(
               pickPhrases(
                 difficulty,
                 3,
@@ -242,9 +177,79 @@ export function Speak({
           Shuffle
         </button>
       </div>
-      {anonymous && !capped && <SignUpPrompt onSignUp={onSignUp} />}
+      {onSignUp && <SignUpPrompt onSignUp={onSignUp} />}
     </section>
   )
+}
+
+/**
+ * The one screen for saying a sentence, for a visitor and a signed-in learner alike: the record
+ * button, the typed field and, under them, sample phrases that open a cached example.
+ */
+export function Speak({
+  targetLang,
+  anonymous,
+  onToday,
+  onSignUp,
+  landing = false,
+  onStarted,
+}: {
+  targetLang: LangCode
+  anonymous: boolean
+  onToday: () => void
+  onSignUp: () => void
+  /** A first visit: the composer sits in the landing page, until `onStarted` says a phrase opened. */
+  landing?: boolean
+  onStarted: () => void
+}) {
+  const lang = LANGUAGES[targetLang]
+  const { difficulty, direction, setDirection } = usePrefs()
+  // A result takes the composer's place, and the direction switch goes with it.
+  const [resultOpen, setResultOpen] = useState(false)
+  // The three phrases on offer; Shuffle replaces them client side, from the same level.
+  const [shown, setShown] = useState(() => pickPhrases(difficulty))
+  // The open example is held by id. Its phrase is derived from the language, so switching
+  // language loads the same example in the new one instead of dropping it.
+  const [view, setView] = useState<View>({ name: 'list' })
+  const demo = useDemo(targetLang, landing)
+  useEffect(preloadPhraseSession, [])
+
+  const opened = useCallback(
+    (open: boolean) => {
+      setResultOpen(open)
+      if (open) onStarted()
+    },
+    [onStarted],
+  )
+
+  const goTo = (next: View) => {
+    if (next.name === 'example') onStarted()
+    setView(next)
+    window.scrollTo?.(0, 0)
+  }
+  const openSample = (id: string) => goTo({ name: 'example', id })
+
+  if (view.name === 'example') {
+    return (
+      <ExampleView
+        id={view.id}
+        targetLang={targetLang}
+        onSignUp={onSignUp}
+        onBack={() => goTo({ name: 'list' })}
+      />
+    )
+  }
+
+  const samples = ({ capped }: { capped: boolean }) => (
+    <Samples
+      targetLang={targetLang}
+      shown={shown}
+      onShow={setShown}
+      onOpen={openSample}
+      onSignUp={anonymous && !capped ? onSignUp : undefined}
+    />
+  )
+  const landingSections = () => <LandingBelow lang={targetLang} demo={demo} onSample={openSample} />
 
   const progress = (
     <Suspense fallback={null}>
@@ -252,8 +257,13 @@ export function Speak({
     </Suspense>
   )
 
+  const visitorStatus = landing
+    ? 'Free. No account, nothing to install.'
+    : `No account. Up to ${MAX_RECORD_SECONDS} seconds, or type below.`
+  const idleStatus = anonymous ? visitorStatus : progress
+
   const composer =
-    direction === 'target' ? (
+    direction === 'target' && !landing ? (
       <Suspense fallback={<Skeleton lines={6} reserve="26rem" />}>
         <TargetSpeak
           key={targetLang}
@@ -261,32 +271,36 @@ export function Speak({
           anonymous={anonymous}
           progress={progress}
           onSignUp={onSignUp}
-          onOpen={setResultOpen}
+          onOpen={opened}
         />
       </Suspense>
     ) : (
       <PracticePanel
-        onOpen={setResultOpen}
+        onOpen={opened}
         targetLang={targetLang}
         anonymous={anonymous}
         onSignUp={onSignUp}
         intro={
-          <>
-            <h2 className="hero">Your own sentences, in {lang.label}.</h2>
-            <p className="speak-line">Say it in English. Hear it, then learn to say it.</p>
-          </>
+          landing ? (
+            <LandingIntro lang={targetLang} />
+          ) : (
+            <>
+              <h2 className="hero">Your own sentences, in {lang.label}.</h2>
+              <p className="speak-line">Say it in English. Hear it, then learn to say it.</p>
+            </>
+          )
         }
-        idleStatus={
-          anonymous ? `No account. Up to ${MAX_RECORD_SECONDS} seconds, or type below.` : progress
-        }
+        idleStatus={idleStatus}
         statusClass={anonymous ? 'start' : 'start tall'}
-        below={samples}
+        below={landing ? landingSections : samples}
+        onRecord={demo.stop}
+        landing={landing ? <BuildDemo lang={targetLang} demo={demo} /> : undefined}
       />
     )
 
   return (
     <div>
-      {!resultOpen && (
+      {!resultOpen && !landing && (
         <Segmented
           label="Direction"
           className="direction"

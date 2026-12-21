@@ -43,7 +43,11 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="Self-translate" />
+    <script src="/boot.js"></script>
     <style>
+      .skip-prerender .prerender {
+        display: none;
+      }
       :root {
         color-scheme: light dark;
         --bg: #ffffff;
@@ -76,7 +80,7 @@
         margin: 0 auto;
         padding: 24px 20px 48px;
       }
-      .about h1 {
+      .about h2 {
         font-size: 26px;
         line-height: 1.2;
         letter-spacing: -0.015em;
@@ -122,7 +126,7 @@
     <div id="root"></div>
     <noscript>
       <main class="about">
-        <h1>Self-translate</h1>
+        <h2>About Self-translate</h2>
         <p>
           Self-translate helps you learn Japanese, Spanish or Italian from the sentences you say.
           Say or type an English sentence, then hear it back three ways: a natural translation, a

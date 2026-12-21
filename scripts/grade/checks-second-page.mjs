@@ -428,7 +428,7 @@ const center = (b) => (b.y + b.height / 2) / 844
 
 /** H9: the primary action sits in the bottom 60 percent of a 390x844 viewport. A warning only. */
 export async function thumbReach(ctx) {
-  const e = await openEnv({ ...ctx, w: 390, h: 844 })
+  const e = await openEnv({ ...ctx, w: 390, h: 844, firstVisit: true })
   try {
     await e.go('/')
     await e.page.locator('.practice .record').waitFor()
