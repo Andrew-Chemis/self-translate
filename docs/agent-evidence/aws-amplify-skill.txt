@@ -12,8 +12,9 @@ auth settings, sign-up email, grants and row-level security, policies and Postgr
   Amplify trusts the app's own URLs, and `local run` trusts the dev server it starts.
 - Changed: docs/costs.md gained the 100 BCU-hours a month allowance, past which the backend stays
   paused until the next month.
-- Confirmed, no change: every table has grants, row-level security and policies in its migration;
-  policies use (select auth.uid()); owner columns are indexed; security definer functions set an
+- Confirmed, no change: every table a learner reads has grants, row-level security and policies in
+  its migration; the two server-only tables have row-level security and no policy, so clients get
+  nothing; policies use (select auth.uid()); owner columns are indexed; security definer functions set an
   empty search_path; email verification is required; the runtime role is least-privilege.
 - Kept, against the skill's advice: migrations go straight to production from `main`. A preview
   deploy first would need a second workflow; tests run each migration on a scratch Postgres.
