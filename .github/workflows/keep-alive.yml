@@ -1,0 +1,36 @@
+name: Keep alive
+
+# The free plan pauses a backend that has had no use for 7 days; this pings the app every 3 days.
+on:
+  schedule:
+    - cron: '17 6 */3 * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Ping /api/health
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${APP_URL}" ]; then
+            echo "Repository variable APP_URL is not set." >&2
+            exit 1
+          fi
+          # A sleeping backend wakes on the first request, so early attempts may fail.
+          # /api/health answers 503 while the backend is down.
+          for attempt in 1 2 3 4 5; do
+            if curl --fail --silent --show-error --max-time 30 "${APP_URL%/}/api/health"; then
+              echo
+              exit 0
+            fi
+            echo "Attempt ${attempt} failed." >&2
+            [ "${attempt}" -lt 5 ] && sleep $((attempt * 20))
+          done
+          echo "The app did not report healthy after 5 attempts." >&2
+          exit 1

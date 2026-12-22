@@ -1,0 +1,115 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run test
+
+      # amplifygen3 shipped in AWS CLI 2.44; the runner image may carry an older CLI. Installed
+      # before credentials exist, so the downloaded installer never runs with them.
+      # TODO: verify the installer's GPG signature (AWS publishes a .sig file and a public key);
+      # the key block is not pinned here, so the download is trusted over TLS only.
+      - name: Ensure the AWS CLI has amplifygen3
+        shell: bash
+        run: |
+          if ! aws amplifygen3 bogus 2>&1 | grep -q 'Inspect and control cloud deployments'; then
+            curl -fsSL https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip -o /tmp/awscli.zip
+            unzip -q /tmp/awscli.zip -d /tmp
+            sudo /tmp/aws/install --update
+          fi
+          aws --version
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ secrets.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'us-west-2' }}
+
+      - name: Download environment variables
+        run: aws amplifygen3 var download --env production
+
+      - name: Build (adapter packages the app into .amplify)
+        env:
+          VITE_ISSUES_URL: ${{ github.server_url }}/${{ github.repository }}/issues
+        run: pnpm run package
+
+      - name: Deploy to production
+        run: aws amplifygen3 deploy --env production --prebuilt
+
+  tag:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Tag the release
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --tags --force
+
+          if git tag --points-at HEAD | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "HEAD is already tagged; skipping."
+            exit 0
+          fi
+
+          last="$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)"
+          if [ -z "$last" ]; then
+            base="0.0.0"
+            range="HEAD"
+          else
+            base="${last#v}"
+            range="${last}..HEAD"
+          fi
+          IFS=. read -r major minor patch <<< "$base"
+
+          subjects="$(git log --format=%s "$range")"
+          bodies="$(git log --format=%B "$range")"
+
+          if grep -Eq '^[a-z]+(\([^)]*\))?!:' <<< "$subjects" || grep -q 'BREAKING CHANGE' <<< "$bodies"; then
+            major=$((major + 1)); minor=0; patch=0
+          elif grep -Eq '^feat(\([^)]*\))?:' <<< "$subjects"; then
+            minor=$((minor + 1)); patch=0
+          else
+            patch=$((patch + 1))
+          fi
+
+          next="v${major}.${minor}.${patch}"
+          echo "Tagging ${next} (previous: ${last:-none})"
+          git tag "$next"
+          git push origin "refs/tags/${next}"

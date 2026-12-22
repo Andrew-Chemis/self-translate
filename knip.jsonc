@@ -1,0 +1,15 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/prerender.tsx",
+    "src/main.tsx",
+    "server/index.ts",
+    "scripts/*.mjs",
+    "tests/**/*.{ts,mjs}",
+  ],
+  "project": ["src/**", "server/**", "shared/**", "scripts/**", "tests/**", "evals/**"],
+  // tsc reads this declaration next to stamp-sw.mjs for the typed import in tests/stampSw.test.ts.
+  "ignore": ["scripts/stamp-sw.d.mts"],
+  // verify.mjs probes for cfn-lint, a Python tool installed with pip, and skips the stage without it.
+  "ignoreBinaries": ["cfn-lint"],
+}

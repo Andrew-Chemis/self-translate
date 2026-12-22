@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0b0d12" media="(prefers-color-scheme: dark)" />
+    <title>About Self-translate: the AWS services it uses</title>
+    <meta
+      name="description"
+      content="Self-translate teaches Japanese, Spanish and Italian from your own sentences. Which AWS services it uses, what each does, and how to try it without an account."
+    />
+    <link rel="canonical" href="https://self-translate.amplify.app/about.html" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Self-translate" />
+    <meta property="og:title" content="About Self-translate: the AWS services it uses" />
+    <meta property="og:url" content="https://self-translate.amplify.app/about.html" />
+    <meta property="og:image" content="https://self-translate.amplify.app/og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #ffffff;
+        --fg: #0d1017;
+        --muted: #434a57;
+        --brand: #3730b8;
+        --brand-text: #ffffff;
+        --surface-2: #edf0f5;
+        --line: #d8dde6;
+        --control-border: #697284;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0b0d12;
+          --fg: #f2f4f8;
+          --muted: #b7becc;
+          --brand: #b0b8ff;
+          --brand-text: #0b0d12;
+          --surface-2: #171b25;
+          --line: #2a3040;
+          --control-border: #7c879b;
+        }
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font:
+          16px/1.55 system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          'Hiragino Sans',
+          'Yu Gothic UI',
+          'Noto Sans JP',
+          sans-serif;
+      }
+      main {
+        max-width: 42rem;
+        margin: 0 auto;
+        padding: 24px 20px 48px;
+      }
+      h1 {
+        font-size: 30px;
+        line-height: 1.12;
+        letter-spacing: -0.02em;
+        margin: 8px 0 16px;
+      }
+      h2 {
+        font-size: 22px;
+        line-height: 1.2;
+        letter-spacing: -0.015em;
+        margin: 40px 0 8px;
+      }
+      a {
+        color: var(--brand);
+      }
+      :focus-visible {
+        outline: 3px solid var(--brand);
+        outline-offset: 2px;
+      }
+      .skip-link {
+        position: absolute;
+        left: 8px;
+        top: -64px;
+        padding: 12px 16px;
+        border-radius: 8px;
+        background: var(--bg);
+        color: var(--fg);
+        border: 1px solid var(--control-border);
+        z-index: 10;
+      }
+      .skip-link:focus {
+        top: 8px;
+      }
+      table {
+        border-collapse: collapse;
+        width: 100%;
+      }
+      th,
+      td {
+        border-top: 1px solid var(--line);
+        padding: 10px 12px 10px 0;
+        text-align: left;
+        vertical-align: top;
+      }
+      thead th {
+        border-top: 0;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      li > a:only-child {
+        display: inline-block;
+        min-height: 44px;
+        line-height: 44px;
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <main id="main">
+      <h1>About Self-translate</h1>
+      <p>
+        Self-translate helps you learn Japanese, Spanish or Italian from the sentences you say. Say
+        or type an English sentence, then hear it back three ways: a natural translation, a literal
+        version in the target word order, and a word-by-word gloss. Slow the audio down, tap any
+        word, and build the sentence up from the last chunk. The Speak tab needs no account and no
+        microphone.
+      </p>
+      <p>
+        It works the other way round too. Choose "Try it in Japanese" (or Spanish, or Italian) on
+        Speak, say or type something in that language, and read what was heard and what it means in
+        English. Answer yes if that is the meaning: a more natural way to say it is shown when there
+        is one. Answer no, write what you meant, and see your sentence beside how to say that, with
+        the missing words marked.
+      </p>
+      <p>
+        The loop is: hear it, say it, fix the miss. The Today tab brings back what you missed, and a
+        weekly proof shows your progress. Sample audio is made once and shared with every visitor.
+        Your own sentences are not saved on a server without an account; the ones you keep from the
+        other direction stay on your device for review.
+      </p>
+      <p>
+        It runs on AWS Amplify Gen 3 (hosting, one compute function, Postgres and sign-in). Claude
+        on Amazon Bedrock translates, Amazon Polly speaks, and Amazon Transcribe turns your speech
+        into text.
+      </p>
+
+      <h2>AWS services</h2>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Service</th>
+            <th scope="col">Role</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>AWS Amplify Gen 3</td>
+            <td>
+              Hosting, one compute function for the API, Postgres with row-level security, and email
+              sign-in
+            </td>
+          </tr>
+          <tr>
+            <td>Amazon Bedrock</td>
+            <td>Claude translates each sentence and checks your Say it answer</td>
+          </tr>
+          <tr>
+            <td>Amazon Polly</td>
+            <td>
+              Neural voices (Kazuha for Japanese, Lupe for Spanish, Bianca for Italian) and word
+              timings
+            </td>
+          </tr>
+          <tr>
+            <td>Amazon Transcribe</td>
+            <td>Streaming speech to text, from your browser, for your own sentence and Say it</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <h2 id="how-checking-works">How checking works</h2>
+      <p>
+        Your voice is turned into text by Amazon Transcribe, and the app compares that text with the
+        target sentence. It shows what the speech engine heard, never a grade. A word that is marked
+        "not heard" may have been said correctly and written down differently, which is common in
+        Japanese. A recording is never kept: only the words that were heard, your scores and your
+        review dates are saved.
+      </p>
+      <p>
+        From the language you are learning, the English you see is a machine translation of what the
+        speech engine heard, or of what you typed. It does not judge how you said it: if the words
+        heard are not the ones you meant, answer no.
+      </p>
+      <p>
+        When a check misses, the app names the words not heard, then offers one next step: a drill
+        on the first sound not heard, or Build up from where you stopped. Review brings the missed
+        parts back on a schedule, and a weekly proof is a short conversation with an AI partner that
+        counts how many of your own words you used.
+      </p>
+
+      <h2>No microphone</h2>
+      <p>
+        Open <a href="/">Speak</a>, tap a sample, then switch the card to Say it and choose "Type it
+        instead". You can type, type romaji, or tap pieces to build the answer. A typed answer is
+        checked by word and saved to the same review.
+      </p>
+
+      <h2>Links</h2>
+      <ul>
+        <li><a href="/">Open the app</a></li>
+        <li><a href="/api/health">Service status (JSON)</a></li>
+        <li><a href="/api/costs">Today's usage and cost estimate (JSON)</a></li>
+        <li>
+          <a href="https://github.com/Andrew-Chemis/self-translate">Source code on GitHub</a> (MIT)
+        </li>
+        <li><a href="https://andrewchemis.dev">Andrew Chemis, who built it</a></li>
+      </ul>
+      <p class="muted">
+        Built for the AWS "Amplify Your Ideas" competition. #AWSAmplifyCompetition
+      </p>
+    </main>
+  </body>
+</html>

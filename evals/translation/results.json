@@ -1,0 +1,325 @@
+{
+  "date": "2026-12-18",
+  "url": "https://self-translate.amplify.app",
+  "lang": "ja",
+  "modelId": "us.anthropic.claude-haiku-4-5-20251001-v1:0",
+  "summary": {
+    "overall": {
+      "correct": 29,
+      "close": 1,
+      "off": 0,
+      "error": 0,
+      "total": 30,
+      "agreement": 0.9666666666666667
+    },
+    "levels": {
+      "beginner": {
+        "correct": 10,
+        "close": 0,
+        "off": 0,
+        "error": 0,
+        "total": 10,
+        "agreement": 1.0
+      },
+      "everyday": {
+        "correct": 9,
+        "close": 1,
+        "off": 0,
+        "error": 0,
+        "total": 10,
+        "agreement": 0.9
+      },
+      "challenge": {
+        "correct": 10,
+        "close": 0,
+        "off": 0,
+        "error": 0,
+        "total": 10,
+        "agreement": 1.0
+      }
+    },
+    "failures": [
+      {
+        "id": "e03",
+        "level": "everyday",
+        "english": "Is this seat taken, or can I sit here?",
+        "natural": "ここ、座ってもいいですか？",
+        "verdict": "close",
+        "back_translation": "May I sit here?",
+        "note": "You omitted 'is this seat taken' but asked permission to sit, which conveys most of the meaning."
+      }
+    ]
+  },
+  "rows": [
+    {
+      "id": "b01",
+      "level": "beginner",
+      "english": "I need a glass of water.",
+      "natural": "水のコップが必要です。",
+      "verdict": "correct",
+      "back_translation": "I need a glass of water.",
+      "note": "Perfect! This is a natural and correct way to express needing a glass of water in Japanese."
+    },
+    {
+      "id": "b02",
+      "level": "beginner",
+      "english": "The train is late today.",
+      "natural": "今日は電車が遅れています。",
+      "verdict": "correct",
+      "back_translation": "The train is late today.",
+      "note": "Perfect! You correctly expressed the sentence using the present progressive form 遅れています."
+    },
+    {
+      "id": "b03",
+      "level": "beginner",
+      "english": "My brother works at a bank.",
+      "natural": "兄は銀行で働いています。",
+      "verdict": "correct",
+      "back_translation": "My older brother works at a bank.",
+      "note": "Perfect! 兄 specifically means older brother, which is a natural and correct way to express this sentence."
+    },
+    {
+      "id": "b04",
+      "level": "beginner",
+      "english": "Where can I buy a ticket?",
+      "natural": "チケットはどこで買えますか？",
+      "verdict": "correct",
+      "back_translation": "Where can I buy a ticket?",
+      "note": "Perfect! This is a natural and polite way to ask where to buy tickets in Japanese."
+    },
+    {
+      "id": "b05",
+      "level": "beginner",
+      "english": "It is very hot outside.",
+      "natural": "外はとても暑いです。",
+      "verdict": "correct",
+      "back_translation": "It is very hot outside.",
+      "note": "Perfect! You correctly expressed the sentence with natural Japanese structure."
+    },
+    {
+      "id": "b06",
+      "level": "beginner",
+      "english": "I forgot my umbrella.",
+      "natural": "傘を忘れました。",
+      "verdict": "correct",
+      "back_translation": "I forgot my umbrella.",
+      "note": "Perfect! 傘を忘れました clearly expresses forgetting an umbrella in natural Japanese."
+    },
+    {
+      "id": "b07",
+      "level": "beginner",
+      "english": "She likes to read before bed.",
+      "natural": "彼女は寝る前に読むのが好きです。",
+      "verdict": "correct",
+      "back_translation": "She likes to read before bed.",
+      "note": "Perfect! You expressed the meaning clearly with natural Japanese structure."
+    },
+    {
+      "id": "b08",
+      "level": "beginner",
+      "english": "Please close the door.",
+      "natural": "ドアを閉じてください。",
+      "verdict": "correct",
+      "back_translation": "Please close the door.",
+      "note": "Perfect! This is the standard polite form for requesting someone to close the door."
+    },
+    {
+      "id": "b09",
+      "level": "beginner",
+      "english": "We have two children.",
+      "natural": "私たちには2人の子どもがいます。",
+      "verdict": "correct",
+      "back_translation": "We have two children.",
+      "note": "Perfect! This is a natural and grammatically correct way to express having two children."
+    },
+    {
+      "id": "b10",
+      "level": "beginner",
+      "english": "The coffee is too cold.",
+      "natural": "コーヒーが冷たすぎます。",
+      "verdict": "correct",
+      "back_translation": "The coffee is too cold.",
+      "note": "Perfect! You correctly conveyed the meaning using 冷たい (cold) with the suffix すぎます (too much/excessively)."
+    },
+    {
+      "id": "e01",
+      "level": "everyday",
+      "english": "Could you recommend a good place to eat near here?",
+      "natural": "この近くでいい食べ物屋を勧めてもらえますか。",
+      "verdict": "correct",
+      "back_translation": "Could you recommend a good restaurant near here?",
+      "note": "Good use of polite request form. 食べ物屋 (eating place) works naturally for restaurant context."
+    },
+    {
+      "id": "e02",
+      "level": "everyday",
+      "english": "I have a reservation under the name Smith.",
+      "natural": "スミスという名前で予約をしています。",
+      "verdict": "correct",
+      "back_translation": "I have a reservation under the name Smith.",
+      "note": "Perfect! This naturally conveys the reservation under the name Smith."
+    },
+    {
+      "id": "e03",
+      "level": "everyday",
+      "english": "Is this seat taken, or can I sit here?",
+      "natural": "ここ、座ってもいいですか？",
+      "verdict": "close",
+      "back_translation": "May I sit here?",
+      "note": "You omitted 'is this seat taken' but asked permission to sit, which conveys most of the meaning."
+    },
+    {
+      "id": "e04",
+      "level": "everyday",
+      "english": "I would like to return this shirt because it is too small.",
+      "natural": "このシャツを返品したいのですが、サイズが小さすぎるからです。",
+      "verdict": "correct",
+      "back_translation": "I would like to return this shirt because the size is too small.",
+      "note": "Perfect! You expressed the reason clearly with 小さすぎる (too small) and 返品したい (want to return)."
+    },
+    {
+      "id": "e05",
+      "level": "everyday",
+      "english": "How long does it take to get to the airport from here?",
+      "natural": "ここから空港までどのくらい時間がかかりますか？",
+      "verdict": "correct",
+      "back_translation": "How long does it take from here to the airport?",
+      "note": "Perfect! You expressed the same meaning clearly using natural Japanese word order."
+    },
+    {
+      "id": "e06",
+      "level": "everyday",
+      "english": "My phone battery died, so I could not call you.",
+      "natural": "携帯のバッテリーが死んだので、あなたに電話できませんでした。",
+      "verdict": "correct",
+      "back_translation": "My phone battery died, so I couldn't call you.",
+      "note": "Perfect! The meaning is accurately conveyed with natural Japanese phrasing."
+    },
+    {
+      "id": "e07",
+      "level": "everyday",
+      "english": "Can you tell me which platform the train to the city leaves from?",
+      "natural": "市内行きの電車はどのプラットフォームから出発しますか？",
+      "verdict": "correct",
+      "back_translation": "Which platform does the train going to the city depart from?",
+      "note": "Perfect! You've conveyed the meaning clearly with natural, polite Japanese phrasing."
+    },
+    {
+      "id": "e08",
+      "level": "everyday",
+      "english": "I am allergic to peanuts, so please check the ingredients.",
+      "natural": "私は落花生アレルギーなので、成分を確認してください。",
+      "verdict": "correct",
+      "back_translation": "I am allergic to peanuts, so please check the ingredients.",
+      "note": "Perfect! You conveyed the allergy warning and request clearly and politely."
+    },
+    {
+      "id": "e09",
+      "level": "everyday",
+      "english": "We are looking for a hotel that allows dogs.",
+      "natural": "犬を連れて行ける ホテルを探しています。",
+      "verdict": "correct",
+      "back_translation": "We are looking for a hotel where you can bring dogs.",
+      "note": "Perfect! 連れて行ける (bring along) effectively conveys the same meaning as 'allows dogs.'"
+    },
+    {
+      "id": "e10",
+      "level": "everyday",
+      "english": "Excuse me, I think you gave me the wrong change.",
+      "natural": "申し訳ございませんが、お釣りが違っているのではないかと思うのですが。",
+      "verdict": "correct",
+      "back_translation": "Excuse me, but I think the change might be incorrect.",
+      "note": "Good polite phrasing. Your version is slightly more formal but conveys the meaning perfectly."
+    },
+    {
+      "id": "c01",
+      "level": "challenge",
+      "english": "If the weather is nice tomorrow, we are going to walk along the river and have a picnic.",
+      "natural": "明日天気がいいなら、川沿いを歩いてピクニックをします。",
+      "verdict": "correct",
+      "back_translation": "If the weather is nice tomorrow, we'll walk along the river and have a picnic.",
+      "note": "Perfect! You conveyed the conditional and future plan naturally. Well done."
+    },
+    {
+      "id": "c02",
+      "level": "challenge",
+      "english": "I wish I had studied harder when I was younger, because learning a language now takes much more effort.",
+      "natural": "若い時にもっと一生懸命勉強しておけばよかったと思います。なぜなら、今は言語を学ぶのに非常に多くの努力が必要だからです。",
+      "verdict": "correct",
+      "back_translation": "I wish I had studied harder when I was younger. That's because learning a language now requires a great deal of effort.",
+      "note": "Excellent use of conditional past tense and causal explanation. Natural and complete expression."
+    },
+    {
+      "id": "c03",
+      "level": "challenge",
+      "english": "Although the meeting was supposed to end at noon, it ran late, so I missed my lunch.",
+      "natural": "会議は正午に終わることになっていたのに、遅くまで続いたので、昼食を逃してしまいました。",
+      "verdict": "correct",
+      "back_translation": "Although the meeting was supposed to end at noon, it ran late and continued, so I missed my lunch.",
+      "note": "Excellent. 「ことになっていた」and「逃してしまった」convey the intended meaning perfectly."
+    },
+    {
+      "id": "c04",
+      "level": "challenge",
+      "english": "She told me that she would call as soon as she arrived, but I have not heard from her yet.",
+      "natural": "彼女は到着したらすぐに電話をくれると私に言いましたが、まだ彼女から連絡がありません。",
+      "verdict": "correct",
+      "back_translation": "She told me that she would call me as soon as she arrived, but I haven't heard from her yet.",
+      "note": "Perfect. 「電話をくれる」and「連絡がない」convey the meaning naturally."
+    },
+    {
+      "id": "c05",
+      "level": "challenge",
+      "english": "The restaurant that my friend recommended turned out to be closed for renovations this month.",
+      "natural": "友人が勧めたレストランが、今月改装のため休業していることが判明した。",
+      "verdict": "correct",
+      "back_translation": "It turned out that the restaurant my friend recommended was closed this month for renovations.",
+      "note": "Perfect! You conveyed the full meaning with natural, formal Japanese structure."
+    },
+    {
+      "id": "c06",
+      "level": "challenge",
+      "english": "Had I known the road was closed, I would have taken the highway instead.",
+      "natural": "もし道が閉鎖されていることを知っていたら、代わりに高速道路を使っていたでしょう。",
+      "verdict": "correct",
+      "back_translation": "If I had known the road was closed, I would have used the highway instead.",
+      "note": "Perfect conditional sentence. The meaning matches the English exactly."
+    },
+    {
+      "id": "c07",
+      "level": "challenge",
+      "english": "It is not that I dislike spicy food, but I cannot eat very much of it at once.",
+      "natural": "辛い食べ物が嫌いなわけではないのですが、一度にたくさん食べることができません。",
+      "verdict": "correct",
+      "back_translation": "It's not that I dislike spicy food, but I can't eat a lot of it at once.",
+      "note": "Perfect! Your sentence accurately conveys the original meaning with natural Japanese phrasing."
+    },
+    {
+      "id": "c08",
+      "level": "challenge",
+      "english": "By the time we got to the station, the last train had already left.",
+      "natural": "駅に着いた時には、最後の電車はもう出発していました。",
+      "verdict": "correct",
+      "back_translation": "By the time we arrived at the station, the last train had already departed.",
+      "note": "Perfect. Your sentence correctly conveys the meaning with appropriate past perfect tense."
+    },
+    {
+      "id": "c09",
+      "level": "challenge",
+      "english": "Would you mind telling me whether this museum offers a discount for students and seniors?",
+      "natural": "このミュージアムは学生とシニアに割引があるかどうか、教えてもらえますか。",
+      "verdict": "correct",
+      "back_translation": "Does this museum offer discounts for students and seniors? Could you tell me?",
+      "note": "Good job! You conveyed the meaning clearly with natural phrasing."
+    },
+    {
+      "id": "c10",
+      "level": "challenge",
+      "english": "He apologized for the misunderstanding and promised that it would not happen again.",
+      "natural": "彼は誤解について謝罪し、それが二度と起こらないことを約束した。",
+      "verdict": "correct",
+      "back_translation": "He apologized for the misunderstanding and promised that it would not happen again.",
+      "note": "Perfect! Your sentence accurately conveys the entire meaning with natural Japanese phrasing."
+    }
+  ]
+}

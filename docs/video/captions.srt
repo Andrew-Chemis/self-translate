@@ -1,0 +1,151 @@
+1
+00:00:00,000 --> 00:00:05,758
+This is Self-translate, my entry for the
+AWS Amplify Your Ideas competition.
+
+2
+00:00:05,758 --> 00:00:10,000
+It teaches Japanese from the sentences you
+actually say.
+
+3
+00:00:10,000 --> 00:00:13,969
+Try it needs no account and no microphone.
+
+4
+00:00:13,969 --> 00:00:21,528
+There are thirty-two sample phrases in
+three levels, and Shuffle deals three new
+
+5
+00:00:21,528 --> 00:00:22,000
+ones.
+
+6
+00:00:22,000 --> 00:00:25,200
+Every translation comes three ways:
+
+7
+00:00:25,200 --> 00:00:32,514
+natural Japanese, a literal version that
+keeps the Japanese word order, and word
+
+8
+00:00:32,514 --> 00:00:38,000
+by word. One toggle switches between
+kanji, kana and romaji.
+
+9
+00:00:38,000 --> 00:00:40,676
+Slow plays it at seventy percent.
+
+10
+00:00:40,676 --> 00:00:46,919
+Tap any word and you hear just that word,
+because Amazon Polly's speech marks
+
+11
+00:00:46,919 --> 00:00:50,000
+say where each word sits in the audio.
+
+12
+00:00:50,000 --> 00:00:54,085
+Build up is the part I use most.
+
+13
+00:00:54,085 --> 00:01:04,170
+It plays the last chunk and waits for me
+to repeat it, then the last two, until
+
+14
+00:01:04,170 --> 00:01:08,000
+I'm saying the whole sentence.
+
+15
+00:01:08,000 --> 00:01:12,770
+Say it flips the card: I only see the
+English.
+
+16
+00:01:12,770 --> 00:01:20,859
+I can type my answer, and Claude on Amazon
+Bedrock checks whether it means the
+
+17
+00:01:20,859 --> 00:01:22,000
+same thing.
+
+18
+00:01:22,000 --> 00:01:29,054
+Or I say it. Amazon Transcribe streams
+back what it heard;
+
+19
+00:01:29,054 --> 00:01:33,676
+green words matched, red words didn't.
+
+20
+00:01:33,676 --> 00:01:40,000
+It checks what the engine understood, not
+my accent.
+
+21
+00:01:40,000 --> 00:01:47,662
+Now my own sentence. "Sorry I'm late, the
+bus didn't come."
+
+22
+00:01:47,662 --> 00:01:57,403
+The transcript appears as I talk, I can
+fix a word, and a moment later it's
+
+23
+00:01:57,403 --> 00:02:00,000
+Japanese with audio.
+
+24
+00:02:00,000 --> 00:02:07,821
+Signed in, every sentence saves privately,
+up to three hundred.
+
+25
+00:02:07,821 --> 00:02:15,145
+Review brings them back on Say it. Again
+means ten minutes;
+
+26
+00:02:15,145 --> 00:02:18,000
+Got it doubles the gap.
+
+27
+00:02:18,000 --> 00:02:21,058
+It runs on Amplify Gen 3's free plan:
+
+28
+00:02:21,058 --> 00:02:27,174
+hosting, one function, Postgres and sign-
+in, and the browser streams audio
+
+29
+00:02:27,174 --> 00:02:29,074
+straight to Transcribe.
+
+30
+00:02:29,074 --> 00:02:33,785
+The Costs page shows today's use against
+hard daily caps.
+
+31
+00:02:33,785 --> 00:02:38,000
+A sentence costs under a cent, by my
+estimate.
+
+32
+00:02:38,000 --> 00:02:44,971
+Try it with no account at self-translate
+dot amplify dot app.
+
+33
+00:02:44,971 --> 00:02:50,000
+The code is on GitHub under the MIT
+license.

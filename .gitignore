@@ -1,0 +1,14 @@
+node_modules/
+dist/
+build/
+.amplify/
+.env
+.env.*
+.secrets/
+*.log
+.DS_Store
+
+/amplify.local.json
+tests/visual/out/
+
+/grade-out/
