@@ -2,7 +2,7 @@
 
 The first backend was built before the `aws-amplify` skill was installed. On 2026-12-22 its schema, account deletion and Data API calls were rebuilt with the skill loaded. This page compares the two.
 
-Both versions ran on the real local stack (`aws amplifygen3 local run`: Postgres 17, sign-in, the Data API and a mail catcher in Docker) with accounts that signed up, opened the emailed link and signed in. "Before" is commit 276a0fa. Nothing here was measured in production.
+Both versions ran on the real local stack (`aws amplifygen3 local run`: Postgres 17, sign-in, the Data API and a mail catcher in Docker) with accounts that signed up, opened the emailed link and signed in. "Before" is commit 276a0fa. The new version then ran on the app's deployed preview, over the old one. Nothing here was measured in production.
 
 ## What changed
 
@@ -30,7 +30,7 @@ The 16 older migrations are still in the folder, because an applied migration is
 - **It documents deleting a user from the server.** `createServerAdmin` replaced a hand-written request whose shape had been guessed.
 - **It says a full free-plan database pauses the backend.** Only saved sentences had a limit. Five tables have one now, and the sixth is bounded by the length of a sentence.
 - **It asks for an index on every foreign key.** One was missing. The linter it names found that one, and one more in the first draft of the rebuild.
-- **It says to check a preview before production,** because a site rollback does not roll back the database. `deploy.yml` deploys each build to preview, runs `scripts/check-preview.mjs` there, and goes on to production only if it passes. On the local stack the check passed, and it stopped when saving was broken on purpose. It has not run on the deployed preview yet.
+- **It says to check a preview before production,** because a site rollback does not roll back the database. `deploy.yml` deploys each build to preview, runs `scripts/check-preview.mjs` there, and goes on to production only if it passes. It passes on the deployed preview, and on the local stack it stopped when saving was broken on purpose.
 
 ## What it did not improve
 
@@ -38,6 +38,17 @@ The 16 older migrations are still in the folder, because an applied migration is
 - It did not find the catalog leak. An earlier review did, before the skill was installed.
 - It warns that a resent verification link can end on the backend's own page. That did not happen here.
 - No speed difference was measured, so none is claimed.
+
+## Trial on the deployed preview
+
+On 2026-12-22 commit 8e54be6, the live version, was deployed to preview, and two test learners saved data through it. Commit 4f007f8 was then deployed over it.
+
+|                    | Live version | Rebuilt version |
+| ------------------ | ------------ | --------------- |
+| Migrations applied | 16 in 25 s   | 1 in 24 s       |
+| Deployment         | 40 s         | 34 s            |
+
+Every phrase, phrase part, learner part, attempt, session and proof of both learners read back identical. `scripts/check-preview.mjs` passed all 10 checks, including account deletion with the deployed role. The test rows held placeholder audio, and sign-up email, translation and speech were not part of the trial.
 
 ## Checked after the rebuild
 

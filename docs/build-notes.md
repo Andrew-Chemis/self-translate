@@ -410,3 +410,6 @@ Append-only. Facts only. Dates are 2026-12-16 unless stated.
 - `deploy.yml` deploys the build to preview, runs `scripts/check-preview.mjs`, then deploys production. The free plan allows 2 environments an app and 10 branches, and a database sleeps after 5 minutes without traffic (Amplify pricing page, read 2026-12-22), so each check costs roughly 0.1 of the 100 BCU-hours: an estimate from 0.5 BCU for about 10 minutes.
 - Preview is a public address with its own counters, so `loadConfig` lowers the default caps to 20 outside production.
 - Unverified: the first run on the deployed preview, including whether its runtime role can delete an account.
+- Later the same day: both versions were deployed to preview from the owner's machine, 8e54be6 and then 4f007f8 over it. Two test learners' rows came through identical and the preview check passed, account deletion included. That settles the unverified line above for preview; production is still unverified.
+- `db dump` leaves the sign-in accounts out. The rebuild's migration does not touch them.
+- A deploy from a machine without the backend image prints `Security lint NOT run`. Run `aws amplifygen3 db lint --env <env>` for it.
