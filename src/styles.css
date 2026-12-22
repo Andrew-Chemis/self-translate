@@ -204,6 +204,16 @@ h3,
 .btn.wide {
   width: 100%;
 }
+.btn.google {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.or {
+  margin: 12px 0;
+  text-align: center;
+}
 .btn,
 .nav {
   white-space: nowrap;

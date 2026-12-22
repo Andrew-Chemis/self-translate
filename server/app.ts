@@ -8,7 +8,7 @@ import { charge, throwCap, withQuota } from './quota.ts'
 import { clientIp, createDailyIpCap, createIpLimiter } from './rateLimit.ts'
 import { langFrom, readBody, str } from './request.ts'
 import { registerExamples } from './routes/examples.ts'
-import type { Accounts } from './services/account.ts'
+import { sessionIdOf, type Accounts } from './services/account.ts'
 import type { BackendStatus, ExampleStore, UserDbFactory, UserSession } from './services/db.ts'
 import {
   DEFAULT_TRANSCRIBE_LANGUAGE,
@@ -251,15 +251,24 @@ export function createApp(deps: AppDeps): Hono {
     return c.json(body)
   })
 
-  // The password is checked again, so an unlocked phone is not enough to delete an account.
+  // A password or a sign-in from the last few minutes, so an unlocked phone is not enough to delete
+  // an account.
   app.post('/api/account/delete', async (c) => {
     const body = await readBody(c)
     const { session } = await identify(c)
     if (!session) throw new ApiError('unauthorized', 401, 'Sign in to delete your account.')
     const password = typeof body.password === 'string' ? body.password : ''
-    if (!password) throw new ApiError('bad_request', 400, 'Enter your password.')
-    if (!(await deps.accounts.delete(session.userId, password))) {
-      throw new ApiError('bad_request', 400, 'That password is not right.')
+    const proof = password
+      ? { password }
+      : { sessionId: sessionIdOf(bearer(c.req.header('authorization')) ?? '') }
+    if (!(await deps.accounts.delete(session.userId, proof))) {
+      throw new ApiError(
+        'bad_request',
+        400,
+        password
+          ? 'That password is not right.'
+          : 'Sign in again, then delete your account within 5 minutes.',
+      )
     }
     c.header('Cache-Control', 'no-store')
     return c.json({ deleted: true })

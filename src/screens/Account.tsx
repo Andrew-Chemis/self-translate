@@ -4,10 +4,12 @@ import {
   MIN_PASSWORD_LENGTH,
   authErrorMessage,
   changePassword,
+  hasPassword,
   type AuthError,
 } from '../lib/account.ts'
 import { deleteAccount, getUsage } from '../lib/api.ts'
 import { errorMessage } from '../lib/errors.ts'
+import { GoogleButton } from '../components/GoogleButton.tsx'
 import { Notice } from '../components/Notice.tsx'
 
 function ChangePassword() {
@@ -72,18 +74,31 @@ function ChangePassword() {
   )
 }
 
-function DeleteAccount({ onDeleted }: { onDeleted: () => void }) {
-  const [confirming, setConfirming] = useState(false)
+function DeleteAccount({
+  email,
+  withPassword,
+  signedInAgain,
+  onDeleted,
+}: {
+  email: string
+  /** False for a learner who only uses Google: signing in again takes the password's place. */
+  withPassword: boolean
+  /** The learner has just come back from signing in again to delete the account. */
+  signedInAgain: boolean
+  onDeleted: () => void
+}) {
+  const [confirming, setConfirming] = useState(signedInAgain)
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const ready = withPassword || signedInAgain
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     setBusy(true)
     setError('')
     try {
-      await deleteAccount(password)
+      await deleteAccount(withPassword ? password : undefined)
       onDeleted()
     } catch (err) {
       setError(errorMessage(err))
@@ -95,6 +110,11 @@ function DeleteAccount({ onDeleted }: { onDeleted: () => void }) {
     setPassword('')
     setError('')
   }
+  const keep = (
+    <button className="btn" type="button" disabled={busy} onClick={cancel}>
+      Keep my account
+    </button>
+  )
 
   return (
     <section className="card">
@@ -103,31 +123,43 @@ function DeleteAccount({ onDeleted }: { onDeleted: () => void }) {
         This deletes your account and every saved sentence, with its audio, right away. It cannot be
         undone.
       </p>
-      {confirming ? (
+      {!confirming && (
+        <button className="btn danger" onClick={() => setConfirming(true)}>
+          Delete account
+        </button>
+      )}
+      {confirming && !ready && (
+        <>
+          <p>To check it is you, sign in with Google again. You confirm after that.</p>
+          <GoogleButton path="/?delete=1" />
+          <div className="row">{keep}</div>
+        </>
+      )}
+      {confirming && ready && (
         <form onSubmit={(e) => void submit(e)}>
-          <label className="field">
-            <span>Your password</span>
-            <input
-              type="password"
-              autoComplete="current-password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </label>
+          {withPassword ? (
+            <label className="field">
+              <span>Your password</span>
+              <input
+                type="password"
+                autoComplete="current-password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </label>
+          ) : (
+            <p>
+              Delete the account for <strong>{email}</strong>?
+            </p>
+          )}
           <div className="row">
             <button className="btn danger" type="submit" disabled={busy}>
               {busy ? 'Please wait' : 'Delete it for good'}
             </button>
-            <button className="btn" type="button" disabled={busy} onClick={cancel}>
-              Keep my account
-            </button>
+            {keep}
           </div>
         </form>
-      ) : (
-        <button className="btn danger" onClick={() => setConfirming(true)}>
-          Delete account
-        </button>
       )}
       {error && (
         <p role="alert" className="error">
@@ -140,19 +172,26 @@ function DeleteAccount({ onDeleted }: { onDeleted: () => void }) {
 
 export function Account({
   email,
+  signedInAgain,
   onSignOut,
   onOpenPrivacy,
 }: {
   email: string
+  signedInAgain: boolean
   onSignOut: () => void
   onOpenPrivacy: () => void
 }) {
   const [usage, setUsage] = useState<UsageSummary | null>(null)
+  // Null until the backend says how this learner signs in.
+  const [withPassword, setWithPassword] = useState<boolean | null>(null)
 
   useEffect(() => {
     getUsage()
       .then(setUsage)
       .catch(() => setUsage(null))
+    hasPassword()
+      .then(setWithPassword)
+      .catch(() => setWithPassword(true))
   }, [])
 
   return (
@@ -177,8 +216,15 @@ export function Account({
           </button>
         </div>
       </section>
-      <ChangePassword />
-      <DeleteAccount onDeleted={onSignOut} />
+      {withPassword && <ChangePassword />}
+      {withPassword !== null && (
+        <DeleteAccount
+          email={email}
+          withPassword={withPassword}
+          signedInAgain={signedInAgain}
+          onDeleted={onSignOut}
+        />
+      )}
     </>
   )
 }

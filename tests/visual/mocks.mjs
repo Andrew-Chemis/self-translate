@@ -425,6 +425,14 @@ export async function makeEnv({
     if (a === 'request-password-reset' || a === 'forget-password')
       return json(r, { status: true, message: 'ok' })
     if (a === 'reset-password') return json(r, { status: true })
+    if (a === 'list-accounts')
+      return json(r, [{ id: 'acc-1', providerId: state.googleOnly ? 'google' : 'credential' }])
+    if (a === 'sign-in/social') {
+      if (state.authError) return json(r, state.authError, 404)
+      // Stands in for Google: the learner comes straight back, signed in.
+      state.signedIn = true
+      return json(r, { url: r.request().postDataJSON().callbackURL, redirect: true })
+    }
     if (a === 'change-password') return json(r, { token: null, user: USER })
     state.unhandled.push(`${method} ${p}`)
     return json(r, { message: 'not mocked' }, 404)

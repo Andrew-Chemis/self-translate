@@ -6,6 +6,7 @@ import {
   type AuthError,
 } from '../lib/account.ts'
 import { backend } from '../lib/backend.ts'
+import { GoogleButton } from '../components/GoogleButton.tsx'
 import { Notice } from '../components/Notice.tsx'
 
 export type AuthMode = 'sign-in' | 'sign-up' | 'forgot'
@@ -101,6 +102,12 @@ export function Auth({
     <section className="card">
       <h2>{COPY[mode].title}</h2>
       <p className="muted">{COPY[mode].intro}</p>
+      {mode !== 'forgot' && (
+        <>
+          <GoogleButton onLeave={onSignedUp} />
+          <p className="or muted">or use your email</p>
+        </>
+      )}
       <form onSubmit={(e) => void submit(e)}>
         <label className="field">
           <span>Email</span>

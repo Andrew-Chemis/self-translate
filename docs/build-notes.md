@@ -410,3 +410,11 @@ Append-only. Facts only. Dates are 2026-12-16 unless stated.
 - `deploy.yml` deploys the build to preview, runs `scripts/check-preview.mjs`, then deploys production. The free plan allows 2 environments an app and 10 branches, and a database sleeps after 5 minutes without traffic (Amplify pricing page, read 2026-12-22), so each check costs roughly 0.1 of the 100 BCU-hours: an estimate from 0.5 BCU for about 10 minutes.
 - Preview is a public address with its own counters, so `loadConfig` lowers the default caps to 20 outside production.
 - Unverified: the first run on the deployed preview, including whether its runtime role can delete an account.
+
+## Google sign-in (2026-12-22)
+
+- `Continue with Google` on the sign-in and sign-up screens calls `auth.signIn.social`. The backend links it to an existing account only when both sides have a verified email (read in the local image's auth server); the learner then has both ways in.
+- An account that only uses Google has no password, so Delete account asks for a new Google sign-in. `POST /api/account/delete` without a password accepts only the session named by the token's `sid`, started in the last 5 minutes (`FRESH_SIGN_IN_MS`). Choosing another Google account there signs in to that one, so the last step names the address.
+- Someone who cancels at Google ends on the backend's own "Sign-in failed" page. The backend takes an `errorCallbackURL`, but `signIn.social` in `@aws-amplifygen3/auth-js` 1.0.0 does not send one.
+- Checked on the local stack: the sign-in address names Google and the right callback, and an account is deleted without a password after a new sign-in but not after an old one.
+- Unverified: a real Google sign-in, which needs a deployed backend and a client ID.
