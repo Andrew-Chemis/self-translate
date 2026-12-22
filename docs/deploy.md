@@ -66,6 +66,8 @@ scripts/first-deploy.sh --profile <aws-profile> --repo <github-org>/<github-repo
    aws cloudformation deploy --stack-name self-translate-bootstrap \
      --template-file infra/bootstrap.yaml --capabilities CAPABILITY_NAMED_IAM \
      --parameter-overrides GitHubOrg=<org> GitHubRepo=<repo> AppName=self-translate \
+       GitHubOwnerId=$(gh api repos/<org>/<repo> --jq .owner.id) \
+       GitHubRepoId=$(gh api repos/<org>/<repo> --jq .id) \
        CreateOidcProvider=true   # false plus ExistingOidcProviderArn=<arn> if the account has one
    aws cloudformation describe-stacks --stack-name self-translate-bootstrap --query 'Stacks[0].Outputs'
    ```
