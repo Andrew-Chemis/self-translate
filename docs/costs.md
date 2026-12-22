@@ -56,15 +56,16 @@ Both allowances below are unverified: they were not read from an AWS page in the
 
 ## Free-plan limits
 
-Each line names where the limit was read. Every line is marked unverified: no limit was checked against the current AWS page in the build sessions.
+Each line names where the limit was read. The Amplify limits were read from the [Amplify pricing page](https://aws.amazon.com/amplify/pricing/) on 2026-12-22. The others were not checked against the current AWS page and are marked unverified.
 
-| Service                      | Limit                                                                 | Source                                         | Status     |
-| ---------------------------- | --------------------------------------------------------------------- | ---------------------------------------------- | ---------- |
-| AWS Amplify, Basic plan      | $0 a month; the backend pauses past its allowances instead of billing | Amplify pricing page, as quoted in the article | unverified |
-| AWS Amplify, compute         | 5 vCPU-hours a month, shared by the function and builds               | Amplify pricing page, as quoted in the article | unverified |
-| AWS Amplify, database        | 1 GiB branch limit                                                    | Amplify pricing page, as quoted in the article | unverified |
-| Amazon Polly, neural voices  | 1,000,000 characters a month free for 12 months                       | Polly pricing page                             | unverified |
-| Amazon Transcribe, streaming | 60 minutes a month free for 12 months                                 | Transcribe pricing page                        | unverified |
-| Amazon Bedrock, Claude       | No free tier; billed per token                                        | Bedrock pricing page                           | unverified |
+| Service                      | Limit                                                                                    | Source                  | Status     |
+| ---------------------------- | ---------------------------------------------------------------------------------------- | ----------------------- | ---------- |
+| AWS Amplify, Basic plan      | $0 a month; the backend pauses past its allowances instead of billing                    | Amplify pricing page    | verified   |
+| AWS Amplify, compute         | 5 vCPU-hours a month, shared by the function and builds                                  | Amplify pricing page    | verified   |
+| AWS Amplify, backend compute | 100 BCU-hours a month per backend; past it the backend stays paused until the next month | Amplify pricing page    | verified   |
+| AWS Amplify, database        | 1 GB per backend; the backend pauses past it                                             | Amplify pricing page    | verified   |
+| Amazon Polly, neural voices  | 1,000,000 characters a month free for 12 months                                          | Polly pricing page      | unverified |
+| Amazon Transcribe, streaming | 60 minutes a month free for 12 months                                                    | Transcribe pricing page | unverified |
+| Amazon Bedrock, Claude       | No free tier; billed per token                                                           | Bedrock pricing page    | unverified |
 
 Where the headroom table above shows a projected month past a free allowance, the overage is billed at the per-use prices in `server/costs.ts`, and the daily caps in `server/config.ts` bound it.

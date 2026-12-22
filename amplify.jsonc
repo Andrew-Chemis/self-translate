@@ -14,9 +14,8 @@
         "requireEmailVerification": true
       },
       "emailVerification": { "sendOnSignUp": true, "sendOnSignIn": true },
-      "user": { "deleteUser": { "enabled": true } },
-      // The environment's own URL and its custom domains are trusted by default; this adds local dev.
-      "trustedOrigins": ["http://localhost:5173"]
+      // No trustedOrigins: Amplify trusts the app's own URLs, and `local run` the dev server it starts.
+      "user": { "deleteUser": { "enabled": true } }
     }
   }
 }

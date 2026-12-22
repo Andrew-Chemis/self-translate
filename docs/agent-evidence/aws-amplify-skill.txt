@@ -1,0 +1,19 @@
+$ cd ~ && aws agent-toolkit add-skill --skill-name aws-amplify
+  Installed aws-amplify (v3) to Claude Code — ~/.claude/skills.
+
+Note: The two lines above are the unedited command and output, run on the owner's machine on
+2026-12-22 at 07:17 UTC with aws-cli 2.44.2. The app was first deployed before that date, so the
+skill did not write the first version. What it was used for is listed below, by date.
+
+Note: 2026-12-22, review of the app against the skill's references (Claude Code session).
+Read: SKILL.md and the references on amplify.jsonc, routes, CI/CD deploys, environments, variables,
+auth settings, sign-up email, grants and row-level security, policies and Postgres practice.
+- Changed: amplify.jsonc trusted http://localhost:5173 in production sign-in. The list is removed;
+  Amplify trusts the app's own URLs, and `local run` trusts the dev server it starts.
+- Changed: docs/costs.md gained the 100 BCU-hours a month allowance, past which the backend stays
+  paused until the next month.
+- Confirmed, no change: every table has grants, row-level security and policies in its migration;
+  policies use (select auth.uid()); owner columns are indexed; security definer functions set an
+  empty search_path; email verification is required; the runtime role is least-privilege.
+- Kept, against the skill's advice: migrations go straight to production from `main`. A preview
+  deploy first would need a second workflow; tests run each migration on a scratch Postgres.
