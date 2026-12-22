@@ -7,7 +7,7 @@ import { PrefsProvider } from './lib/prefs.tsx'
 import { TodayLinkProvider } from './lib/nav.tsx'
 import { Notice } from './components/Notice.tsx'
 import { backend, initBackend } from './lib/backend.ts'
-import { isResetLink } from './lib/account.ts'
+import { isDeleteLink, isResetLink } from './lib/account.ts'
 import { loadEnum, saveItem } from './lib/storage.ts'
 import { STARTED_KEY, hasLocalLearning, isNewVisitor } from './lib/visitor.ts'
 import type { DueCount } from './lib/dueCount.ts'
@@ -296,6 +296,7 @@ export function App() {
   }, [])
   const [authMode, setAuthMode] = useState<AuthMode>('sign-in')
   const [resetting, setResetting] = useState(() => isResetLink(window.location.search))
+  const [deleting] = useState(() => isDeleteLink(window.location.search))
   const [infoFrom, setInfoFrom] = useState<Tab>('speak')
   useTabBack(tab, infoFrom, navigate)
   const [due, setDue] = useState<DueCount | null>(null)
@@ -308,12 +309,15 @@ export function App() {
     if (data?.session) {
       setSession({ status: 'in', email: email ?? '' })
       markStarted()
-      if (!navigated.current) setTab('speak')
+      if (isDeleteLink(window.location.search)) {
+        window.history.replaceState(null, '', '/')
+        navigate('account')
+      } else if (!navigated.current) setTab('speak')
     } else {
       setSession({ status: 'out' })
       setDue(null)
     }
-  }, [markStarted])
+  }, [markStarted, navigate])
 
   const boot = useCallback(() => {
     initBackend()
@@ -466,6 +470,7 @@ export function App() {
                   (signedIn ? (
                     <Account
                       email={session.email}
+                      signedInAgain={deleting}
                       onOpenPrivacy={openPrivacy}
                       onSignOut={() => {
                         void backend()

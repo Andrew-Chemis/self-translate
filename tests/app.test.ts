@@ -5,6 +5,7 @@ import { createApp, type AppDeps } from '../server/app.ts'
 import { loadConfig } from '../server/config.ts'
 import { ApiError } from '../server/errors.ts'
 import { InMemoryExampleStore, type UserSession } from '../server/services/db.ts'
+import { isFreshSignIn, sessionIdOf, type OwnerProof } from '../server/services/account.ts'
 import { InMemoryUsageStore } from '../server/services/usage.ts'
 
 const [A, B, C] = ['b-nice-to-meet-you', 'b-this-is-an-apple', 'b-cats-and-dogs'] as const
@@ -884,7 +885,11 @@ describe('POST /api/check', () => {
 })
 
 describe('POST /api/account/delete', () => {
-  const remove = vi.fn(async (_id: string, password: string) => password === 'right')
+  const remove = vi.fn(async (_id: string, proof: OwnerProof) =>
+    'password' in proof ? proof.password === 'right' : proof.sessionId === 'session-new',
+  )
+  const tokenFor = (sid: string) =>
+    `x.${Buffer.from(JSON.stringify({ sid })).toString('base64url')}.x`
 
   it('deletes the caller, and only with their own password', async () => {
     const { app } = setup({ accounts: { delete: remove } })
@@ -895,16 +900,55 @@ describe('POST /api/account/delete', () => {
     })
     const ok = await post(app, '/api/account/delete', { password: 'right' }, 'good-jwt')
     expect(ok.status).toBe(200)
-    expect(remove).toHaveBeenLastCalledWith('user-1', 'right')
+    expect(remove).toHaveBeenLastCalledWith('user-1', { password: 'right' })
   })
 
-  it('needs a session and a password before it asks the backend', async () => {
+  it('takes a new sign-in in place of a password, read from the token and not the body', async () => {
+    const open = async (): Promise<UserSession> => ({
+      userId: 'user-1',
+      insertPhrase: async () => null,
+      countPhrases: async () => 0,
+    })
+    const { app } = setup({ accounts: { delete: remove }, users: { open } })
+    const body = { sessionId: 'session-new' }
+    const old = await post(app, '/api/account/delete', body, tokenFor('session-old'))
+    expect(old.status).toBe(400)
+    expect(await old.json()).toMatchObject({
+      error: { message: 'Sign in again, then delete your account within 5 minutes.' },
+    })
+    const fresh = await post(app, '/api/account/delete', {}, tokenFor('session-new'))
+    expect(fresh.status).toBe(200)
+  })
+
+  it('needs a session before it asks the backend', async () => {
     remove.mockClear()
     const { app } = setup({ accounts: { delete: remove } })
     const body = { password: 'right', userId: 'someone-else' }
     expect((await post(app, '/api/account/delete', body)).status).toBe(401)
     expect((await post(app, '/api/account/delete', body, 'bad-jwt')).status).toBe(401)
-    expect((await post(app, '/api/account/delete', {}, 'good-jwt')).status).toBe(400)
     expect(remove).not.toHaveBeenCalled()
+  })
+})
+
+describe('a new sign-in as proof', () => {
+  const now = Date.parse('2026-12-22T12:00:00Z')
+  const sessions = [
+    { id: 'old', createdAt: '2026-12-22T11:54:59Z' },
+    { id: 'new', createdAt: '2026-12-22T11:55:01Z' },
+    { id: 'undated' },
+  ]
+
+  it('counts only the session that asks, and only for five minutes', () => {
+    expect(isFreshSignIn(sessions, 'new', now)).toBe(true)
+    expect(isFreshSignIn(sessions, 'old', now)).toBe(false)
+    expect(isFreshSignIn(sessions, 'undated', now)).toBe(false)
+    expect(isFreshSignIn(sessions, 'unknown', now)).toBe(false)
+    expect(isFreshSignIn([], '', now)).toBe(false)
+  })
+
+  it('reads no session from a token that has none', () => {
+    expect(sessionIdOf('')).toBe('')
+    expect(sessionIdOf('good-jwt')).toBe('')
+    expect(sessionIdOf(`x.${Buffer.from('null').toString('base64url')}.x`)).toBe('')
   })
 })

@@ -9,7 +9,11 @@ export function Privacy({ onBack }: { onBack: () => void }) {
 
       <h3>What is stored</h3>
       <ul>
-        <li>Your email address, for sign-in and for the emails the app sends you.</li>
+        <li>
+          Your email address, for sign-in and for the emails the app sends you. If you continue with
+          Google, also the name and the link to the profile picture that Google sends; the app shows
+          neither.
+        </li>
         <li>
           Each sentence you save while signed in: your English text, the translation, the word list,
           and the generated audio.
@@ -42,8 +46,8 @@ export function Privacy({ onBack }: { onBack: () => void }) {
       <h3>Deleting your data</h3>
       <p>
         Delete one sentence from History. To delete everything, open Account and choose Delete
-        account: once you enter your password, your account, your saved sentences and audio, and
-        your practice are removed.
+        account. Once you enter your password, or sign in with Google again if that is how you sign
+        in, your account, your saved sentences and audio, and your practice are removed.
       </p>
 
       <p>

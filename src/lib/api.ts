@@ -155,8 +155,11 @@ export function getUsage(): Promise<UsageSummary> {
   return request<UsageSummary>('/api/usage')
 }
 
-/** Deletes the account and everything saved in it, at once. The password is asked for again. */
-export function deleteAccount(password: string): Promise<{ deleted: true }> {
+/**
+ * Deletes the account and everything saved in it, at once. Without a password, the server accepts
+ * only a sign-in from the last few minutes.
+ */
+export function deleteAccount(password?: string): Promise<{ deleted: true }> {
   return request<{ deleted: true }>('/api/account/delete', { method: 'POST', body: { password } })
 }
 

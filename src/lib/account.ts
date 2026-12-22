@@ -11,6 +11,29 @@ export function isResetLink(search: string): boolean {
   return new URLSearchParams(search).has('reset')
 }
 
+/** Where Google sends a learner who signed in again to delete the account. */
+export function isDeleteLink(search: string): boolean {
+  return new URLSearchParams(search).has('delete')
+}
+
+/** Leaves for Google's sign-in page. It comes back to `path` on this address, signed in. */
+export async function continueWithGoogle(path = '/'): Promise<void> {
+  const { data, error } = await backend().auth.signIn.social({
+    provider: 'google',
+    callbackURL: `${window.location.origin}${path}`,
+  })
+  if (error) throw error
+  if (!data.url) throw new Error('no sign-in address')
+  window.location.assign(data.url)
+}
+
+/** Whether the account has a password; someone who only ever used Google has none. */
+export async function hasPassword(): Promise<boolean> {
+  const { data, error } = await backend().auth.listAccounts()
+  if (error) throw error
+  return data.accounts.some((a) => a.providerId === 'credential')
+}
+
 export interface AuthError {
   code?: string
   /** 0 when the backend could not be reached. */
@@ -43,6 +66,8 @@ export function authErrorMessage(error: AuthError, fallback: string): string {
       return 'This reset link has expired or was already used. Request a new one.'
     case 'INVALID_REDIRECT_URL':
       return 'The reset link could not be sent from this address.'
+    case 'PROVIDER_NOT_FOUND':
+      return 'Google sign-in is not set up here. Use your email instead.'
     case 'over_request_rate_limit':
       return `Too many attempts. Wait ${error.retryAfter ?? 60} seconds and try again.`
     default:

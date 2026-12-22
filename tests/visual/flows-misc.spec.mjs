@@ -100,3 +100,55 @@ describe('Sign up copy', () => {
     }
   })
 })
+
+describe('Google sign-in', () => {
+  it('signs a learner in from the sign-in page', async () => {
+    const e = await makeEnv({ browser, ...MOBILE })
+    try {
+      await e.go('/')
+      await e.page.getByRole('button', { name: 'Sign in', exact: true }).click()
+      await e.page.getByRole('button', { name: 'Continue with Google' }).waitFor()
+      await shot(e, 'sign-in-google')
+      await e.page.getByRole('button', { name: 'Continue with Google' }).click()
+      await e.page.getByRole('button', { name: 'Account', exact: true }).waitFor()
+    } finally {
+      await e.close()
+    }
+  })
+
+  it('says so when Google sign-in is not set up', async () => {
+    const e = await makeEnv({ browser, ...MOBILE })
+    try {
+      e.state.authError = { code: 'PROVIDER_NOT_FOUND', message: 'Provider not found' }
+      await e.go('/')
+      await e.page.getByRole('button', { name: 'Sign in', exact: true }).click()
+      await e.page.getByRole('button', { name: 'Continue with Google' }).click()
+      await e.page.getByText('Google sign-in is not set up here.').waitFor()
+    } finally {
+      await e.close()
+    }
+  })
+
+  it('deletes an account without a password after signing in with Google again', async () => {
+    const e = await makeEnv({ browser, ...MOBILE })
+    try {
+      e.state.signedIn = true
+      e.state.googleOnly = true
+      await e.go('/')
+      await e.page.getByRole('button', { name: 'Account', exact: true }).click()
+      await e.page.getByRole('button', { name: 'Delete account' }).click()
+      assert.equal(await e.page.getByText('Change password').count(), 0)
+      assert.equal(await e.page.getByLabel('Your password').count(), 0)
+      await shot(e, 'delete-google-1')
+      await e.page.getByRole('button', { name: 'Continue with Google' }).click()
+      await e.page.getByText('Delete the account for').waitFor()
+      assert.equal(new URL(e.page.url()).search, '')
+      await shot(e, 'delete-google-2')
+      const sent = e.page.waitForRequest('**/api/account/delete')
+      await e.page.getByRole('button', { name: 'Delete it for good' }).click()
+      assert.deepEqual((await sent).postDataJSON(), {})
+    } finally {
+      await e.close()
+    }
+  })
+})
