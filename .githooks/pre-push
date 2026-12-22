@@ -3,5 +3,7 @@
 # stdin), then run the quick verification loop. No network access needed.
 # Skip the build, package and screenshot stages here; run `pnpm verify` before pushing a release.
 cd "$(git rev-parse --show-toplevel)" || exit 1
+# Git points hooks at this repository's index; a test that makes its own repository must not write there.
+unset $(git rev-parse --local-env-vars)
 node scripts/check-pushed.mjs || exit 1
 exec node scripts/verify.mjs --quick

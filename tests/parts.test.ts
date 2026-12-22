@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { attemptParts, partId, partsOfPhrase } from '../shared/parts.ts'
+import { attemptParts, partFromId, partId, partsOfPhrase } from '../shared/parts.ts'
 import { gloss } from './fixtures/phrases.ts'
 
 const water = {
@@ -49,5 +49,13 @@ describe('attemptParts', () => {
     const r = attemptParts('ja', itsu, 'い')
     expect(r.missedIds.toSorted()).toEqual(['ja:s:つ', 'ja:w:いつ'])
     expect(r.heardIds).toEqual(['ja:s:い'])
+  })
+})
+
+describe('partFromId', () => {
+  it('reads back what a part id says', () => {
+    expect(partFromId(partId('ja', 'word', '水'))).toMatchObject({ kind: 'word', surface: '水' })
+    expect(partFromId("it:w:dov'è")).toMatchObject({ lang: 'it', surface: "dov'è" })
+    expect(partFromId('ja:s:つ')).toMatchObject({ lang: 'ja', kind: 'sound', surface: 'つ' })
   })
 })

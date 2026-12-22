@@ -4,10 +4,10 @@ import {
   MIN_PASSWORD_LENGTH,
   authErrorMessage,
   changePassword,
-  requestAccountDeletion,
   type AuthError,
 } from '../lib/account.ts'
-import { getUsage } from '../lib/api.ts'
+import { deleteAccount, getUsage } from '../lib/api.ts'
+import { errorMessage } from '../lib/errors.ts'
 import { Notice } from '../components/Notice.tsx'
 
 function ChangePassword() {
@@ -72,59 +72,63 @@ function ChangePassword() {
   )
 }
 
-function DeleteAccount() {
+function DeleteAccount({ onDeleted }: { onDeleted: () => void }) {
   const [confirming, setConfirming] = useState(false)
+  const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [sent, setSent] = useState(false)
 
-  const send = async () => {
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
     setBusy(true)
     setError('')
     try {
-      await requestAccountDeletion()
-      setSent(true)
-      setConfirming(false)
+      await deleteAccount(password)
+      onDeleted()
     } catch (err) {
-      setError((err as Error).message)
+      setError(errorMessage(err))
+      setBusy(false)
     }
-    setBusy(false)
   }
-
-  let action: React.ReactNode
-  if (sent) {
-    action = (
-      <Notice>
-        Check your email for the confirmation link. Your account stays as it is until you open it.
-      </Notice>
-    )
-  } else if (confirming) {
-    action = (
-      <div className="row">
-        <button className="btn danger" disabled={busy} onClick={() => void send()}>
-          {busy ? 'Please wait' : 'Yes, email me the link'}
-        </button>
-        <button className="btn" disabled={busy} onClick={() => setConfirming(false)}>
-          Keep my account
-        </button>
-      </div>
-    )
-  } else {
-    action = (
-      <button className="btn danger" onClick={() => setConfirming(true)}>
-        Delete account
-      </button>
-    )
+  const cancel = () => {
+    setConfirming(false)
+    setPassword('')
+    setError('')
   }
 
   return (
     <section className="card">
       <h2>Delete account</h2>
       <p className="muted">
-        This deletes your account and every saved sentence, with its audio. It cannot be undone. We
-        email a confirmation link to your address; nothing is deleted until you open it.
+        This deletes your account and every saved sentence, with its audio, right away. It cannot be
+        undone.
       </p>
-      {action}
+      {confirming ? (
+        <form onSubmit={(e) => void submit(e)}>
+          <label className="field">
+            <span>Your password</span>
+            <input
+              type="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </label>
+          <div className="row">
+            <button className="btn danger" type="submit" disabled={busy}>
+              {busy ? 'Please wait' : 'Delete it for good'}
+            </button>
+            <button className="btn" type="button" disabled={busy} onClick={cancel}>
+              Keep my account
+            </button>
+          </div>
+        </form>
+      ) : (
+        <button className="btn danger" onClick={() => setConfirming(true)}>
+          Delete account
+        </button>
+      )}
       {error && (
         <p role="alert" className="error">
           {error}
@@ -174,7 +178,7 @@ export function Account({
         </div>
       </section>
       <ChangePassword />
-      <DeleteAccount />
+      <DeleteAccount onDeleted={onSignOut} />
     </>
   )
 }

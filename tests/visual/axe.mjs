@@ -204,6 +204,8 @@ export const STATES = [
       await e.go('/')
       await e.page.getByRole('button', { name: 'Account', exact: true }).click()
       await e.page.getByRole('heading', { name: 'Account', exact: true }).waitFor()
+      await e.page.getByRole('button', { name: 'Delete account' }).click()
+      await e.page.getByLabel('Your password').waitFor()
     },
     true,
   ],

@@ -17,7 +17,8 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The first preview deploy also creates its database, which can take up to an hour.
+    timeout-minutes: 90
     permissions:
       contents: read
       id-token: write
@@ -63,8 +64,27 @@ jobs:
           VITE_ISSUES_URL: ${{ github.server_url }}/${{ github.repository }}/issues
         run: pnpm run package
 
+      # Migrations run on preview's own database first. A failure here leaves production as it is.
+      - name: Deploy to preview
+        run: aws amplifygen3 deploy --env preview --prebuilt
+
+      - name: Check preview
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="$(aws amplifygen3 env get --env preview --output json | jq -er .Url)"
+          node scripts/check-deployed-commit.mjs "$url"
+          node scripts/check-preview.mjs "$url"
+
       - name: Deploy to production
         run: aws amplifygen3 deploy --env production --prebuilt
+
+      - name: Check that production serves this commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="$(aws amplifygen3 env get --env production --output json | jq -er .Url)"
+          node scripts/check-deployed-commit.mjs "$url"
 
   tag:
     needs: deploy
