@@ -12,6 +12,14 @@ Parameters:
     Type: String
     Description: Repository name.
     AllowedPattern: '[A-Za-z0-9._-]+'
+  GitHubOwnerId:
+    Type: String
+    Description: Numeric ID of the owner (gh api repos/<owner>/<repo> --jq .owner.id).
+    AllowedPattern: '[0-9]+'
+  GitHubRepoId:
+    Type: String
+    Description: Numeric ID of the repository (gh api repos/<owner>/<repo> --jq .id).
+    AllowedPattern: '[0-9]+'
   AppName:
     Type: String
     Default: self-translate
@@ -79,7 +87,8 @@ Resources:
             Condition:
               StringEquals:
                 token.actions.githubusercontent.com:aud: sts.amazonaws.com
-                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubOrg}/${GitHubRepo}:ref:refs/heads/main
+                # Repositories created after 2026-07-15 send their IDs in the subject, not only the names.
+                token.actions.githubusercontent.com:sub: !Sub repo:${GitHubOrg}@${GitHubOwnerId}/${GitHubRepo}@${GitHubRepoId}:ref:refs/heads/main
       Policies:
         - PolicyName: deploy
           PolicyDocument:

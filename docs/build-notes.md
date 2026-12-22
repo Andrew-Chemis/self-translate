@@ -383,3 +383,8 @@ Append-only. Facts only. Dates are 2026-12-16 unless stated.
 - A "close" meaning check is graded close unless every word matched. A match of 85% used to grade it correct, so one result said both "Meaning: matches" and "Meaning: close". The 85% rule applies only when the check could not run.
 - The service worker keeps no HTML under `/assets/`, in case a host answers a missing script with a page. The live host answers 404 there.
 - The browser's Back closes what is open (a drill, a phrase, a footer page, a tab) before it leaves the app (`useBrowserBack.ts`). One history entry stands for everything open and is reused, so closing a phrase on the page and then pressing Back can take one extra press. Unverified on a real iPhone, where Back is a swipe.
+
+## Deploys from GitHub (2026-12-22)
+
+- The first run of `deploy.yml` failed at AWS sign-in: `Not authorized to perform sts:AssumeRoleWithWebIdentity`. The role trusted `repo:<owner>/<repo>:ref:refs/heads/main`, but GitHub gives repositories created after 2026-07-15 a subject with IDs in it, `repo:<owner>@<owner id>/<repo>@<repo id>:ref:refs/heads/main`. `infra/bootstrap.yaml` now trusts only that form, still only on `main`.
+- Unverified until the stack is updated and a deploy runs from `main`.

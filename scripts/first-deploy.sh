@@ -97,9 +97,12 @@ if [ "$existing_oidc" != "None" ] && ! aws cloudformation describe-stack-resourc
 else
   oidc_params=(CreateOidcProvider=true)
 fi
+owner_id="$(gh api "repos/$REPO" --jq .owner.id)"
+repo_id="$(gh api "repos/$REPO" --jq .id)"
 aws cloudformation deploy --stack-name "$STACK_NAME" --template-file infra/bootstrap.yaml \
   --capabilities CAPABILITY_NAMED_IAM --no-fail-on-empty-changeset \
-  --parameter-overrides "GitHubOrg=${REPO%%/*}" "GitHubRepo=${REPO##*/}" "AppName=$APP_NAME" \
+  --parameter-overrides "GitHubOrg=${REPO%%/*}" "GitHubRepo=${REPO##*/}" \
+  "GitHubOwnerId=$owner_id" "GitHubRepoId=$repo_id" "AppName=$APP_NAME" \
   "Region=$REGION" "BudgetAmountUsd=$BUDGET_USD" "BudgetAlertEmail=$BUDGET_EMAIL" "${oidc_params[@]}"
 output() {
   aws cloudformation describe-stacks --stack-name "$STACK_NAME" \
