@@ -387,4 +387,11 @@ Append-only. Facts only. Dates are 2026-12-16 unless stated.
 ## Deploys from GitHub (2026-12-22)
 
 - The first run of `deploy.yml` failed at AWS sign-in: `Not authorized to perform sts:AssumeRoleWithWebIdentity`. The role trusted `repo:<owner>/<repo>:ref:refs/heads/main`, but GitHub gives repositories created after 2026-07-15 a subject with IDs in it, `repo:<owner>@<owner id>/<repo>@<repo id>:ref:refs/heads/main`. `infra/bootstrap.yaml` now trusts only that form, still only on `main`.
-- Unverified until the stack is updated and a deploy runs from `main`.
+- The stack was updated and the deploy of 8e54be6 from `main` passed.
+
+## Review with the aws-amplify skill (2026-12-22)
+
+- The skill (version 3) was installed after the app was live; `docs/agent-evidence/aws-amplify-skill.txt` holds the output and what the review changed.
+- `trustedOrigins` is removed from `amplify.jsonc`. It let a page on `localhost:5173` call the production sign-in. `local run` trusts the dev server it starts, so local work goes through `local run`, not a separately started Vite.
+- Past 100 BCU-hours in a month the free plan pauses the backend until the next month, and the keep-alive job cannot wake it. The month's use is unread: `aws amplifygen3 app get --app self-translate` shows it.
+- The competition's Rules tab could not be read from the build sessions. The entry was checked against the overview page and the terms the owner pasted on 2026-12-16.

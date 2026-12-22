@@ -10,7 +10,7 @@ Courses choose the sentences. A year of textbook dialogue about someone else's t
 
 - **Speak**, with no account and no microphone: 32 sample phrases at three levels (12 Beginner, 12 Everyday, 8 Challenge), three on screen at a time, with Shuffle.
 - **The other direction.** I speak Japanese with no prompt, see what was heard and what it means, and answer whether I meant it. If not, I write what I meant and get my sentence beside a correct one, with the missing words sent to review. No audio is made until I say yes.
-- Three views of every translation: natural, literal (the target word order, in English) and word by word. Japanese has a kanji, kana and romaji toggle.
+- Every translation on one screen: the natural sentence, the meaning of the word that is sounding or tapped, and the literal version (the target word order, in English). Japanese has a kanji, kana and romaji toggle.
 - Normal and slow speed modes. Slow is `playbackRate` 0.7 in the browser rather than a second synthesis, and tapping any word plays only that word, because Amazon Polly's word speech marks tie each word to its moment in the audio.
 - **Build up** plays the last chunk, then the last two, then three, with a pause after each for me to repeat.
 - **Learn | Say it.** Say it hides the target and shows only the English. I say it or type it, and get two signals: a meaning check from Claude, and the words the speech engine recognised, marked green or red under "Heard as". It shows what a speech engine heard, never a grade.
@@ -22,6 +22,8 @@ Courses choose the sentences. A year of textbook dialogue about someone else's t
 Gen 3 runs most of the app. It serves the Vite build from its CDN, runs one Node.js compute function (my Hono server on `/api`, bundled with esbuild), and gives each environment a Postgres 17 branch with row-level security, a Data API and managed email sign-in. There's no secret key to leak: the server reaches the Data API as `service_role` by SigV4-signing with its runtime role, and user writes carry the user's own JWT, so SQL policies in `migrations/` decide what anyone can read.
 
 The deploy is `aws amplifygen3 deploy --env production --prebuilt` from GitHub Actions through an OIDC role. My first scripted deploy took 177 s, and 112 s of that was inside Amplify (77 s queued, 23 s for five migrations, 37 s building and deploying). `aws amplifygen3 local run` earned its keep on day one by rejecting an `amplify.jsonc` my formatter had filled with trailing commas, which every unit test had accepted.
+
+The repository was already live when I installed AWS's `aws-amplify` agent skill (version 3) on December 22, 2026, so it did not write the first version. I use it for the Amplify work since then, starting with a review of the auth settings, migrations and deploy against its references. That review found a localhost origin trusted by the production sign-in, which is gone. The install log is in `docs/agent-evidence/`.
 
 Gen 3 has a Bedrock integration, but nothing for Polly or Transcribe, and the Mantle endpoint the Anthropic SDK calls authorizes `bedrock-mantle:CreateInference` rather than `bedrock:InvokeModel`. So each environment gets its own least-privilege runtime role from a CloudFormation template.
 
@@ -70,9 +72,17 @@ Prices read December 17, 2026: [Amplify pricing](https://docs.aws.amazon.com/amp
 
 ## How I built it with a coding agent
 
-I built it with Claude Code, working from a written brief in a repository that checks the agent's work. One command, `pnpm verify`, runs format, lint, typecheck, unit tests, build, packaging, a secret and account-ID scan, the competition-rules check, a prose check on the docs and a screenshot suite, cheapest first, and stops at the first failure. The suite drives the built app in Playwright with every network call, the microphone and the Transcribe socket mocked, and its geometric assertions (nothing moves while a sentence plays) are the gate. Mutating the CSS made 6 of them fail, so I know they bite. Before each deploy a fresh reviewer with no context reads only the press release and the screenshots and says what is confusing. The loop has to be fast to be used: the full run takes about 23 s because the specs run in parallel on condition waits instead of fixed sleeps.
+I built it with Claude Code, working from a written brief in a repository that checks the agent's work. One command, `pnpm verify`, runs format, lint, typecheck, unit tests, build, packaging, a secret and account-ID scan, the competition-rules check, a prose check on the docs and a screenshot suite, cheapest first, and stops at the first failure. The suite drives the built app in Playwright with every network call, the microphone and the Transcribe socket mocked, and its geometric assertions (nothing moves while a sentence plays) are the gate. Mutating the CSS made 6 of them fail, so I know they bite. Before a release a fresh reviewer with no context reads only the press release and the screenshots and says what is confusing. The loop has to be fast to be used: the quick form takes seconds and runs on every commit, and the full run takes under two minutes because the specs run in parallel on condition waits instead of fixed sleeps.
 
 The agent got three things wrong. `natural` is a reserved word in PostgreSQL, which broke its first migration until a scratch PGlite run caught it. Its first audio downsampler tracked position as a float and produced different samples for chunked and whole input. Its first components created audio during render, which oxlint rejected. `docs/build-notes.md` lists these and what was never verified.
+
+## What I learned
+
+Three tips for anyone starting on Gen 3:
+
+- Run `aws amplifygen3 local run` before the first deploy. Mine caught the trailing commas in `amplify.jsonc` that every unit test had accepted.
+- Copy the GitHub OIDC subject from your own repository. GitHub puts numeric IDs in the subject of repositories created after July 15, 2026, so the `repo:owner/name` form in most examples is refused at sign-in. Mine is in `infra/bootstrap.yaml`.
+- Install the skill first: `aws agent-toolkit add-skill --skill-name aws-amplify`. Its references list the auth defaults and when the free plan pauses a backend, in one place.
 
 ## What's next
 

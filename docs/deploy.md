@@ -102,7 +102,7 @@ The deploy role can reach every backend in its account (Amplify's backend action
 
 A 429 `rate_limited` answered to the live run waits and retries up to three times (10, 20 and 30 s); a `cap_*` answer makes that check SKIP with "capped", never FAIL.
 
-Owner actions the scan cannot do for you: commit a real aws-amplify skill log (see `docs/agent-evidence/README.md`), add the demo video and article URLs, make the repository public, and run PageSpeed once on the public URL after the last deploy.
+Owner actions the scan cannot do for you: add the demo video and article URLs, and run PageSpeed once on the public URL after the last deploy.
 
 ### Group H, "Second look"
 
