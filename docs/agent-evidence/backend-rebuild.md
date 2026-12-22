@@ -30,13 +30,13 @@ The 16 older migrations are still in the folder, because an applied migration is
 - **It documents deleting a user from the server.** `createServerAdmin` replaced a hand-written request whose shape had been guessed.
 - **It says a full free-plan database pauses the backend.** Only saved sentences had a limit. Five tables have one now, and the sixth is bounded by the length of a sentence.
 - **It asks for an index on every foreign key.** One was missing. The linter it names found that one, and one more in the first draft of the rebuild.
+- **It says to check a preview before production,** because a site rollback does not roll back the database. `deploy.yml` deploys each build to preview, runs `scripts/check-preview.mjs` there, and goes on to production only if it passes. On the local stack the check passed, and it stopped when saving was broken on purpose. It has not run on the deployed preview yet.
 
 ## What it did not improve
 
 - The basics were already right: row-level security and grants on every table, `(select auth.uid())` in policies, required email verification, and a least-privilege runtime role. Another learner's reads returned nothing before and after.
 - It did not find the catalog leak. An earlier review did, before the skill was installed.
 - It warns that a resent verification link can end on the backend's own page. That did not happen here.
-- It advises a preview deploy before production. This repository still deploys straight from `main`.
 - No speed difference was measured, so none is claimed.
 
 ## Checked after the rebuild

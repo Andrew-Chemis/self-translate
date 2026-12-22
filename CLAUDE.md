@@ -80,7 +80,8 @@ redraws the share card.
 ## Deploys
 
 `scripts/first-deploy.sh` is safe to re-run and ends in the gates (deployed commit, warmed examples,
-log scan). `.github/workflows/deploy.yml` deploys a push to `main` without them. After a deploy that
+log scan). `.github/workflows/deploy.yml` deploys a push to `main` to preview, checks it
+(`scripts/check-preview.mjs`), then deploys production, without the other gates. After a deploy that
 changes prompts or sample phrases, run `node scripts/warm-examples.mjs <app URL>`.
 
 - Keep `CLI_TABLE` in `first-deploy.sh` in step with the `aws` commands it runs.

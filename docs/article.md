@@ -21,7 +21,7 @@ Courses choose the sentences. A year of textbook dialogue about someone else's t
 
 Gen 3 runs most of the app. It serves the Vite build from its CDN, runs one Node.js compute function (my Hono server on `/api`, bundled with esbuild), and gives each environment a Postgres 17 branch with row-level security, a Data API and managed email sign-in. There's no secret key to leak: the server reaches the Data API as `service_role` by SigV4-signing with its runtime role, and user writes carry the user's own JWT, so SQL policies in `migrations/` decide what anyone can read.
 
-The deploy is `aws amplifygen3 deploy --env production --prebuilt` from GitHub Actions through an OIDC role. My first scripted deploy took 177 s, and 112 s of that was inside Amplify (77 s queued, 23 s for five migrations, 37 s building and deploying). `aws amplifygen3 local run` earned its keep on day one by rejecting an `amplify.jsonc` my formatter had filled with trailing commas, which every unit test had accepted.
+GitHub Actions deploys through an OIDC role: one build goes to the preview environment, is checked there, and then goes to production. My first scripted deploy took 177 s, and 112 s of that was inside Amplify (77 s queued, 23 s for five migrations, 37 s building and deploying). `aws amplifygen3 local run` earned its keep on day one by rejecting an `amplify.jsonc` my formatter had filled with trailing commas, which every unit test had accepted.
 
 Gen 3 has a Bedrock integration, but nothing for Polly or Transcribe, and the Mantle endpoint the Anthropic SDK calls authorizes `bedrock-mantle:CreateInference` rather than `bedrock:InvokeModel`. So each environment gets its own least-privilege runtime role from a CloudFormation template.
 
@@ -44,7 +44,9 @@ The app was already live when I installed AWS's `aws-amplify` agent skill (versi
 
 **It knew the free plan.** A full database pauses the backend for everyone, and I had capped only saved sentences. One learner could store 21,000 practice attempts in a single request. Now everything a learner can write is bounded.
 
-It didn't fix everything. Row-level security, grants, email verification and the runtime role were already right, and it changed none of them. It didn't find the catalog leak; the earlier review did. I still deploy straight to production, though it advises a preview first. I measured no speed difference. The full comparison is in `docs/agent-evidence/backend-rebuild.md`.
+**It put a preview in front of production.** My first pipeline deployed straight from `main`. The skill warns that rolling the site back doesn't roll the database back, and says to check a preview first. Now each deploy runs its migrations on preview's own database, then a script signs in there as a throwaway learner, saves a sentence, confirms a visitor can't read it and deletes the account. If any step fails, production isn't touched. It fits the free plan, which includes two environments.
+
+It didn't fix everything. Row-level security, grants, email verification and the runtime role were already right, and it changed none of them. It didn't find the catalog leak; the earlier review did. I measured no speed difference. The full comparison is in `docs/agent-evidence/backend-rebuild.md`.
 
 ## Architecture
 

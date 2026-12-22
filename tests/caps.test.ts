@@ -120,3 +120,13 @@ describe('loadConfig', () => {
     expect(c.presignExpirySeconds).toBe(60)
   })
 })
+
+describe('caps outside production', () => {
+  it('are low by default, and a variable still sets them', () => {
+    const preview = loadConfig({ AMPLIFY_ENVIRONMENT_NAME: 'preview', CAP_TOTAL_DAILY: '50' })
+    expect(preview.caps).toEqual({ perUser: 20, total: 50, anonymous: 20 })
+    expect(preview.exampleCaps.total).toBe(20)
+    const production = loadConfig({ AMPLIFY_ENVIRONMENT_NAME: 'production' })
+    expect(production).toEqual(loadConfig({}))
+  })
+})

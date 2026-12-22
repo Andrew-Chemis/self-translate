@@ -31,3 +31,13 @@ policies, Postgres practice, the client and Data API, sign-in, users and the ser
 - Kept: whoami(), and /api/config, because a --prebuilt deploy builds without the backend variables.
 - Kept, against the skill's advice: migrations still go straight to production from `main`.
 The before and after, with what the skill did not improve, is in backend-rebuild.md.
+
+Note: 2026-12-22, a preview step before production (Claude Code session).
+Read: the references on environments, backend environments, deploys, CI/CD, pull request previews,
+gradual rollout, rollback and managing users.
+- Changed: deploy.yml deploys the same build to preview, checks it with scripts/check-preview.mjs, and
+  only then deploys to production. This replaces the "kept against the skill's advice" lines above.
+- Changed: outside production the server's daily caps default to 20, because preview counts its own use.
+- Not used: connecting the repository for a preview per pull request. Each branch would get its own
+  database, and the builds would spend the free plan's compute hours.
+- Not used: gradual rollout. Traffic is too low for a 10% share to show a fault.

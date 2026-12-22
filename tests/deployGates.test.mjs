@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { RETRY_WAITS_MS, isCapCode, postJson, retryRateLimited } from '../scripts/lib/http.mjs'
 import { commitsMatch, failureMessage, waitForCommit } from '../scripts/check-deployed-commit.mjs'
+import { checkPreview, userCommand } from '../scripts/check-preview.mjs'
 import { DEFAULT_LOGS_COMMAND, buildCommand, report, scanLogs } from '../scripts/scan-logs.mjs'
 import { checkOrder, estimateChecks, outcomeOf, summarizeWarm } from '../scripts/warm-examples.mjs'
 import {
@@ -430,5 +431,39 @@ describe('scanLogs on real runtime lines (staging, 2026-12-17 and 18)', () => {
     expect(r.failures).toHaveLength(2)
     expect(r.warns).toBe(1)
     expect(scanLogs(lines.slice(0, 2).join('\n')).failures).toHaveLength(0)
+  })
+})
+
+describe('the preview gate', () => {
+  const workflow = read('.github/workflows/deploy.yml')
+
+  it('deploys to preview and checks it before production', () => {
+    const order = [
+      'deploy --env preview --prebuilt',
+      'scripts/check-preview.mjs',
+      'deploy --env production --prebuilt',
+    ].map((s) => workflow.indexOf(s))
+    expect(order).not.toContain(-1)
+    expect(order).toEqual(order.toSorted((a, b) => a - b))
+  })
+
+  it('has no way to write to production', () => {
+    for (const verb of ['create', 'delete']) {
+      expect(userCommand(false, verb, 'a').join(' ')).toContain('--env preview')
+    }
+    expect(read('scripts/check-preview.mjs')).not.toMatch(/['"]production['"]/)
+  })
+
+  it('stops at the first failure, before it signs in', async () => {
+    const results = await checkPreview({
+      base: 'http://x',
+      email: 'e',
+      password: 'p',
+      fetchImpl: async (url) =>
+        url.endsWith('/api/config')
+          ? json(200, { url: 'http://b', publishableKey: 'k' })
+          : json(200, { backend: 'ok' }),
+    })
+    expect(results.at(-1)).toMatchObject({ name: 'a visitor cannot read sentences', ok: false })
   })
 })

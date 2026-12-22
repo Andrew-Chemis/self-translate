@@ -404,3 +404,9 @@ Append-only. Facts only. Dates are 2026-12-16 unless stated.
 - A tab opened before the deploy keeps the old code, which calls functions the migration drops, so signed-in progress fails in it until a reload. Rolling the site back does not roll the database back.
 - The local stack runs in a cloud session once `dockerd` is started, so signed-in flows can be tested there with real accounts.
 - Unverified: the migration on the production database, and account deletion with the deployed runtime role.
+
+## Preview before production (2026-12-22)
+
+- `deploy.yml` deploys the build to preview, runs `scripts/check-preview.mjs`, then deploys production. The free plan allows 2 environments an app and 10 branches, and a database sleeps after 5 minutes without traffic (Amplify pricing page, read 2026-12-22), so each check costs roughly 0.1 of the 100 BCU-hours: an estimate from 0.5 BCU for about 10 minutes.
+- Preview is a public address with its own counters, so `loadConfig` lowers the default caps to 20 outside production.
+- Unverified: the first run on the deployed preview, including whether its runtime role can delete an account.
