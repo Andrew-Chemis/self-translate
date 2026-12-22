@@ -23,9 +23,28 @@ Gen 3 runs most of the app. It serves the Vite build from its CDN, runs one Node
 
 The deploy is `aws amplifygen3 deploy --env production --prebuilt` from GitHub Actions through an OIDC role. My first scripted deploy took 177 s, and 112 s of that was inside Amplify (77 s queued, 23 s for five migrations, 37 s building and deploying). `aws amplifygen3 local run` earned its keep on day one by rejecting an `amplify.jsonc` my formatter had filled with trailing commas, which every unit test had accepted.
 
-The repository was already live when I installed AWS's `aws-amplify` agent skill (version 3) on December 22, 2026, so it did not write the first version. I use it for the Amplify work since then, starting with a review of the auth settings, migrations and deploy against its references. That review found a localhost origin trusted by the production sign-in, which is gone. The install log is in `docs/agent-evidence/`.
-
 Gen 3 has a Bedrock integration, but nothing for Polly or Transcribe, and the Mantle endpoint the Anthropic SDK calls authorizes `bedrock-mantle:CreateInference` rather than `bedrock:InvokeModel`. So each environment gets its own least-privilege runtime role from a CloudFormation template.
+
+## Building the backend twice, the second time with the Amplify skill
+
+The app was already live when I installed AWS's `aws-amplify` agent skill (version 3) on December 22, 2026, so the skill did not write the first version. I had the agent review the backend against it, then rebuild the database schema and account deletion with the skill loaded. That gave me two versions of the same backend to compare. I ran both on Amplify's local stack with accounts that signed up by email.
+
+|                                                   | Before            | With the skill |
+| ------------------------------------------------- | ----------------- | -------------- |
+| Delete account                                    | failed with a 401 | works          |
+| Functions that bypass row-level security          | 9 of 15           | 0 of 10        |
+| Tables shared between learners                    | 1                 | 0              |
+| Functions a learner can call                      | 6                 | 3              |
+| Tables with a limit on what one learner can store | 1                 | 5              |
+| Foreign keys without an index                     | 1                 | 0              |
+
+**It caught a button that never worked.** The skill sends you to `aws amplifygen3 local run` to test sign-in for real. There, Delete account answered 401: my app sent the user's token to an endpoint that accepts only a session cookie. The unit tests had passed because they mocked the reply. The skill documents an admin client for the server, so deletion now goes through my API, after a password check.
+
+**It made the design smaller.** The first version kept one catalog of words for all learners, and needed functions that bypass row-level security to maintain it. An earlier review had found that anyone could read that catalog, and I had patched it. The skill's default is an owner on every row and no bypass functions. Following it, I dropped the catalog, and that kind of leak went with it.
+
+**It knew the free plan.** A full database pauses the backend for everyone, and I had capped only saved sentences. One learner could store 21,000 practice attempts in a single request. Now everything a learner can write is bounded.
+
+It didn't fix everything. Row-level security, grants, email verification and the runtime role were already right, and it changed none of them. It didn't find the catalog leak; the earlier review did. I still deploy straight to production, though it advises a preview first. I measured no speed difference. The full comparison is in `docs/agent-evidence/backend-rebuild.md`.
 
 ## Architecture
 
@@ -82,7 +101,7 @@ Three tips for anyone starting on Gen 3:
 
 - Run `aws amplifygen3 local run` before the first deploy. Mine caught the trailing commas in `amplify.jsonc` that every unit test had accepted.
 - Copy the GitHub OIDC subject from your own repository. GitHub puts numeric IDs in the subject of repositories created after July 15, 2026, so the `repo:owner/name` form in most examples is refused at sign-in. Mine is in `infra/bootstrap.yaml`.
-- Install the skill first: `aws agent-toolkit add-skill --skill-name aws-amplify`. Its references list the auth defaults and when the free plan pauses a backend, in one place.
+- Install the skill first: `aws agent-toolkit add-skill --skill-name aws-amplify`. I installed it late and built the backend twice.
 
 ## What's next
 

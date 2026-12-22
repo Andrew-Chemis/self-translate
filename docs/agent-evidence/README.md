@@ -1,6 +1,6 @@
 # Agent evidence
 
-The competition asks for proof that the aws-amplify agent skill was installed and used in building the app. `aws-amplify-skill.txt` holds the output of the install, unedited, and dated notes on what the skill was used for. The app was first deployed before the skill was installed, and the file says so.
+The competition asks for proof that the aws-amplify agent skill was installed and used in building the app. `aws-amplify-skill.txt` holds the output of the install, unedited, and dated notes on what the skill was used for. The app was first deployed before the skill was installed, and the file says so. `backend-rebuild.md` compares the backend before and after it was rebuilt with the skill.
 
 ## Adding to it
 

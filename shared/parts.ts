@@ -7,6 +7,7 @@ import type { GlossEntry } from './types.ts'
 export type PartKind = 'sound' | 'word' | 'pattern'
 
 const KIND_LETTER: Record<PartKind, string> = { sound: 's', word: 'w', pattern: 'p' }
+const KIND_OF: Record<string, PartKind> = { s: 'sound', w: 'word', p: 'pattern' }
 
 /** A smallest piece of a phrase the learner is tracked on. */
 export interface Part {
@@ -23,7 +24,14 @@ export function partId(lang: LangCode, kind: PartKind, surface: string): string 
   return `${lang}:${KIND_LETTER[kind]}:${surface}`
 }
 
-/** The catalog entry for one sound. */
+/** The part an id names. The id holds the language, kind and surface; a phrase supplies the rest. */
+export function partFromId(id: string): Part {
+  const [lang, letter, ...surface] = id.split(':')
+  const kind = KIND_OF[letter ?? ''] ?? 'sound'
+  return { id, lang: lang as LangCode, kind, surface: surface.join(':'), reading: '', meaning: '' }
+}
+
+/** One sound as a part. */
 export function soundPart(lang: LangCode, unit: string): Part {
   return {
     id: partId(lang, 'sound', unit),

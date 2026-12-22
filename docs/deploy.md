@@ -55,7 +55,7 @@ scripts/first-deploy.sh --profile <aws-profile> --repo <github-org>/<github-repo
 - Every Amplify app starts with two environments, `production` and `preview`. The script deploys `production`. The `backend user` commands work on `preview` unless you pass `--env production`.
 - **APP_URL**: the production URL is printed by the deploy. To read it again, run `aws amplifygen3 env get --app self-translate --env production`, which shows the environment's details.
 - The script ends by printing three `gh` commands: set the `AWS_DEPLOY_ROLE_ARN` secret and the `AWS_REGION` and `APP_URL` variables (the keep-alive workflow needs `APP_URL`). After that, every push to `main` runs `deploy.yml`, which downloads the variables, builds, runs `aws amplifygen3 deploy --env production --prebuilt` and tags the release.
-- Auth emails (verification, password reset, account deletion) are sent from Amplify's shared no-reply sender, which allows about 100 auth emails per AWS account, Region and UTC day across all its backends. Past that, sign-ups cannot verify until the next UTC day; for more, set up your own SMTP server in `amplify.jsonc` (see the Amplify auth email docs).
+- Auth emails (verification, password reset) are sent from Amplify's shared no-reply sender, which allows about 100 auth emails per AWS account, Region and UTC day across all its backends. Past that, sign-ups cannot verify until the next UTC day; for more, set up your own SMTP server in `amplify.jsonc` (see the Amplify auth email docs).
 
 <details>
 <summary>Manual fallback</summary>

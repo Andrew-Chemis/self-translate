@@ -61,6 +61,7 @@ function setup(reply: MessageLike | Error) {
     presignTranscribe: unused,
     usage,
     examples: new InMemoryExampleStore(),
+    accounts: { delete: async () => false },
     users: { open: unused },
     pingBackend: async () => 'ok',
   }

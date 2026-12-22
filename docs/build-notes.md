@@ -395,3 +395,12 @@ Append-only. Facts only. Dates are 2026-12-16 unless stated.
 - `trustedOrigins` is removed from `amplify.jsonc`. It let a page on `localhost:5173` call the production sign-in. `local run` trusts the dev server it starts, so local work goes through `local run`, not a separately started Vite.
 - Past 100 BCU-hours in a month the free plan pauses the backend until the next month, and the keep-alive job cannot wake it. The month's use is unread: `aws amplifygen3 app get --app self-translate` shows it.
 - The competition's Rules tab could not be read from the build sessions. The entry was checked against the overview page and the terms the owner pasted on 2026-12-16.
+
+## Backend rebuilt with the aws-amplify skill (2026-12-22)
+
+- `migrations/20261222074251_rebuild_backend.sql` replaces the schema of the 16 migrations before it and copies the rows. The before and after is in `docs/agent-evidence/backend-rebuild.md`.
+- The shared `parts` catalog is gone. A part id (`ja:w:水`) holds the language, kind and surface, and `partFromId` reads them back. The catalog's `reading` and `meaning` are not kept.
+- Delete account failed on the local stack: `/auth/delete-user` answered 401 to a bearer token and takes only the session cookie. `POST /api/account/delete` checks the password by signing in, then deletes through `createServerAdmin`. No email is sent for it.
+- A tab opened before the deploy keeps the old code, which calls functions the migration drops, so signed-in progress fails in it until a reload. Rolling the site back does not roll the database back.
+- The local stack runs in a cloud session once `dockerd` is started, so signed-in flows can be tested there with real accounts.
+- Unverified: the migration on the production database, and account deletion with the deployed runtime role.

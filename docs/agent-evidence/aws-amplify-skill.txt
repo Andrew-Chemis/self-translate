@@ -18,3 +18,16 @@ auth settings, sign-up email, grants and row-level security, policies and Postgr
   empty search_path; email verification is required; the runtime role is least-privilege.
 - Kept, against the skill's advice: migrations go straight to production from `main`. A preview
   deploy first would need a second workflow; tests run each migration on a scratch Postgres.
+
+Note: 2026-12-22, rebuild of the backend with the skill loaded (Claude Code session).
+Read: SKILL.md and the references on the local stack, migrations, grants and row-level security,
+policies, Postgres practice, the client and Data API, sign-in, users and the server admin SDK.
+- Changed: migrations/20261222074251_rebuild_backend.sql holds the whole schema. Every learner table
+  is owner-only, no function is security definer, foreign keys are indexed and carry the owner,
+  and what one learner can store is bounded.
+- Changed: account deletion runs on the server through createServerAdmin after a password check. The
+  earlier request answered 401 on the local stack, so the button had not worked.
+- Changed: the browser reads its token from auth.getSession(), not a token request per call.
+- Kept: whoami(), and /api/config, because a --prebuilt deploy builds without the backend variables.
+- Kept, against the skill's advice: migrations still go straight to production from `main`.
+The before and after, with what the skill did not improve, is in backend-rebuild.md.
