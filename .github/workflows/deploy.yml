@@ -80,9 +80,11 @@ jobs:
         run: aws amplifygen3 deploy --env production --prebuilt
 
       - name: Check that production serves this commit
-        env:
-          APP_URL: ${{ vars.APP_URL }}
-        run: node scripts/check-deployed-commit.mjs "$APP_URL"
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="$(aws amplifygen3 env get --env production --output json | jq -er .Url)"
+          node scripts/check-deployed-commit.mjs "$url"
 
   tag:
     needs: deploy
