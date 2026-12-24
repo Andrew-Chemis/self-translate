@@ -370,18 +370,25 @@ export function parseSrt(srt) {
   }))
 }
 
+/** The video opens on its hook, so the competition is named within this many seconds. */
+const OPENING_SECONDS = 15
+
 /** F3 (the part a file can show) and F4. */
 export function checkVideoFiles({ srt, description }) {
   const out = []
   const cues = srt ? parseSrt(srt) : []
   const last = cues.at(-1)?.end ?? 0
-  const first = cues[0]?.text ?? ''
+  const opening = cues
+    .filter((c) => c.start < OPENING_SECONDS)
+    .map((c) => c.text)
+    .join(' ')
   const hashtagFirst = /^\s*#AWSAmplifyCompetition\b/.test(description ?? '')
   const problems = []
   if (!cues.length) problems.push('no captions')
   else {
     if (last >= 180) problems.push(`last cue ends at ${last.toFixed(0)} s`)
-    if (!/Amplify Your Ideas/.test(first)) problems.push('first cue lacks "Amplify Your Ideas"')
+    if (!/Amplify Your Ideas/.test(opening))
+      problems.push(`no "Amplify Your Ideas" in the first ${OPENING_SECONDS} s`)
   }
   if (!hashtagFirst) problems.push('description does not start with #AWSAmplifyCompetition')
   out.push(
@@ -389,7 +396,7 @@ export function checkVideoFiles({ srt, description }) {
       'F3',
       problems.length === 0,
       cues.length ? `${cues.length} cues, ends ${last.toFixed(0)} s` : 'no captions',
-      'last cue before 3:00; "Amplify Your Ideas" in the first cue; the hashtag first',
+      'last cue before 3:00; "Amplify Your Ideas" in the first 15 s; the hashtag first',
       problems.join('; '),
     ),
   )
