@@ -1,151 +1,151 @@
 1
-00:00:00,000 --> 00:00:05,758
-This is Self-translate, my entry for the
-AWS Amplify Your Ideas competition.
+00:00:01,000 --> 00:00:07,242
+By the end of this video, you'll be able to say this in Japanese:
 
 2
-00:00:05,758 --> 00:00:10,000
-It teaches Japanese from the sentences you
-actually say.
+00:00:07,242 --> 00:00:09,931
+I left my phone in the taxi.
 
 3
-00:00:10,000 --> 00:00:13,969
-Try it needs no account and no microphone.
+00:00:11,131 --> 00:00:16,209
+This is Self-translate, my entry for the AWS Amplify Your Ideas Competition.
 
 4
-00:00:13,969 --> 00:00:21,528
-There are thirty-two sample phrases in
-three levels, and Shuffle deals three new
+00:00:16,609 --> 00:00:20,565
+Language courses choose your sentences for you.
 
 5
-00:00:21,528 --> 00:00:22,000
-ones.
+00:00:20,565 --> 00:00:22,669
+Here, you bring your own.
 
 6
-00:00:22,000 --> 00:00:25,200
-Every translation comes three ways:
+00:00:22,669 --> 00:00:24,268
+Say it, or type it.
 
 7
-00:00:25,200 --> 00:00:32,514
-natural Japanese, a literal version that
-keeps the Japanese word order, and word
+00:00:28,065 --> 00:00:30,480
+[Japanese] Takushī ni keitai o wasurechatta.
 
 8
-00:00:32,514 --> 00:00:38,000
-by word. One toggle switches between
-kanji, kana and romaji.
+00:00:31,033 --> 00:00:33,482
+That's how you'd tell a friend.
 
 9
-00:00:38,000 --> 00:00:40,676
-Slow plays it at seventy percent.
+00:00:33,782 --> 00:00:34,691
+Too fast?
 
 10
-00:00:40,676 --> 00:00:46,919
-Tap any word and you hear just that word,
-because Amazon Polly's speech marks
+00:00:34,691 --> 00:00:35,725
+Slow it down.
 
 11
-00:00:46,919 --> 00:00:50,000
-say where each word sits in the audio.
+00:00:35,725 --> 00:00:39,122
+[Japanese] Takushī ni keitai o wasurechatta.
 
 12
-00:00:50,000 --> 00:00:54,085
-Build up is the part I use most.
+00:00:39,733 --> 00:00:41,366
+Or tap a word.
 
 13
-00:00:54,085 --> 00:01:04,170
-It plays the last chunk and waits for me
-to repeat it, then the last two, until
+00:00:42,852 --> 00:00:43,452
+Taxi.
 
 14
-00:01:04,170 --> 00:01:08,000
-I'm saying the whole sentence.
+00:00:45,030 --> 00:00:45,630
+Phone.
 
 15
-00:01:08,000 --> 00:01:12,770
-Say it flips the card: I only see the
-English.
+00:00:46,130 --> 00:00:48,978
+Now build it up from the end.
 
 16
-00:01:12,770 --> 00:01:20,859
-I can type my answer, and Claude on Amazon
-Bedrock checks whether it means the
+00:00:48,978 --> 00:00:52,612
+When it's your turn, say it out loud.
 
 17
-00:01:20,859 --> 00:01:22,000
-same thing.
+00:01:00,802 --> 00:01:03,110
+[Japanese] Takushī ni keitai o wasurechatta.
 
 18
-00:01:22,000 --> 00:01:29,054
-Or I say it. Amazon Transcribe streams
-back what it heard;
+00:01:08,262 --> 00:01:10,384
+Now the Japanese disappears.
 
 19
-00:01:29,054 --> 00:01:33,676
-green words matched, red words didn't.
+00:01:10,384 --> 00:01:13,112
+You get the English, and you answer.
 
 20
-00:01:33,676 --> 00:01:40,000
-It checks what the engine understood, not
-my accent.
+00:01:13,412 --> 00:01:16,269
+I'll get one word wrong on purpose.
 
 21
-00:01:40,000 --> 00:01:47,662
-Now my own sentence. "Sorry I'm late, the
-bus didn't come."
+00:01:18,968 --> 00:01:21,812
+It tells me what I really said:
 
 22
-00:01:47,662 --> 00:01:57,403
-The transcript appears as I talk, I can
-fix a word, and a moment later it's
+00:01:21,812 --> 00:01:24,656
+I forgot my phone on the train.
 
 23
-00:01:57,403 --> 00:02:00,000
-Japanese with audio.
+00:01:24,656 --> 00:01:30,528
+Taxi is marked as missed, and it comes back in my next practice.
 
 24
-00:02:00,000 --> 00:02:07,821
-Signed in, every sentence saves privately,
-up to three hundred.
+00:01:30,928 --> 00:01:33,533
+You can speak your answer, too.
 
 25
-00:02:07,821 --> 00:02:15,145
-Review brings them back on Say it. Again
-means ten minutes;
+00:01:33,533 --> 00:01:38,407
+It shows the words it heard, and never grades your accent.
 
 26
-00:02:15,145 --> 00:02:18,000
-Got it doubles the gap.
+00:01:39,207 --> 00:01:44,465
+Amplify's free plan runs the site, the API, the database and sign-in.
 
 27
-00:02:18,000 --> 00:02:21,058
-It runs on Amplify Gen 3's free plan:
+00:01:44,765 --> 00:01:50,023
+Amazon Transcribe listens, Claude on Amazon Bedrock translates, and Amazon Polly speaks.
 
 28
-00:02:21,058 --> 00:02:27,174
-hosting, one function, Postgres and sign-
-in, and the browser streams audio
+00:01:50,623 --> 00:01:53,681
+Polly also says when each word starts.
 
 29
-00:02:27,174 --> 00:02:29,074
-straight to Transcribe.
+00:01:53,681 --> 00:01:58,510
+So one recording gives you slow, single words, and build up.
 
 30
-00:02:29,074 --> 00:02:33,785
-The Costs page shows today's use against
-hard daily caps.
+00:01:58,910 --> 00:02:02,992
+A spoken sentence costs about two thirds of a cent.
 
 31
-00:02:33,785 --> 00:02:38,000
-A sentence costs under a cent, by my
-estimate.
+00:02:03,792 --> 00:02:09,132
+I built the backend twice, the second time with AWS's Amplify skill.
 
 32
-00:02:38,000 --> 00:02:44,971
-Try it with no account at self-translate
-dot amplify dot app.
+00:02:09,132 --> 00:02:16,985
+It told me to test real sign-ups locally, and I found out my delete account button had never worked.
 
 33
-00:02:44,971 --> 00:02:50,000
-The code is on GitHub under the MIT
-license.
+00:02:17,985 --> 00:02:19,404
+Now, your turn.
+
+34
+00:02:19,404 --> 00:02:21,202
+Say it in Japanese.
+
+35
+00:02:26,052 --> 00:02:28,452
+[Japanese] Takushī ni keitai o wasurechatta.
+
+36
+00:02:28,602 --> 00:02:31,482
+You just learned your first sentence.
+
+37
+00:02:31,482 --> 00:02:33,272
+What did you say today?
+
+38
+00:02:34,172 --> 00:02:39,022
+It's free, with no account, at self-translate dot amplify dot app.
