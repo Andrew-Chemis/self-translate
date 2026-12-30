@@ -8,6 +8,7 @@ import { charge, throwCap, withQuota } from './quota.ts'
 import { clientIp, createDailyIpCap, createIpLimiter } from './rateLimit.ts'
 import { langFrom, readBody, str } from './request.ts'
 import { registerExamples } from './routes/examples.ts'
+import type { Accounts } from './services/account.ts'
 import type { BackendStatus, ExampleStore, UserDbFactory, UserSession } from './services/db.ts'
 import {
   DEFAULT_TRANSCRIBE_LANGUAGE,
@@ -55,6 +56,7 @@ export interface AppDeps {
   usage: UsageStore
   examples: ExampleStore
   users: UserDbFactory
+  accounts: Accounts
   pingBackend(): Promise<BackendStatus>
   /** Clock for the per-IP limiter; tests inject one. */
   now?: () => number
@@ -150,6 +152,7 @@ export function createApp(deps: AppDeps): Hono {
     '/api/speech',
     '/api/check',
     '/api/proof/turn',
+    '/api/account/delete',
   ]) {
     app.use(path, limitByIp)
   }
@@ -246,6 +249,20 @@ export function createApp(deps: AppDeps): Hono {
     const body: UsageSummary = { used, limit, remaining: Math.max(0, limit - used) }
     c.header('Cache-Control', 'no-store')
     return c.json(body)
+  })
+
+  // The password is checked again, so an unlocked phone is not enough to delete an account.
+  app.post('/api/account/delete', async (c) => {
+    const body = await readBody(c)
+    const { session } = await identify(c)
+    if (!session) throw new ApiError('unauthorized', 401, 'Sign in to delete your account.')
+    const password = typeof body.password === 'string' ? body.password : ''
+    if (!password) throw new ApiError('bad_request', 400, 'Enter your password.')
+    if (!(await deps.accounts.delete(session.userId, password))) {
+      throw new ApiError('bad_request', 400, 'That password is not right.')
+    }
+    c.header('Cache-Control', 'no-store')
+    return c.json({ deleted: true })
   })
 
   app.post('/api/phrases', async (c) => {

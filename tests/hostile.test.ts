@@ -56,6 +56,7 @@ function makeApp() {
     })),
     usage: new InMemoryUsageStore(() => '2026-12-18'),
     examples: new InMemoryExampleStore(),
+    accounts: { delete: async () => false },
     users: { open: vi.fn() },
     pingBackend: vi.fn(async () => 'ok' as const),
   }

@@ -57,6 +57,7 @@ function setup(overrides: Partial<AppDeps> = {}) {
     presignTranscribe: vi.fn(),
     usage: new InMemoryUsageStore(() => '2026-12-19'),
     examples: new InMemoryExampleStore(),
+    accounts: { delete: async () => false },
     users: {
       open: vi.fn(async (jwt: string) => {
         if (jwt !== 'good') throw new ApiError('unauthorized', 401, 'expired')

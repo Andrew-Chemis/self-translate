@@ -1,4 +1,6 @@
 #!/bin/sh
 # Before every commit: the quick verification loop (a few seconds, no network access needed).
 cd "$(git rev-parse --show-toplevel)" || exit 1
+# Git points hooks at this repository's index; a test that makes its own repository must not write there.
+unset $(git rev-parse --local-env-vars)
 exec node scripts/verify.mjs --quick

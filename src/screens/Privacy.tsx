@@ -42,8 +42,8 @@ export function Privacy({ onBack }: { onBack: () => void }) {
       <h3>Deleting your data</h3>
       <p>
         Delete one sentence from History. To delete everything, open Account and choose Delete
-        account: we email a confirmation link, and opening it removes your account, your saved
-        sentences and audio, and your practice.
+        account: once you enter your password, your account, your saved sentences and audio, and
+        your practice are removed.
       </p>
 
       <p>

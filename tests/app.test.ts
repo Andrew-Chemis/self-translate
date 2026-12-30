@@ -66,6 +66,7 @@ function setup(overrides: Partial<AppDeps> = {}) {
     ),
     usage: new InMemoryUsageStore(() => '2026-12-16'),
     examples: new InMemoryExampleStore(),
+    accounts: { delete: async () => false },
     users: { open },
     pingBackend: vi.fn(async () => 'ok' as const),
     ...overrides,
@@ -879,5 +880,31 @@ describe('POST /api/check', () => {
     const limited = createApp(deps)
     expect((await post(limited, '/api/check', ok)).status).toBe(200)
     expect((await post(limited, '/api/check', ok)).status).toBe(429)
+  })
+})
+
+describe('POST /api/account/delete', () => {
+  const remove = vi.fn(async (_id: string, password: string) => password === 'right')
+
+  it('deletes the caller, and only with their own password', async () => {
+    const { app } = setup({ accounts: { delete: remove } })
+    const wrong = await post(app, '/api/account/delete', { password: 'wrong' }, 'good-jwt')
+    expect(wrong.status).toBe(400)
+    expect(await wrong.json()).toMatchObject({
+      error: { message: 'That password is not right.' },
+    })
+    const ok = await post(app, '/api/account/delete', { password: 'right' }, 'good-jwt')
+    expect(ok.status).toBe(200)
+    expect(remove).toHaveBeenLastCalledWith('user-1', 'right')
+  })
+
+  it('needs a session and a password before it asks the backend', async () => {
+    remove.mockClear()
+    const { app } = setup({ accounts: { delete: remove } })
+    const body = { password: 'right', userId: 'someone-else' }
+    expect((await post(app, '/api/account/delete', body)).status).toBe(401)
+    expect((await post(app, '/api/account/delete', body, 'bad-jwt')).status).toBe(401)
+    expect((await post(app, '/api/account/delete', {}, 'good-jwt')).status).toBe(400)
+    expect(remove).not.toHaveBeenCalled()
   })
 })

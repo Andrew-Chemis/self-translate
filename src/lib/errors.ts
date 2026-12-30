@@ -40,6 +40,6 @@ export function friendlyMessage(
   if (/violates check constraint|23514|too large|too long/.test(text)) {
     return 'That is too large to save.'
   }
-  if (/duplicate key|23505/.test(text)) return 'That already exists.'
+  if (/write_conflict/.test(text)) return 'That change conflicts with what is already saved.'
   return FALLBACK
 }

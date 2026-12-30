@@ -48,7 +48,6 @@ export function createUserDbFactory(config: ServerConfig): UserDbFactory {
         webTokenProvider: () => jwt,
       })
       // whoami() returns auth.uid(); an invalid or expired token fails here with 401.
-      // TODO(verify-gen3): the error status shape for a refused bearer token is untested against a deployed backend.
       const who = await db.rpc('whoami')
       if (who.error || typeof who.data !== 'string' || who.data === '') {
         if (who.error) console.error('[db] whoami failed', JSON.stringify(dbErrorSummary(who)))
@@ -87,9 +86,8 @@ export function createUserDbFactory(config: ServerConfig): UserDbFactory {
 const admins = new WeakMap<ServerConfig, Db>()
 
 /**
- * Server-only client signed with the runtime role's AWS credentials; it bypasses RLS, and both
- * stores share one per config.
- * TODO(verify-gen3): rpc() through the signed client is assumed to run consume_usage as service_role.
+ * Server-only client signed with the runtime role's AWS credentials, which makes it service_role:
+ * it bypasses RLS. Both stores share one per config.
  */
 function adminClient(config: ServerConfig): Db {
   let admin = admins.get(config)
@@ -205,11 +203,7 @@ export class InMemoryExampleStore implements ExampleStore {
   }
 }
 
-/**
- * TODO(verify-gen3): example_get, example_put and usage_costs_today go through rpc() on the signed
- * client and are assumed to run as service_role, like consume_usage.
- *
- * A storage failure is logged and treated as a miss or a skipped write, never as a user error. */
+/** A storage failure is logged and treated as a miss or a skipped write, never as a user error. */
 export function createSqlExampleStore(config: ServerConfig): ExampleStore {
   return {
     async get(lang, phraseId) {
@@ -236,8 +230,7 @@ export type BackendStatus = 'ok' | 'down' | 'unconfigured'
 
 /**
  * Touches the backend so the keep-alive counts as use (the free plan pauses an unused
- * backend after 7 days). TODO(verify-gen3): `/health` on the backend URL comes from the
- * Tokarev article, which says the CLI checks it; the docs do not list it.
+ * backend after 7 days).
  */
 export function createBackendPing(config: ServerConfig): () => Promise<BackendStatus> {
   return async () => {

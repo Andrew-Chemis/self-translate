@@ -90,6 +90,7 @@ export { InMemoryUsageStore } from './server/services/usage.ts'`,
     proofTurn: async () => ({ line: 'hola', used: [], missed: [] }),
     usage: new InMemoryUsageStore(),
     examples: new InMemoryExampleStore(),
+    accounts: { delete: async () => false },
     users: {
       open: async () => {
         throw new Error('anonymous requests must not open a session')

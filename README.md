@@ -14,7 +14,7 @@ Speak needs no account and no microphone: samples and typing work for visitors. 
 
 - **The other way round**: say something in the language you are learning, read its English and confirm or correct it.
 - **Speak**: 32 sample phrases in three levels, generated once after each deploy and stored, so they load without a model call (0.47 s cached against 4.0 s uncached in one smoke test).
-- **Learn**: natural, literal and word-by-word views, with a kanji, kana and romaji toggle for Japanese.
+- **Learn**: the natural sentence, the meaning of each word as it sounds and the literal word order on one screen, with a kanji, kana and romaji toggle for Japanese.
 - **Slow, word taps, Build up**: slow is 0.7x playback in the browser; Polly word marks place each word in the audio.
 - **Say it**: the target is hidden. Claude checks the meaning and Transcribe shows the words it heard, marked heard or not heard. It shows what a speech engine heard, never a grade. A word bank replaces the microphone.
 - **Miss, drill, Today, proof**: a miss names the words not heard and offers a drill or a Build up. Missed parts return on Today, and a weekly proof is an AI role-play that counts your own words used.
@@ -68,8 +68,7 @@ Projected monthly costs at 100 and 1,000 users a day are in [docs/costs.md](docs
 - Anonymous per-IP limits are best-effort: each server instance counts in its own memory, so the real ceiling is the limit times the instances running.
 - Haiku 5.5 is the default model, but its quota was 0 in the accounts checked, so the live app runs Haiku 4.5.
 - Checks show what a speech engine heard, not a grade. Translations are machine output and can be wrong.
-- Not exercised against AWS in the build sessions: the migrations, row-level security and Gen 3 specifics are listed in `docs/build-notes.md`.
-- Audio and iOS Safari are untried on a real device; screenshots use mocks.
+- The parts that need no account are checked on the live app. Signed-in use and real phones are covered by automated tests with mocks only; `docs/build-notes.md` lists what is unverified.
 
 ## License
 

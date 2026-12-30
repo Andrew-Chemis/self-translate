@@ -34,8 +34,9 @@ interface RequestOptions {
 
 async function authHeaders(anonymous: boolean): Promise<Record<string, string>> {
   if (anonymous) return {}
-  const res = await backend().auth.token()
-  const token = res.data?.token
+  // The client keeps the 15-minute token in memory and renews it, so most calls need no request.
+  const { data } = await backend().auth.getSession()
+  const token = data.session?.access_token
   return token ? { Authorization: `Bearer ${token}` } : {}
 }
 
@@ -152,6 +153,11 @@ export function getExample(phraseId: string, targetLang: LangCode): Promise<Phra
 
 export function getUsage(): Promise<UsageSummary> {
   return request<UsageSummary>('/api/usage')
+}
+
+/** Deletes the account and everything saved in it, at once. The password is asked for again. */
+export function deleteAccount(password: string): Promise<{ deleted: true }> {
+  return request<{ deleted: true }>('/api/account/delete', { method: 'POST', body: { password } })
 }
 
 export function getCosts(): Promise<CostsSummary> {

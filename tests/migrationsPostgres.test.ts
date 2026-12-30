@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
-// Applies every migration to a throwaway PostgreSQL cluster and runs tests/db/learning_companion.sql.
+// Applies every migration to a throwaway PostgreSQL cluster and runs the SQL in tests/db: rows
+// saved under the old schema must survive the rebuild, and tests/db/backend.sql checks the new one.
 // It skips when the PostgreSQL server binaries are not installed.
 function binDir(): string | null {
   const roots = ['/usr/lib/postgresql', '/usr/local/pgsql', '/opt/homebrew/opt/postgresql@16']
@@ -99,8 +100,11 @@ describe.skipIf(!bin)('migrations on PostgreSQL', () => {
     ])
     psql(readFileSync(new URL('./db/stub.sql', import.meta.url), 'utf8'))
     const migrations = new URL('../migrations/', import.meta.url)
-    for (const f of readdirSync(migrations).toSorted())
+    for (const f of readdirSync(migrations).toSorted()) {
+      if (f.endsWith('_rebuild_backend.sql'))
+        psql(readFileSync(new URL('./db/before_rebuild.sql', import.meta.url), 'utf8'))
       psql(readFileSync(new URL(f, migrations), 'utf8'))
+    }
   }, 120_000)
 
   afterAll(() => {
@@ -111,8 +115,8 @@ describe.skipIf(!bin)('migrations on PostgreSQL', () => {
     }
   })
 
-  it('registers parts, upserts states and sessions and keeps each learner to their own rows', () => {
-    const script = readFileSync(new URL('./db/learning_companion.sql', import.meta.url), 'utf8')
+  it('keeps the rows of the old schema, and each learner to their own rows in the new one', () => {
+    const script = readFileSync(new URL('./db/backend.sql', import.meta.url), 'utf8')
     expect(psql(script)).toBeDefined()
   })
 })

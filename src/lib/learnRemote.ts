@@ -1,4 +1,4 @@
-import type { Part, PhrasePart } from '../../shared/parts.ts'
+import { partFromId, type PhrasePart } from '../../shared/parts.ts'
 import type { PhraseRow } from '../../shared/types.ts'
 import { backend } from './backend.ts'
 import { friendlyMessage } from './errors.ts'
@@ -16,7 +16,6 @@ import { LIST_COLUMNS } from './phrases.ts'
 
 const STATE_COLUMNS =
   'part_id, stability, difficulty, due_at, reps, lapses, state, learning_steps, scheduled_days, last_review_at'
-const PART_COLUMNS = 'id, lang, kind, surface, reading, meaning'
 const MAX_REGISTERED_PARTS = 400
 const MAX_PART_LINKS = 400
 
@@ -40,17 +39,18 @@ export function createRemoteStore(): LearnStore {
 
   const register = async (key: string, parts: PhrasePart[]) => {
     if (registered.has(key)) return
-    const body = parts.slice(0, MAX_REGISTERED_PARTS).map((p) => ({
-      id: p.id,
-      lang: p.lang,
-      kind: p.kind,
-      surface: p.surface,
-      position: p.position,
-    }))
-    check(
-      'Could not save your progress',
-      await backend().rpc('register_phrase_parts', { p_phrase_id: key, p_parts: body }),
-    )
+    const rows = parts
+      .slice(0, MAX_REGISTERED_PARTS)
+      .map((p) => ({ phrase_id: key, position: p.position, part_id: p.id }))
+    if (rows.length > 0) {
+      check(
+        'Could not save your progress',
+        await backend().from('phrase_parts').upsert(rows, {
+          onConflict: 'owner_id,phrase_id,position',
+          ignoreDuplicates: true,
+        }),
+      )
+    }
     registered.add(key)
   }
 
@@ -64,31 +64,24 @@ export function createRemoteStore(): LearnStore {
       return new Map(rows.map((r) => [r.part_id, r]))
     },
     async due(lang, now, limit) {
-      const rows = check<Array<PartState & { parts: Part | Part[] }>>(
+      const rows = check<PartState[]>(
         'Could not load your progress',
         await backend()
           .from('learner_parts')
-          .select(`${STATE_COLUMNS}, parts!inner(${PART_COLUMNS})`)
-          .eq('parts.lang', lang)
+          .select(STATE_COLUMNS)
+          .eq('lang', lang)
           .lte('due_at', now.toISOString())
           .order('lapses', { ascending: false })
           .order('due_at', { ascending: true })
           .limit(limit),
       )
-      // A to-one embed arrives as an object; a list is accepted too.
-      return rows.map(({ parts, ...state }): PartRecord => ({
-        part: Array.isArray(parts) ? (parts[0] as Part) : parts,
-        state,
-      }))
+      return rows.map((state): PartRecord => ({ part: partFromId(state.part_id), state }))
     },
     async dueCount(lang, now) {
       const res = await backend()
-        .from('learner_parts')
-        .select('part_id, parts!inner(lang, phrase_parts!inner(phrase_id))', {
-          count: 'exact',
-          head: true,
-        })
-        .eq('parts.lang', lang)
+        .from('held_parts')
+        .select('part_id', { count: 'exact', head: true })
+        .eq('lang', lang)
         .lte('due_at', now.toISOString())
       if (res.error) throw new Error(`Could not load your progress. ${friendlyMessage(res.error)}`)
       return res.count ?? 0
@@ -98,7 +91,7 @@ export function createRemoteStore(): LearnStore {
       if (states.length === 0) return
       check(
         'Could not save your progress',
-        await backend().rpc('save_part_states', { p_states: states }),
+        await backend().from('learner_parts').upsert(states, { onConflict: 'owner_id,part_id' }),
       )
     },
     async addAttempt(a) {
@@ -170,13 +163,7 @@ export function createRemoteStore(): LearnStore {
     async saveSession(s) {
       check(
         'Could not save your session',
-        await backend().rpc('save_daily_session', {
-          p_day: s.day,
-          p_planned: s.planned,
-          p_done: s.done,
-          p_seconds: s.seconds,
-          p_finished: s.finished,
-        }),
+        await backend().from('daily_sessions').upsert(s, { onConflict: 'owner_id,day' }),
       )
     },
     async finishedDays() {

@@ -24,6 +24,19 @@ adding: a new feature, option or doc needs a reason a judge or a learner would n
   folder), and `docs/phone-checklist.md` on a real Android Chrome and iPhone Safari.
 - `docs/deploy.md` explains each check, the grader's groups and the deploy gates.
 
+## Amplify work: use the aws-amplify skill
+
+Load the `aws-amplify` skill before touching or answering about `amplify.jsonc`, `migrations/`, auth, row-level
+security, environment variables, logs, `infra/bootstrap.yaml`, the deploy workflow or a failed deploy, and read the
+references it names for the task. A hook installs it in cloud sessions; elsewhere, or if it is not listed:
+`aws agent-toolkit add-skill --skill-name aws-amplify`, then read `~/.claude/skills/aws-amplify/SKILL.md`.
+
+- This file wins where they differ: production deploys here go through `main`, and AWS commands run on the
+  owner's machine.
+- When the skill changes a decision, add a dated line to `docs/agent-evidence/aws-amplify-skill.txt` saying what
+  it changed. The competition asks for proof that the skill was used. Record only what happened.
+- Do not copy the skill's files into this repository: they carry no license.
+
 ## The landing page
 
 A browser that has not opened a phrase or signed in (`src/lib/visitor.ts`) gets the landing page at `/`: the
@@ -67,7 +80,8 @@ redraws the share card.
 ## Deploys
 
 `scripts/first-deploy.sh` is safe to re-run and ends in the gates (deployed commit, warmed examples,
-log scan). `.github/workflows/deploy.yml` deploys a push to `main` without them. After a deploy that
+log scan). `.github/workflows/deploy.yml` deploys a push to `main` to preview, checks it
+(`scripts/check-preview.mjs`), then deploys production, without the other gates. After a deploy that
 changes prompts or sample phrases, run `node scripts/warm-examples.mjs <app URL>`.
 
 - Keep `CLI_TABLE` in `first-deploy.sh` in step with the `aws` commands it runs.

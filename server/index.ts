@@ -8,6 +8,7 @@ import {
   createSqlUsageStore,
   createUserDbFactory,
 } from './services/db.ts'
+import { createAccounts } from './services/account.ts'
 import { createPolly, speak } from './services/speak.ts'
 import { checkMeaning } from './services/check.ts'
 import { meaningOf } from './services/meaning.ts'
@@ -38,6 +39,7 @@ const app = createApp({
   usage: createSqlUsageStore(config),
   examples: createSqlExampleStore(config),
   users: createUserDbFactory(config),
+  accounts: createAccounts(config),
   pingBackend: createBackendPing(config),
 })
 

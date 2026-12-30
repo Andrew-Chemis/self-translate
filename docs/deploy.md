@@ -54,8 +54,9 @@ scripts/first-deploy.sh --profile <aws-profile> --repo <github-org>/<github-repo
 - `--budget-email` also creates a monthly cost budget for the whole account (default 10 USD) that emails at 80% spent and at a 100% forecast. Without it no budget is created.
 - Every Amplify app starts with two environments, `production` and `preview`. The script deploys `production`. The `backend user` commands work on `preview` unless you pass `--env production`.
 - **APP_URL**: the production URL is printed by the deploy. To read it again, run `aws amplifygen3 env get --app self-translate --env production`, which shows the environment's details.
-- The script ends by printing three `gh` commands: set the `AWS_DEPLOY_ROLE_ARN` secret and the `AWS_REGION` and `APP_URL` variables (the keep-alive workflow needs `APP_URL`). After that, every push to `main` runs `deploy.yml`, which downloads the variables, builds, runs `aws amplifygen3 deploy --env production --prebuilt` and tags the release.
-- Auth emails (verification, password reset, account deletion) are sent from Amplify's shared no-reply sender, which allows about 100 auth emails per AWS account, Region and UTC day across all its backends. Past that, sign-ups cannot verify until the next UTC day; for more, set up your own SMTP server in `amplify.jsonc` (see the Amplify auth email docs).
+- The script ends by printing three `gh` commands: set the `AWS_DEPLOY_ROLE_ARN` secret and the `AWS_REGION` and `APP_URL` variables (the keep-alive workflow needs `APP_URL`). After that, every push to `main` runs `deploy.yml`, which downloads the variables, builds, deploys the build to `preview`, checks it, deploys the same build to `production` and tags the release.
+- **Preview gate:** `preview` has its own database and accounts. `scripts/check-preview.mjs` creates a throwaway learner there, saves and reads a sentence, checks that a visitor cannot read it, and deletes the account; a failure stops the run before production. It calls no paid service. Migrations are tested on preview's data, not on a copy of production's, so take `aws amplifygen3 db dump --env production` before one that drops or rewrites data: the free plan has no point-in-time recovery. Outside production the daily caps default to 20.
+- Auth emails (verification, password reset) are sent from Amplify's shared no-reply sender, which allows about 100 auth emails per AWS account, Region and UTC day across all its backends. Past that, sign-ups cannot verify until the next UTC day; for more, set up your own SMTP server in `amplify.jsonc` (see the Amplify auth email docs).
 
 <details>
 <summary>Manual fallback</summary>
@@ -102,7 +103,7 @@ The deploy role can reach every backend in its account (Amplify's backend action
 
 A 429 `rate_limited` answered to the live run waits and retries up to three times (10, 20 and 30 s); a `cap_*` answer makes that check SKIP with "capped", never FAIL.
 
-Owner actions the scan cannot do for you: commit a real aws-amplify skill log (see `docs/agent-evidence/README.md`), add the demo video and article URLs, make the repository public, and run PageSpeed once on the public URL after the last deploy.
+Owner actions the scan cannot do for you: add the demo video and article URLs, and run PageSpeed once on the public URL after the last deploy.
 
 ### Group H, "Second look"
 
