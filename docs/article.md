@@ -16,12 +16,12 @@ It's for someone who has started a language, has things to say today, and has no
 
 ## What it does with one sentence
 
-Type "I left my phone in the taxi" and choose Japanese. You get タクシーに携帯を忘れちゃった, which is how you'd tell a friend.
+Type "I left my phone in the taxi" and choose Japanese. You get タクシーに携帯を忘れました, polite enough to tell the taxi company.
 
 1. **Hear it.** Play it at normal speed or slowly. Tap any word to hear only that word and see its meaning. Japanese can be shown in kanji, kana or Latin letters.
-2. **Build it up.** The app plays the last piece, _wasurechatta_, and waits for you to repeat it. Then _keitai o wasurechatta_. Then the whole sentence.
+2. **Build it up.** The app plays the last piece, _wasuremashita_, and waits for you to repeat it. Then _keitai o wasuremashita_. Then the whole sentence.
 3. **Say it.** The Japanese disappears and you answer from the English. I typed "train" instead of "taxi" on purpose, and it told me what my answer meant: "I forgot my phone on the train."
-4. **Get it back.** The word you missed returns in your next practice.
+4. **Get it back.** The app shows which word you missed, and the whole sentence returns in your next practice.
 
 It also works the other way round: say something in the language you're learning, see what it means in English, and confirm or correct it. There are 32 sample phrases for anyone who wants to look around first.
 
