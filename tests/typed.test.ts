@@ -116,6 +116,16 @@ describe('typed attempts rate words only', () => {
   })
 })
 
+describe('romaji spelled the other way in the translation', () => {
+  it('scores the Hepburn spelling of a word the model wrote as "masita"', () => {
+    const target = {
+      natural: '忘れました',
+      gloss: [gloss('忘れました', 0, { reading: 'わすれました', romaji: 'wasuremasita' })],
+    }
+    expect(scoreTyped('ja', target, 'wasuremashita').percent).toBe(100)
+  })
+})
+
 describe('sound bank decoys', () => {
   it('offers sounds that are easy to confuse with the word, not unrelated ones', () => {
     const to = gloss('と', 0, { reading: 'と' })

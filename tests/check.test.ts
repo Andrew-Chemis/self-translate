@@ -55,6 +55,11 @@ describe('buildCheckRequest', () => {
     expect(old.output_config).not.toHaveProperty('effort')
     expect(old.max_tokens).toBe(CHECK_ANSWER_TOKENS)
   })
+
+  it('never lets a swapped word count as close', () => {
+    expect(req.system).toContain('"off" when any part says something different, even one word')
+    expect(req.system).not.toContain('small meaning error')
+  })
 })
 
 describe('Italian check prompt', () => {
