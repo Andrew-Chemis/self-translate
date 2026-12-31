@@ -40,6 +40,15 @@ function capAssembled(grade: SayItGrade, assembled: boolean): SayItGrade {
 }
 
 /** The line under the recorder: the grade, or what the pieces showed. */
-export function gradeText(grade: SayItGrade, from: AnswerSource): string {
+export function gradeText(
+  grade: SayItGrade,
+  from: AnswerSource,
+  checked = true,
+  percent = 100,
+): string {
+  if (from !== 'bank' && !checked) {
+    if (grade === 'correct') return percent === 100 ? 'Words: all matched' : 'Words: most matched'
+    return grade === 'close' ? 'Words: some matched' : 'Words: not yet'
+  }
   return from === 'bank' ? 'Built from pieces' : GRADE_LABEL[grade]
 }

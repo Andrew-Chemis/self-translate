@@ -131,6 +131,7 @@ export function createLocalStore(storage: Storage2 | null = defaultStorage()): L
       const due = Object.values(states).filter(
         (s) =>
           parts[s.part_id]?.lang === lang &&
+          parts[s.part_id]?.kind === 'word' &&
           held.has(s.part_id) &&
           Date.parse(s.due_at) <= now.getTime(),
       )
@@ -144,6 +145,7 @@ export function createLocalStore(storage: Storage2 | null = defaultStorage()): L
       return Object.values(states).filter(
         (s) =>
           parts[s.part_id]?.lang === lang &&
+          parts[s.part_id]?.kind === 'word' &&
           held.has(s.part_id) &&
           Date.parse(s.due_at) <= now.getTime(),
       ).length

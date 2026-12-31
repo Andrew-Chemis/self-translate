@@ -363,7 +363,7 @@ function emptyMessage(nothingLoaded: boolean): string {
 
 function HistoryFilters({ list }: { list: ReturnType<typeof useHistoryList> }) {
   return (
-    <>
+    <div className="filters">
       <label className="field">
         <span>Search loaded phrases</span>
         <input type="search" value={list.query} onChange={(e) => list.setQuery(e.target.value)} />
@@ -378,6 +378,6 @@ function HistoryFilters({ list }: { list: ReturnType<typeof useHistoryList> }) {
           Practice again only
         </label>
       </div>
-    </>
+    </div>
   )
 }

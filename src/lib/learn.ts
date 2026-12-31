@@ -172,23 +172,17 @@ export function recordDrill(
     translation?: MatchTarget
     part: Part
     heard: boolean
-    mode?: 'drill' | 'review'
-    /** Typed or assembled: nothing was said, so a pass is never better than Hard. */
-    typed?: boolean
     now?: Date
   },
 ): Promise<Recorded> {
-  const review = input.mode === 'review' && !input.typed
   const { now = new Date() } = input
-  let outcome: Outcome = 'again'
-  if (input.heard) outcome = review ? 'good' : 'hard'
   return recordAttempt(store, {
     lang: input.lang,
-    mode: input.mode ?? 'drill',
+    mode: 'drill',
     phraseKey: input.phraseKey,
     ...(input.translation ? { translation: input.translation } : {}),
     matchPercent: input.heard ? 100 : 0,
-    reviewed: [{ part: input.part, outcome }],
+    reviewed: [{ part: input.part, outcome: input.heard ? 'hard' : 'again' }],
     now,
   })
 }
@@ -198,42 +192,24 @@ export function rememberPhrase(phrase: DeckPhrase): Promise<void> {
   return learnStore(true).remember(phrase)
 }
 
-export type PlanItem =
-  | { kind: 'part'; part: Part; state: PartState; phrase: DeckPhrase; wordIndex: number }
-  | { kind: 'phrase'; phrase: DeckPhrase }
+/** Sentences in one session. */
+const PLAN_PHRASES = 5
 
-/** Parts to review in a session, then phrases to say whole: about 12 minutes at a relaxed pace. */
-const PLAN_PARTS = 6
-const PLAN_PHRASES = 2
-
-/** Due parts that keep failing first, each with a phrase to hear it in, then those phrases whole. */
+/** The phrases that hold due words, the most urgent first. */
 export async function planSession(
   store: LearnStore,
   lang: LangCode,
   now: Date,
-): Promise<PlanItem[]> {
+): Promise<DeckPhrase[]> {
   const due = await store.due(lang, now, 40)
-  const phrases = await store.phraseForParts(
-    lang,
-    due.map((d) => d.part.id),
-  )
-  const items: PlanItem[] = []
-  for (const { part, state } of due) {
-    if (items.length >= PLAN_PARTS) break
-    const phrase = phrases.get(part.id)
-    const wordIndex = phrase
-      ? partsOfPhrase(lang, phrase.translation).find((p) => p.id === part.id)?.wordIndex
-      : undefined
-    if (phrase && wordIndex !== undefined)
-      items.push({ kind: 'part', part, state, phrase, wordIndex })
+  const ids = due.map((d) => d.part.id)
+  const phrases = await store.phraseForParts(lang, ids)
+  const plan = new Map<string, DeckPhrase>()
+  for (const id of ids) {
+    const phrase = phrases.get(id)
+    if (phrase && !plan.has(phrase.key)) plan.set(phrase.key, phrase)
   }
-  const seen = new Set<string>()
-  for (const item of items.slice()) {
-    if (item.kind !== 'part' || seen.has(item.phrase.key) || seen.size >= PLAN_PHRASES) continue
-    seen.add(item.phrase.key)
-    items.push({ kind: 'phrase', phrase: item.phrase })
-  }
-  return items
+  return [...plan.values()].slice(0, PLAN_PHRASES)
 }
 
 /** The plan, saved so the streak and the next visit know a session was started. */

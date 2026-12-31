@@ -1,42 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { formatDay, localDay, startOfDay } from '../../shared/dates.ts'
 import type { LangCode } from '../../shared/languages.ts'
-import { missedSounds } from '../../shared/sounds.ts'
 import { countedProofs, isTypedProof, weekStart, wordsUsed } from '../../shared/proof.ts'
 import { Notice } from '../components/Notice.tsx'
 import { PhraseSession } from '../components/PhraseSession.tsx'
+import { StepHeading } from '../components/StepHeading.tsx'
 import { WeekDots } from '../components/WeekDots.tsx'
 import { usedWords } from '../components/ProofParts.tsx'
 import { ProofRun } from '../components/ProofRun.tsx'
 import { Skeleton } from '../components/Skeleton.tsx'
-import { SoundDrill } from '../components/SoundDrill.tsx'
 import type { PhraseRow } from '../../shared/types.ts'
-import { PhraseAudio, audioErrorMessage } from '../lib/audio.ts'
-import {
-  describePartId,
-  sessionFeedback,
-  soundsTally,
-  streakOf,
-  type Feedback,
-} from '../lib/companion.ts'
-import type { DueCount } from '../lib/dueCount.ts'
-import {
-  learnStore,
-  planSession,
-  recordDrill,
-  saveProgress,
-  startSession,
-  type PlanItem,
-} from '../lib/learn.ts'
-import type { ProofRecord, SessionRecord } from '../lib/learnTypes.ts'
+import { describePartId, sessionFeedback, streakOf, type Feedback } from '../lib/companion.ts'
+import { learnStore, planSession, saveProgress, startSession } from '../lib/learn.ts'
+import type { DeckPhrase, ProofRecord, SessionRecord } from '../lib/learnTypes.ts'
 import { TodayLinkProvider } from '../lib/nav.tsx'
 import { listPhrases } from '../lib/phrases.ts'
 import { sortByDue, weekDots } from '../lib/review.ts'
-import { playInMode } from '../lib/speed.ts'
 import { PracticeSession } from './PracticeSession.tsx'
 
 type Stage = 'loading' | 'failed' | 'ready' | 'running' | 'finished'
-type NextDue = { partId: string; at: string } | null
 
 function proofHeadline(proof: ProofRecord): string {
   const counts = wordsUsed(proof.turns)
@@ -48,210 +30,64 @@ function proofHeadline(proof: ProofRecord): string {
 const SAVED_PER_SESSION = 10
 /** Enough recent proofs to find the one that counted in each of the last weeks. */
 const PROOFS_LOADED = 16
-const TEN_YEARS_MS = 10 * 365 * 24 * 60 * 60 * 1000
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
-/** "once", "twice", "3 times". */
-const times = (n: number) => ['once', 'twice'][n - 1] ?? `${n} times`
-
-/** Why an item is in the session, in words the learner can check against what they did. */
-function whyText(item: PlanItem): string {
-  const { english } = item.phrase
-  // A sentence that ends itself takes no second full stop after the quote.
-  const end = /[.!?]$/.test(english) ? `"${english}"` : `"${english}".`
-  if (item.kind === 'phrase') return `A phrase holding a sound that is due, from ${end}`
-  const { lapses } = item.state
-  if (lapses > 0) return `Missed ${times(lapses)}, last in ${end}`
-  return `New in "${english}"; this is its first review.`
-}
-
-/** About 90 seconds a part and 2 minutes a phrase. */
-function minutesFor(items: readonly PlanItem[]): number {
-  const seconds = items.reduce((sum, i) => sum + (i.kind === 'part' ? 90 : 120), 0)
-  return Math.max(1, Math.round(seconds / 60))
-}
-
-/** One due part, reviewed on the word that holds it: hear it slowly, say it, rated at once. */
-function PartReview({
-  item,
+function PlanStep({
+  phrase,
   anonymous,
-  onRated,
+  onAnswered,
   onNext,
 }: {
-  item: Extract<PlanItem, { kind: 'part' }>
+  phrase: DeckPhrase
   anonymous: boolean
-  onRated: (nextDue: NextDue) => void
+  onAnswered: () => void
   onNext: () => void
 }) {
-  const { part, phrase, wordIndex } = item
-  const store = learnStore(anonymous)
-  const entry = phrase.translation.gloss[wordIndex]
-  const audio = useRef<PhraseAudio | null>(null)
-  const [error, setError] = useState('')
-
-  useEffect(
-    () => () => {
-      audio.current?.dispose()
-      audio.current = null
-    },
-    [],
-  )
-  if (!entry) return null
-
-  const isHeard =
-    part.kind === 'sound'
-      ? undefined
-      : (text: string) =>
-          missedSounds(part.lang, { natural: entry.word, gloss: [entry] }, text).length === 0
-  const playWord = (speed: 'slow' | 'normal') => {
-    const player = (audio.current ??= new PhraseAudio(phrase.getAudio))
-    player.unlock()
-    const span = phrase.timings?.words[wordIndex]
-    setError('')
-    playInMode(player, speed, span ? { span, kind: 'words' } : null).catch((err: unknown) =>
-      setError(audioErrorMessage(err)),
-    )
-  }
-
+  const [checked, setChecked] = useState(false)
   return (
-    <div className="today-item">
-      <p className="muted small">{whyText(item)}</p>
-      <SoundDrill
-        key={part.id}
-        lang={part.lang}
-        entry={entry}
-        unit={part.surface}
-        isHeard={isHeard}
+    <>
+      <PhraseSession
+        english={phrase.english}
+        targetLang={phrase.lang}
+        translation={phrase.translation}
+        timings={phrase.timings}
+        getAudio={phrase.getAudio}
         anonymous={anonymous}
-        tries={1}
-        backLabel="Next item"
-        advancing
-        onPlayWord={playWord}
-        onResult={(heard, _n, last, typed) => {
-          if (!last) return
-          void recordDrill(store, {
-            lang: part.lang,
-            phraseKey: phrase.key,
-            translation: phrase.translation,
-            part,
-            heard,
-            mode: 'review',
-            typed,
-          })
-            .then((r) => onRated(r.nextDue))
-            .catch(() => onRated(null))
+        initialMode="say"
+        onSayItGraded={() => {
+          setChecked(true)
+          onAnswered()
         }}
-        onBack={onNext}
+        {...(anonymous ? { learnKey: phrase.key } : { practiceId: phrase.key })}
       />
-      {error && <Notice kind="error">{error}</Notice>}
-    </div>
+      <button className={checked ? 'btn primary wide' : 'btn wide'} onClick={onNext}>
+        {checked ? 'Next sentence' : 'Skip'}
+      </button>
+    </>
   )
 }
 
-function RunningStep({
-  item,
-  index,
-  steps,
-  saved,
-  anonymous,
-  onRated,
-  onNext,
-}: {
-  item: PlanItem | undefined
-  index: number
-  steps: number
-  saved: PhraseRow[]
-  anonymous: boolean
-  onRated: (nextDue: NextDue) => void
-  onNext: () => void
-}) {
-  return (
-    <TodayLinkProvider value={null}>
-      <p className="muted small">{item ? `Item ${index + 1} of ${steps}` : ''}</p>
-      {item?.kind === 'part' && (
-        <PartReview
-          key={`${index}:${item.part.id}`}
-          item={item}
-          anonymous={anonymous}
-          onRated={onRated}
-          onNext={onNext}
-        />
-      )}
-      {item?.kind === 'phrase' && (
-        <>
-          <p className="muted small">{whyText(item)}</p>
-          <PhraseSession
-            key={`${index}:${item.phrase.key}`}
-            english={item.phrase.english}
-            targetLang={item.phrase.lang}
-            translation={item.phrase.translation}
-            timings={item.phrase.timings}
-            getAudio={item.phrase.getAudio}
-            anonymous={anonymous}
-            initialMode="say"
-            {...(anonymous ? { learnKey: item.phrase.key } : { practiceId: item.phrase.key })}
-          />
-          <button className="btn primary" onClick={onNext}>
-            Next item
-          </button>
-        </>
-      )}
-      {!item && saved.length > 0 && (
-        <PracticeSession
-          phrases={saved}
-          onUpdated={() => {}}
-          onClose={onNext}
-          closeLabel="Back to Today"
-          counterLabel="Saved sentence"
-        />
-      )}
-    </TodayLinkProvider>
-  )
-}
-
-/** The line under the session button: loading, what is due, or what to do when nothing is. */
-function todayNote(stage: Stage, steps: number, planText: string): string {
-  if (stage === 'loading') return 'Loading your session'
-  if (stage !== 'ready') return ''
-  if (steps > 0) return planText
-  return 'Nothing is due yet. Say a sentence and what you miss comes back here.'
-}
-
-/** The count from the plan itself, for the moment before the app's count arrives. */
-function derivedDue(plan: readonly PlanItem[], saved: readonly PhraseRow[]): DueCount {
-  const parts = plan.filter((i) => i.kind === 'part').length
-  return { parts, phrases: saved.length, total: parts + saved.length }
-}
-
-function planSentence(count: DueCount, { saved }: Loaded, plan: readonly PlanItem[]): string {
-  if (count.total === 0) return 'Nothing is due right now.'
-  const parts = [
-    count.parts > 0 && plural(count.parts, 'sound or word'),
-    count.phrases > 0 && plural(count.phrases, 'saved sentence'),
-  ].filter(Boolean)
-  const minutes = plural(minutesFor(plan) + (saved.length > 0 ? 3 : 0), 'minute')
-  return `${count.total} due: ${parts.join(' and ')}. Today's session takes the most urgent, about ${minutes}.`
-}
-
-/** The summary of a finished session: one labelled line each, with the proof one tap away. */
-function Summary({ feedback }: { feedback: Feedback }) {
+function Summary({ feedback, due }: { feedback: Feedback | null; due: boolean }) {
   return (
     <div className="heard">
-      <p>
-        <strong>Done for today.</strong> Come back tomorrow to keep the streak.
-      </p>
-      <ul className="feedback">
-        <li>
-          <strong>{feedback.improvedLabel}:</strong> {feedback.improved}
-        </li>
-        <li>
-          <strong>Not heard yet:</strong> {feedback.fails}
-        </li>
-        <li>
-          <strong>Next:</strong> {feedback.next}
-        </li>
-      </ul>
+      <StepHeading>{due ? 'Ready to try again' : 'Done for today'}</StepHeading>
+      {!due && <p>Come back tomorrow to keep the streak.</p>}
+      {feedback && (
+        <ul className="feedback">
+          <li>
+            <strong>Practiced today:</strong> {feedback.practiced}
+          </li>
+          {feedback.learn && (
+            <li>
+              <strong>Still to learn:</strong> {feedback.learn}
+            </li>
+          )}
+          <li>
+            <strong>Next:</strong> {feedback.next}
+          </li>
+        </ul>
+      )}
     </div>
   )
 }
@@ -282,13 +118,12 @@ function Streak({ loaded, streak, today }: { loaded: Loaded; streak: number; tod
   )
 }
 
-/** The daily session: due sounds, words and saved sentences in one plan, with one streak. */
+/** The daily session: the learner's own sentences that hold due words, then the saved ones due. */
 export function Today({
   lang,
   anonymous,
   onSignUp,
   onSpeak,
-  due,
   onSessionEnd,
 }: {
   lang: LangCode
@@ -296,22 +131,18 @@ export function Today({
   onSignUp: () => void
   /** Opens the Speak screen, where a sentence is said. */
   onSpeak: () => void
-  /** The count the app already read; null until it arrives. */
-  due: DueCount | null
   /** A session finished, so the app reads the count again. */
   onSessionEnd: () => void
 }) {
   const store = learnStore(anonymous)
   const [stage, setStage] = useState<Stage>('loading')
-  const [plan, setPlan] = useState<PlanItem[]>([])
+  const [plan, setPlan] = useState<DeckPhrase[]>([])
   const [loaded, setLoaded] = useState<Loaded>(EMPTY)
   const [index, setIndex] = useState(0)
   const [streak, setStreak] = useState(0)
   const [feedback, setFeedback] = useState<Feedback | null>(null)
   const [proof, setProof] = useState<ProofRecord | null>(null)
   const [asOf, setAsOf] = useState(0)
-  // A session was already finished when this screen opened, and more is due now: offered as one more round.
-  const [again, setAgain] = useState(false)
   const [pageDate] = useState(() => new Date())
   const [proofOpen, setProofOpen] = useState(false)
   const [error, setError] = useState('')
@@ -319,28 +150,20 @@ export function Today({
   const session = useRef<SessionRecord | null>(null)
   const startedAt = useRef(0)
   const done = useRef(0)
-  const nextDue = useRef<NextDue>(null)
-  const steps = plan.length + (loaded.saved.length > 0 ? 1 : 0)
+  const answered = useRef(false)
+  const [skipped, setSkipped] = useState(false)
+  const steps = plan.length + loaded.saved.length
 
   const summarise = useCallback(
     async (latest: ProofRecord | null) => {
       const now = new Date()
       const since = startOfDay(now).toISOString()
-      const [attempts, days, every] = await Promise.all([
-        store.attempts(since, lang),
-        store.finishedDays(),
-        store.due(lang, new Date(now.getTime() + TEN_YEARS_MS), 500),
-      ])
-      const today = localDay(now)
+      const attempts = await store.attempts(since, lang)
       setFeedback(
         sessionFeedback({
           attempts,
-          soundCount: soundsTally(every).total,
-          firstSession: days.every((day) => day === today),
           name: describePartId,
-          nextDue: nextDue.current,
           proofToDo: !latest || latest.week_start !== weekStart(now),
-          now,
         }),
       )
     },
@@ -371,9 +194,8 @@ export function Today({
         setStreak(streakOf(days, now))
         setProof(latest)
         setAsOf(now.getTime())
-        setPlan(items)
+        setPlan(items.filter((i) => !saved.some((row) => row.id === i.key)))
         setLoaded({ saved, started: days.length > 0, days: weekDots(days, now) })
-        setAgain(Boolean(today?.finished) && items.length + saved.length > 0)
         setStage(today?.finished ? 'finished' : 'ready')
         if (today?.finished) await summarise(latest)
       } catch {
@@ -402,8 +224,8 @@ export function Today({
       session.current = await startSession(store, steps, now)
       startedAt.current = now.getTime()
       done.current = session.current.done
-      nextDue.current = null
-      setAgain(false)
+      answered.current = false
+      setSkipped(false)
       setIndex(0)
       setStage('running')
     } catch {
@@ -411,37 +233,30 @@ export function Today({
     }
   }
 
-  const advance = async () => {
-    done.current += 1
-    const finished = index + 1 >= steps
-    const seconds = Math.round((Date.now() - startedAt.current) / 1000)
+  const advance = async (by = 1) => {
+    done.current += by
+    if (index + by < steps) {
+      setIndex(index + by)
+      return
+    }
+    if (!answered.current) {
+      setSkipped(true)
+      setStage(session.current?.finished ? 'finished' : 'ready')
+      return
+    }
     try {
-      if (session.current) {
+      if (session.current)
         session.current = await saveProgress(store, session.current, {
           done: done.current,
-          seconds: (session.current.seconds ?? 0) + seconds,
-          finished,
+          seconds:
+            (session.current.seconds ?? 0) + Math.round((Date.now() - startedAt.current) / 1000),
+          finished: true,
         })
-      }
     } catch {
       setError('Your progress could not be saved this time.')
     }
-    if (!finished) {
-      startedAt.current = Date.now()
-      setIndex(index + 1)
-      return
-    }
-    const days = await store.finishedDays().catch(() => [])
-    const now = new Date()
-    setStreak(streakOf(days, now))
-    setLoaded((l) => ({ ...l, started: l.started || days.length > 0, days: weekDots(days, now) }))
-    await summarise(proof).catch(() => {})
-    setStage('finished')
     onSessionEnd()
-  }
-
-  const rated = (next: NextDue) => {
-    if (next && (!nextDue.current || next.at < nextDue.current.at)) nextDue.current = next
+    reload()
   }
 
   const openProof = () => {
@@ -449,7 +264,7 @@ export function Today({
     window.scrollTo?.(0, 0)
   }
 
-  const item = plan[index]
+  const phrase = plan[index]
   if (proofOpen) {
     return (
       <ProofRun
@@ -464,15 +279,19 @@ export function Today({
       />
     )
   }
-  const planText = planSentence(due ?? derivedDue(plan, loaded.saved), loaded, plan)
   const running = stage === 'running'
-
-  const total = (due ?? derivedDue(plan, loaded.saved)).total
   const nothingDue = stage === 'ready' && steps === 0
-  const note = todayNote(stage, steps, planText)
+  let note = ''
+  if (stage === 'loading') note = 'Loading your session'
+  else if (stage === 'ready') {
+    if (skipped) note = 'You skipped every sentence. They are still here when you want them.'
+    else if (steps > 0)
+      note = `${plural(steps, 'sentence')} to say, about ${plural(steps * 2, 'minute')}.`
+    else note = 'Nothing is due yet. Say a sentence and what you miss comes back here.'
+  }
 
   return (
-    <div>
+    <div className={running ? undefined : 'today-home'}>
       <section className="card today">
         <h2>Today</h2>
         <Streak loaded={loaded} streak={streak} today={pageDate} />
@@ -486,26 +305,40 @@ export function Today({
           {note}
         </output>
         {running && (
-          <RunningStep
-            item={item}
-            index={index}
-            steps={steps}
-            saved={loaded.saved}
-            anonymous={anonymous}
-            onRated={rated}
-            onNext={() => void advance()}
-          />
+          <TodayLinkProvider value={null}>
+            {phrase ? (
+              <>
+                <StepHeading key={index}>
+                  Sentence {index + 1} of {steps}
+                </StepHeading>
+                <PlanStep
+                  key={phrase.key}
+                  phrase={phrase}
+                  anonymous={anonymous}
+                  onAnswered={() => {
+                    answered.current = true
+                  }}
+                  onNext={() => void advance()}
+                />
+              </>
+            ) : (
+              <PracticeSession
+                phrases={loaded.saved}
+                first={plan.length + 1}
+                total={steps}
+                onAnswered={() => {
+                  answered.current = true
+                }}
+                onClose={() => void advance(loaded.saved.length)}
+              />
+            )}
+          </TodayLinkProvider>
         )}
-        {stage === 'finished' && feedback && <Summary feedback={feedback} />}
-        {stage === 'finished' && !feedback && (
+        {stage === 'finished' && <Summary feedback={feedback} due={steps > 0} />}
+        {stage === 'finished' && steps > 0 && (
           <p>
-            <strong>Done for today.</strong> Come back tomorrow to keep the streak.
-          </p>
-        )}
-        {stage === 'finished' && again && (
-          <p>
-            <button className="btn primary" onClick={() => void start()}>
-              Review {total} due now
+            <button className="btn primary wide" onClick={() => void start()}>
+              Practice again
             </button>
           </p>
         )}

@@ -12,7 +12,7 @@ interface SegmentOption<T extends string> {
 
 /**
  * A radio group drawn as joined buttons. `onSelect` also fires for the active segment, so a
- * caller can treat a second tap as "again". Arrow keys move and select, like native radios.
+ * caller can treat a second tap as "again". Arrow keys move focus only, because selecting can start a paid translation.
  * With `icon`, every segment keeps a 14 px icon slot, so the icon changing never moves the label.
  * A state change here is colour only: weight and borders never change, so no segment resizes.
  */
@@ -49,7 +49,6 @@ export function Segmented<T extends string>(props: {
             if (to === null) return
             e.preventDefault()
             refs.current[to]?.focus()
-            onSelect((options[to] as SegmentOption<T>).value)
           }}
         >
           {icon && (

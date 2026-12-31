@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { LANGUAGES, LANG_CODES, isLangCode, type LangCode } from '../shared/languages.ts'
 import { ScreenBoundary } from './components/ScreenBoundary.tsx'
 import { Segmented } from './components/Segmented.tsx'
+import type { Draft } from './components/PracticePanel.tsx'
 import { Skeleton } from './components/Skeleton.tsx'
 import { PrefsProvider } from './lib/prefs.tsx'
 import { TodayLinkProvider } from './lib/nav.tsx'
@@ -253,6 +254,8 @@ function Booting({ state, onRetry }: { state: string; onRetry: () => void }) {
   )
 }
 
+const NO_DRAFT: Draft = { text: '', translated: null }
+
 const LANG_KEY = 'self-translate.lang'
 
 /** A link may name the language, such as `/?lang=es`; else the one used last in this browser. */
@@ -302,9 +305,18 @@ export function App() {
   const dueTotal = due?.total ?? 0
   const [online, setOnline] = useState(() => navigator.onLine !== false)
 
+  // The sentence on Speak. It belongs to whoever is signed in, so a change of account drops it.
+  const draft = useRef<Draft>(NO_DRAFT)
+  const account = useRef<string | null>(null)
+  const settleAccount = useCallback((email: string) => {
+    if (account.current !== null && account.current !== email) draft.current = NO_DRAFT
+    account.current = email
+  }, [])
+
   const refreshSession = useCallback(async () => {
     const { data } = await backend().auth.getSession()
     const email = data?.session?.user?.email
+    settleAccount(data?.session ? (email ?? 'signed in') : '')
     if (data?.session) {
       setSession({ status: 'in', email: email ?? '' })
       markStarted()
@@ -313,7 +325,7 @@ export function App() {
       setSession({ status: 'out' })
       setDue(null)
     }
-  }, [markStarted])
+  }, [markStarted, settleAccount])
 
   const boot = useCallback(() => {
     initBackend()
@@ -369,6 +381,7 @@ export function App() {
 
   const signedIn = session.status === 'in'
   const goHome = () => {
+    draft.current = NO_DRAFT
     setResetting(false)
     navigate(signedIn ? landingTab(dueTotal) : 'speak')
     setHomeKey((k) => k + 1)
@@ -438,7 +451,6 @@ export function App() {
                     anonymous={!signedIn}
                     onSignUp={goSignUp}
                     onSpeak={() => navigate('speak')}
-                    due={due}
                     onSessionEnd={refreshDue}
                   />
                 )}
@@ -452,6 +464,7 @@ export function App() {
                 {shown === 'speak' && (
                   <Speak
                     key={homeKey}
+                    draftRef={draft}
                     targetLang={lang}
                     anonymous={!signedIn}
                     onToday={() => navigate('today')}

@@ -287,6 +287,66 @@ describe('desktop', () => {
   })
 })
 
+describe('Leaving Speak and coming back', () => {
+  const tab = (e, name) => e.page.getByRole('button', { name, exact: true }).click()
+  const field = (e) => e.page.locator('.practice textarea')
+  const ENGLISH = 'A window seat, please.'
+
+  it('keeps unsent text, then the open translation, without a second request', async () => {
+    const e = await makeEnv({ browser, ...MOBILE })
+    try {
+      await e.go('/')
+      await field(e).fill(ENGLISH)
+      await tab(e, 'Today')
+      await e.page.getByRole('heading', { name: 'Today', exact: true }).waitFor()
+      await tab(e, 'Speak')
+      assert.equal(await field(e).inputValue(), ENGLISH)
+      await e.page.getByRole('button', { name: 'Translate to Japanese' }).click()
+      await e.page.waitForSelector('.phrase .result')
+      await tab(e, 'Today')
+      await e.page.getByRole('heading', { name: 'Today', exact: true }).waitFor()
+      await tab(e, 'Speak')
+      await e.page.waitForSelector('.phrase .result')
+      assert.equal(await e.page.locator('.phrase-english').innerText(), ENGLISH)
+      assert.deepEqual(e.state.phrasesCalls, ['ja'])
+      await e.page.locator('.top h1').getByText('Self-translate').click()
+      assert.equal(await field(e).inputValue(), '', 'the name starts over')
+    } finally {
+      await e.close()
+    }
+  })
+
+  it('forgets the sentence when the account changes', async () => {
+    const e = await makeEnv({ browser, ...MOBILE, signedIn: true })
+    try {
+      await e.go('/')
+      await tab(e, 'Speak')
+      await field(e).fill(ENGLISH)
+      await tab(e, 'Account')
+      await tab(e, 'Sign out')
+      await field(e).waitFor()
+      assert.equal(await field(e).inputValue(), '')
+    } finally {
+      await e.close()
+    }
+  })
+
+  it('translates with Enter and adds a line with Shift+Enter', async () => {
+    const e = await makeEnv({ browser, ...MOBILE })
+    try {
+      await e.go('/')
+      await field(e).fill(ENGLISH)
+      await field(e).press('Shift+Enter')
+      assert.match(await field(e).inputValue(), /\n/)
+      await field(e).press('Enter')
+      await e.page.waitForSelector('.phrase .result')
+      assert.deepEqual(e.state.phrasesCalls, ['ja'])
+    } finally {
+      await e.close()
+    }
+  })
+})
+
 describe('Empty states lead to Speak', () => {
   it('Today with nothing due offers Say a sentence in the place of the session button', async () => {
     const e = await makeEnv({ browser, ...MOBILE })

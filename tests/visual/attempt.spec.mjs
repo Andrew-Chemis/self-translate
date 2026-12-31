@@ -136,3 +136,25 @@ for (const size of [MOBILE, { ...MOBILE, w: 320, h: 640 }]) {
     })
   })
 }
+
+describe('Your turn with no microphone at 390x844', () => {
+  it('says so on one line in the dock, until the next tap', async () => {
+    const e = await makeEnv({ browser, ...MOBILE, mic: 'denied' })
+    try {
+      await openExample(e)
+      await e.page.getByRole('button', { name: 'Record yourself' }).click()
+      const line = e.page.locator('.dock .status-line')
+      await line.getByText('Microphone blocked. Choose Say it to type.').waitFor()
+      const lines = await line.evaluate((el) => {
+        const range = document.createRange()
+        range.selectNodeContents(el)
+        return new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size
+      })
+      assert.equal(lines, 1)
+      assert.equal(await e.page.locator('.attempt [role=alert]').count(), 0)
+      await shot(e, 'attempt-no-mic')
+    } finally {
+      await e.close()
+    }
+  })
+})

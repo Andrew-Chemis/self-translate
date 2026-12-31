@@ -254,8 +254,6 @@ export function SoundDrill({
       {typing && (
         <WordBank
           tokens={soundBank(lang, entry)}
-          script={script}
-          hasReadings={l.hasReadings}
           lang={l.bcp47}
           glue=""
           label="Build the word from its sounds"
@@ -305,12 +303,7 @@ function DrillActions({
       >
         {primary.label}
       </button>
-      <button
-        className="btn"
-        aria-pressed={typing}
-        disabled={busy || recording || rating}
-        onClick={onToggleTyping}
-      >
+      <button className="btn" disabled={busy || recording || rating} onClick={onToggleTyping}>
         {typing ? 'Say it aloud' : 'Type it instead'}
       </button>
       <button

@@ -8,6 +8,7 @@ import { NO_SPEECH_MESSAGE } from '../lib/phrases.ts'
 import { typedLang } from '../../shared/script.ts'
 import { useAlive } from '../lib/useAlive.ts'
 import { PHASE_LABEL, useTranscribe } from '../lib/useTranscribe.ts'
+import { useWide } from '../lib/useWide.ts'
 import { FailureNotice, type Failure } from '../components/FailureNotice.tsx'
 import { HeardResult, type Heard } from '../components/HeardResult.tsx'
 import { recordStatus } from '../components/PracticePanel.tsx'
@@ -40,6 +41,7 @@ export function TargetSpeak({
   onOpen: (open: boolean) => void
 }) {
   const lang = LANGUAGES[targetLang]
+  const wide = useWide()
   const [text, setText] = useState('')
   const [heard, setHeard] = useState<Heard | null>(null)
   const [failure, setFailure] = useState<SpeakFailure | null>(null)
@@ -143,53 +145,65 @@ export function TargetSpeak({
   const busy = phase !== 'idle'
   const value = text.trim()
   return (
-    <section className="card practice">
-      <h2 className="hero">Say something in {lang.label}.</h2>
-      <p className="speak-line">Say what you can. We show what we heard and what it means.</p>
-      <Recorder
-        recording={phase === 'recording'}
-        disabled={busy && phase !== 'recording'}
-        onClick={phase === 'recording' ? stop : startRecording}
-        ariaLabel={phase === 'recording' ? 'Stop recording' : undefined}
-        label={LABEL[phase] ?? `Speak ${lang.label}`}
-        status={recordStatus(phase, secondsLeft, idleStatus)}
-        statusClass={anonymous ? 'start' : 'start tall'}
-      >
-        <label className="field">
-          <span>{lang.label}</span>
-          <textarea
-            className="slot-field"
-            lang={typedLang(targetLang, text)}
-            value={text}
-            rows={2}
-            maxLength={MAX_ENGLISH_CHARS}
-            readOnly={busy}
-            placeholder={`Or type it in ${lang.label}${lang.hasReadings ? ' or romaji' : ''}`}
-            onChange={(e) => {
-              setText(e.target.value)
-              setFailure(null)
-            }}
+    <div className="compose">
+      <section className="card practice">
+        <h2 className="hero">Say something in {lang.label}.</h2>
+        <p className="speak-line">Say what you can. We show what we heard and what it means.</p>
+        <div className="composer">
+          <Recorder
+            fieldFirst={wide}
+            recording={phase === 'recording'}
+            disabled={busy && phase !== 'recording'}
+            onClick={phase === 'recording' ? stop : startRecording}
+            ariaLabel={phase === 'recording' ? 'Stop recording' : undefined}
+            label={LABEL[phase] ?? `Speak ${lang.label}`}
+            status={recordStatus(phase, secondsLeft, idleStatus)}
+            statusClass={anonymous ? 'start' : 'start tall'}
+          >
+            <label className="field">
+              <span>{lang.label}</span>
+              <textarea
+                className="slot-field"
+                lang={typedLang(targetLang, text)}
+                value={text}
+                rows={2}
+                maxLength={MAX_ENGLISH_CHARS}
+                readOnly={busy}
+                placeholder={`Or type it in ${lang.label}${lang.hasReadings ? ' or romaji' : ''}`}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
+                  e.preventDefault()
+                  if (!busy && value && value !== rejected) void submit(value, value !== spoken)
+                }}
+                onChange={(e) => {
+                  setText(e.target.value)
+                  setFailure(null)
+                }}
+              />
+              <span className="muted small counter" aria-live="off">
+                {text.length} / {MAX_ENGLISH_CHARS}
+              </span>
+            </label>
+          </Recorder>
+          <button
+            className="btn primary wide translate"
+            disabled={busy || !value || value === rejected}
+            onClick={() => void submit(value, value !== spoken)}
+          >
+            Show the meaning
+          </button>
+          <FailureNotice
+            failure={failure}
+            anonymous={anonymous}
+            onSignUp={onSignUp}
+            onRetry={
+              failure?.retry && value && !busy
+                ? () => void submit(value, value !== spoken)
+                : undefined
+            }
           />
-          <span className="muted small counter" aria-live="off">
-            {text.length} / {MAX_ENGLISH_CHARS}
-          </span>
-        </label>
-      </Recorder>
-      <button
-        className="btn primary wide translate"
-        disabled={busy || !value || value === rejected}
-        onClick={() => void submit(value, value !== spoken)}
-      >
-        Show the meaning
-      </button>
-      <FailureNotice
-        failure={failure}
-        anonymous={anonymous}
-        onSignUp={onSignUp}
-        onRetry={
-          failure?.retry && value && !busy ? () => void submit(value, value !== spoken) : undefined
-        }
-      />
-    </section>
+        </div>
+      </section>
+    </div>
   )
 }

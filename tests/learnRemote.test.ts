@@ -50,13 +50,15 @@ describe('the signed-in store', () => {
     })
   })
 
-  it('counts due parts that a phrase still holds, with a head query', async () => {
+  it('counts due words that a phrase still holds, with a head query', async () => {
     const lte = vi.fn(async () => ({ count: 3, error: null }))
-    const eq = vi.fn(() => ({ lte }))
+    const like = vi.fn(() => ({ lte }))
+    const eq = vi.fn(() => ({ like }))
     const select = vi.fn(() => ({ eq }))
     mocks.from.mockReturnValue({ select })
     expect(await createRemoteStore().dueCount('ja', new Date('2026-12-19T10:00:00Z'))).toBe(3)
     expect(mocks.from).toHaveBeenCalledWith('held_parts')
     expect(select).toHaveBeenCalledWith('part_id', { count: 'exact', head: true })
+    expect(like).toHaveBeenCalledWith('part_id', 'ja:w:%')
   })
 })

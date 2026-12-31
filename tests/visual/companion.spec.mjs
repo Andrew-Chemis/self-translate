@@ -65,11 +65,11 @@ describe('miss, drill, review and proof', () => {
     await e.page.getByText('Progress saved.').waitFor()
     assert.equal(await e.page.getByText(/pronunciation score|weakest sound/i).count(), 0)
     await shot(e, 'companion-missed-sounds')
-    await e.page.getByRole('button', { name: 'Drill the first sound not heard' }).click()
+    await e.page.getByRole('button', { name: 'Drill the first missed sound' }).click()
     const drill = e.page.locator('.drill')
     await drill.getByRole('heading', { name: /^Drill / }).waitFor()
     const button = await e.page
-      .getByRole('button', { name: 'Drill the first sound not heard' })
+      .getByRole('button', { name: 'Drill the first missed sound' })
       .boundingBox()
     const opened = await drill.boundingBox()
     assert.ok(
@@ -108,7 +108,7 @@ describe('miss, drill, review and proof', () => {
     await sayAloud(e, '私は猫と', 'off')
     await e.page.getByRole('button', { name: /^Build up from / }).waitFor()
     assert.equal(
-      await e.page.getByRole('button', { name: 'Drill the first sound not heard' }).count(),
+      await e.page.getByRole('button', { name: 'Drill the first missed sound' }).count(),
       0,
     )
   })
@@ -126,10 +126,10 @@ describe('miss, drill, review and proof', () => {
       await f.page.getByRole('button', { name: 'Check', exact: true }).click()
       await f.page.locator('.not-heard').getByText('と').waitFor()
       await f.page.getByText('Progress saved.').waitFor()
-      await f.page.getByRole('button', { name: 'Drill the first word not heard' }).click()
+      await f.page.getByRole('button', { name: 'Drill the first missed word' }).click()
       await f.page.getByRole('heading', { name: /^Drill / }).waitFor()
       await f.page.getByRole('button', { name: 'Type it instead' }).last().click()
-      await f.page.getByRole('button', { name: 'Add: と' }).click()
+      await f.page.getByRole('button', { name: 'Add: と,' }).click()
       await f.page.getByRole('button', { name: 'Check the word' }).click()
       await f.page.getByRole('button', { name: 'Not yet' }).click()
       await f.page.getByText('Marked not yet, so it stays in your review.').waitFor()
@@ -193,7 +193,7 @@ describe('miss, drill, review and proof', () => {
       await f.page.getByRole('radio', { name: 'Say it in Japanese' }).click()
       await f.page.getByRole('button', { name: 'Type it instead' }).click()
       for (const piece of ['私は', '猫と犬', 'が好きです'])
-        await f.page.getByRole('button', { name: `Add: ${piece}` }).click()
+        await f.page.getByRole('button', { name: `Add: ${piece},` }).click()
       assert.equal(
         await f.page.getByLabel('Type your answer in Japanese').inputValue(),
         '私は猫と犬が好きです',
@@ -208,15 +208,22 @@ describe('miss, drill, review and proof', () => {
     }
   })
 
-  it('leads the daily session with due parts, counts the streak and sums up in three lines', async () => {
+  const today = (page) => page.getByRole('button', { name: 'Today', exact: true })
+  const begin = (page) => page.getByRole('button', { name: "Start today's session" })
+  const onStep = (page) =>
+    page.evaluate(
+      () => document.activeElement?.matches('.step') && document.activeElement.innerText,
+    )
+
+  it('says the due sentences whole, counts the streak and sums up in three lines', async () => {
     await e.go('/')
-    await seedDue(e.page)
-    await e.page.getByRole('button', { name: 'Today', exact: true }).click()
+    await seedDue(e.page, { sentences: ['Nice to meet you.', 'Water, please.'] })
+    await today(e.page).click()
     await e.page.getByRole('button', { name: 'Speak', exact: true }).click()
     await e.page.locator('.practice .record').waitFor()
     assert.equal(await e.page.locator('.due-line').count(), 0, 'the first screen has no due line')
     assert.equal(await e.page.locator('.nav-dot').evaluate((n) => getComputedStyle(n).opacity), '1')
-    await e.page.getByRole('button', { name: 'Today', exact: true }).click()
+    await today(e.page).click()
     await e.page.getByText('Your practice is kept on this device.').waitFor()
     assert.equal(
       await e.page.locator('.today-streak').count(),
@@ -224,44 +231,86 @@ describe('miss, drill, review and proof', () => {
       'no streak before a first session',
     )
     assert.equal(await e.page.getByRole('heading', { name: 'Weekly proof' }).count(), 0)
-    await e.page.getByRole('button', { name: "Start today's session" }).click()
-    await e.page.getByRole('button', { name: 'Hear it slowly' }).waitFor()
-    assert.match(
-      await e.page.locator('.today-item .muted').first().innerText(),
-      /^(Missed (once|twice|\d+ times), last in|New in) "Nice to meet you\."/,
+    assert.equal(
+      await e.page.locator('.today-plan').innerText(),
+      '2 sentences to say, about 4 minutes.',
     )
+    await begin(e.page).click()
     assert.equal(await e.page.getByRole('heading', { name: 'Weekly proof' }).count(), 0)
-    await shot(e, 'companion-today-session')
-    await controlsFit(e)
-    for (let i = 0; i < 12; i++) {
-      if (await e.page.getByText('Done for today').count()) break
-      if (await e.page.locator('.today-item').count()) {
-        await e.page.getByRole('button', { name: 'Type it instead' }).click()
-        await e.page.locator('.drill textarea').fill('はじめまして')
-        await e.page.getByRole('button', { name: 'Check the word' }).click()
-        await e.page.getByRole('button', { name: 'I said it' }).click()
-        await e.page.getByText('Marked as said, from your own rating.').waitFor()
-        await e.page.getByRole('button', { name: 'Next item' }).click()
-      } else {
-        await e.page.getByRole('button', { name: 'Next item' }).click()
+    for (const n of [1, 2]) {
+      await e.page.getByText(`Sentence ${n} of 2`).waitFor()
+      assert.equal(await onStep(e.page), `Sentence ${n} of 2`)
+      assert.equal(await e.page.getByRole('heading', { name: /^Drill/ }).count(), 0)
+      if (n === 1) await shot(e, 'companion-today-session')
+      const skip = await e.page.getByRole('button', { name: 'Skip' }).boundingBox()
+      await e.page.getByRole('button', { name: 'Type it instead' }).click()
+      await e.page.getByLabel(/Type your answer/).fill('はじめまして')
+      const right = (await e.page.locator('.phrase-english').innerText()) === 'Nice to meet you.'
+      e.state.checkResult = {
+        back_translation: 'Nice to meet you.',
+        verdict: right ? 'correct' : 'off',
+        note: '',
       }
-      await e.page.waitForTimeout(150)
+      await e.page.getByRole('button', { name: 'Check', exact: true }).click()
+      const next = e.page.getByRole('button', { name: 'Next sentence' })
+      await next.waitFor()
+      assert.equal((await next.boundingBox()).width, skip.width)
+      await e.page.getByText(/^Progress saved/).waitFor()
+      await controlsFit(e)
+      await next.click()
     }
     await e.page.getByText('Done for today').waitFor()
-    assert.equal(await e.page.locator('.feedback li').count(), 3)
-    for (const label of ['Practiced today:', 'Not heard yet:', 'Next:']) {
-      await e.page.locator('.feedback').getByText(label).waitFor()
-    }
+    assert.equal(await onStep(e.page), 'Done for today')
+    const lines = await e.page.locator('.feedback li').allInnerTexts()
+    assert.equal(lines.length, 3)
+    assert.equal(lines[0], 'Practiced today: 2 sentences, 1 right.')
+    assert.match(lines[1], /^Still to learn: the word 水/)
+    assert.match(lines[2], /^Next: /)
     assert.equal(
       await e.page.locator('.feedback').getByRole('button').count(),
       0,
       'the proof is offered once, in its row',
     )
-    assert.match(await e.page.locator('.feedback').innerText(), /Practiced today: \d+ sounds?/)
     assert.match(await e.page.locator('.today-streak').innerText(), /1-day streak/)
     await shot(e, 'companion-today-done')
     const data = await learned(e.page)
     assert.equal(Object.values(data.sessions).filter((s) => s.finished).length, 1)
+  })
+
+  it('does not finish a day in which every sentence was skipped', async () => {
+    const f = await makeEnv({ browser, ...MOBILE })
+    try {
+      await f.go('/')
+      await seedDue(f.page)
+      await today(f.page).click()
+      await begin(f.page).click()
+      await f.page.getByRole('button', { name: 'Skip' }).click()
+      await f.page.getByText('You skipped every sentence. They are still here').waitFor()
+      await begin(f.page).waitFor()
+      assert.equal(await f.page.getByText('Done for today').count(), 0)
+      const data = await learned(f.page)
+      assert.equal(Object.values(data.sessions).filter((s) => s.finished).length, 0)
+      await shot(f, 'today-skipped')
+    } finally {
+      await f.close()
+    }
+  })
+
+  it('keeps a finished day finished when a second round is left', async () => {
+    const f = await makeEnv({ browser, ...MOBILE })
+    try {
+      await f.go('/')
+      await seedDue(f.page, { finishedToday: true })
+      await today(f.page).click()
+      await f.page.getByRole('heading', { name: 'Ready to try again' }).waitFor()
+      await f.page.getByRole('button', { name: 'Practice again' }).click()
+      await f.page.getByText('Sentence 1 of 1').waitFor()
+      await f.page.getByRole('button', { name: 'Speak', exact: true }).click()
+      const data = await learned(f.page)
+      assert.equal(Object.values(data.sessions).filter((s) => s.finished).length, 1)
+    } finally {
+      await f.close()
+    }
   })
 
   it('runs a proof in its own view, judges each reply and compares it with the last proof', async () => {
@@ -271,7 +320,7 @@ describe('miss, drill, review and proof', () => {
     await e.page.getByRole('button', { name: 'Take the proof' }).click()
     await e.page.getByRole('heading', { name: /^Proof: / }).waitFor()
     assert.equal(
-      await e.page.getByRole('heading', { name: 'Today' }).count(),
+      await e.page.getByRole('heading', { name: 'Today', exact: true }).count(),
       0,
       'Today is replaced',
     )
