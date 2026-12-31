@@ -41,3 +41,8 @@ gradual rollout, rollback and managing users.
 - Not used: connecting the repository for a preview per pull request. Each branch would get its own
   database, and the builds would spend the free plan's compute hours.
 - Not used: gradual rollout. Traffic is too low for a 10% share to show a fault.
+
+Note: 2026-12-31, deploy of the twelve critic changes with the skill loaded (Claude Code session).
+- Followed: the build went to preview first and passed scripts/check-preview.mjs there.
+- Changed: the request to deploy did not name production, so the deploy stopped after preview and
+  waited for the owner's yes. The same --prebuilt build then went to production.
