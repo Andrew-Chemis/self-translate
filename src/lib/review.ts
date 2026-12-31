@@ -66,22 +66,6 @@ export function weekDots(days: ReadonlyArray<string>, now: Date): boolean[] {
   })
 }
 
-interface SessionSummary {
-  practiced: number
-  nowKnown: number
-  /** The earliest next review among the graded phrases, or null when none was graded. */
-  nextDue: string | null
-}
-
-export function summarize(results: ReadonlyArray<Review>): SessionSummary {
-  const dates = results.map((r) => r.next_review_at).toSorted()
-  return {
-    practiced: results.length,
-    nowKnown: results.filter((r) => r.interval_days >= KNOWN_INTERVAL_DAYS).length,
-    nextDue: dates[0] ?? null,
-  }
-}
-
 /** "in 10 minutes", "tomorrow", "in 4 days" for a review date. */
 export function describeDue(iso: string, now: Date): string {
   const ms = Date.parse(iso) - now.getTime()

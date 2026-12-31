@@ -1,14 +1,6 @@
 import { useState } from 'react'
 import type { BankToken } from '../../shared/wordBank.ts'
 import { joinTokens } from '../../shared/wordBank.ts'
-import type { Script } from '../../shared/script.ts'
-
-/** What a tile shows in the chosen script; the assembled text always uses the tile's own text. */
-function shown(token: BankToken, script: Script, hasReadings: boolean): string {
-  if (!hasReadings || script === 'kanji') return token.text
-  if (script === 'kana') return token.reading || token.text
-  return token.romaji || token.reading || token.text
-}
 
 /**
  * Tap tiles to build the answer without a microphone or a keyboard: a tray for the answer, the
@@ -16,8 +8,6 @@ function shown(token: BankToken, script: Script, hasReadings: boolean): string {
  */
 export function WordBank({
   tokens,
-  script,
-  hasReadings,
   lang,
   glue,
   label,
@@ -26,8 +16,6 @@ export function WordBank({
   onChange,
 }: {
   tokens: readonly BankToken[]
-  script: Script
-  hasReadings: boolean
   lang: string
   glue: string
   label: string
@@ -54,10 +42,11 @@ export function WordBank({
       className="btn tile"
       lang={lang}
       disabled={disabled}
-      aria-label={`${name}: ${shown(t, script, hasReadings)}`}
+      aria-label={`${name}: ${t.romaji ? `${t.text}, ${t.romaji}` : t.text}`}
       onClick={onTap}
     >
-      {shown(t, script, hasReadings)}
+      {t.text}
+      {t.romaji && <span className="tile-romaji">{t.romaji}</span>}
     </button>
   )
   return (

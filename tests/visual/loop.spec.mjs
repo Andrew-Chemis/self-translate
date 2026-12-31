@@ -79,7 +79,7 @@ async function walk(e, { answer }) {
   await expectIn('the Not heard line', page.locator('.not-heard'))
   assert.match(await page.locator('.not-heard').innerText(), /^Not (heard|typed|placed): /)
 
-  await tap(page.getByRole('button', { name: /^Drill the first (word|sound) not heard$/ }))
+  await tap(page.getByRole('button', { name: /^Drill the first missed (word|sound)$/ }))
   await expectIn('the drill', page.locator('.drill').getByRole('heading', { name: /^Drill / }))
 
   // The missed word comes back when its spaced-repetition time arrives, a minute or so after the miss;
@@ -96,13 +96,10 @@ async function walk(e, { answer }) {
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
 
   await tap(page.getByRole('button', { name: 'Today', exact: true }))
-  await expectIn(
-    'the due item on Today',
-    page.getByRole('button', { name: /^Review \d+ due now$/ }),
-  )
+  await expectIn('the due item on Today', page.getByRole('button', { name: 'Practice again' }))
   assert.match(
     await page.locator('.feedback').innerText(),
-    new RegExp(`Not heard yet:.*${surface}`),
+    new RegExp(`Still to learn:.*${surface}`),
   )
 
   await tap(page.getByRole('button', { name: 'Take the proof' }).first())
@@ -130,7 +127,10 @@ describe('the companion loop with no microphone and no account', () => {
       'absent',
       'word bank, no media devices',
       async (page) => {
-        await page.getByRole('button', { name: 'Add: ください' }).first().click()
+        await page
+          .getByRole('button', { name: /^Add: / })
+          .first()
+          .click()
         return 1
       },
     ],
@@ -140,7 +140,9 @@ describe('the companion loop with no microphone and no account', () => {
       try {
         const { taps, log } = await walk(e, { answer })
         // With no microphone, refused or absent, typing becomes the main action of the proof.
-        const typeIt = e.page.locator('.proof-actions [aria-pressed]')
+        const typeIt = e.page
+          .locator('.proof-actions')
+          .getByRole('button', { name: /^(Type it instead|Say it aloud)$/ })
         if (mic === 'denied') await e.page.getByRole('button', { name: 'Say your reply' }).click()
         else assert.match(await typeIt.getAttribute('class'), /primary/)
         await e.page.getByText('No microphone to use here, so type your replies.').waitFor()

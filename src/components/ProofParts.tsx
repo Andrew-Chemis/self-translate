@@ -56,12 +56,7 @@ export function PartnerLine({
         {line?.english ?? ''}
       </p>
       <div className="row">
-        <button
-          className="btn small"
-          aria-pressed={showEnglish}
-          disabled={!line}
-          onClick={onToggleEnglish}
-        >
+        <button className="btn small" disabled={!line} onClick={onToggleEnglish}>
           {showEnglish ? 'Hide English' : 'Show English'}
         </button>
         <button className="btn small" disabled={!line?.audio_mp3} onClick={onHear}>
@@ -333,7 +328,6 @@ export function ProofControls(props: ProofControlsProps) {
             )}
             <button
               className={noMic && !typing ? 'btn small primary' : 'btn small'}
-              aria-pressed={typing}
               disabled={waiting || recording}
               onClick={props.onToggleTyping}
             >
@@ -383,8 +377,6 @@ export function ProofControls(props: ProofControlsProps) {
           <WordBank
             key={props.bankKey}
             tokens={props.bank}
-            script={props.script}
-            hasReadings={props.hasReadings}
             lang={props.lang}
             glue={props.glue}
             label="Build your reply from pieces"

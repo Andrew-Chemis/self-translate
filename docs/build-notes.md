@@ -413,3 +413,14 @@ Append-only. Facts only. Dates are 2026-12-16 unless stated.
 - Later the same day: both versions were deployed to preview from the owner's machine, 8e54be6 and then 4f007f8 over it. Two test learners' rows came through identical and the preview check passed, account deletion included. That settles the unverified line above for preview; production is still unverified.
 - `db dump` leaves the sign-in accounts out. The rebuild's migration does not touch them.
 - A deploy from a machine without the backend image prints `Security lint NOT run`. Run `aws amplifygen3 db lint --env <env>` for it.
+
+## Twelve changes from the critic review (2026-12-31)
+
+- After a check, Say it shows the reason first and the pieces go. A right answer offers "Say another sentence" directly under the heading, so the row with "Say it aloud" moves down in that one case; the recorder, the answer box and the mode switch stay still.
+- Today's session is whole sentences only: up to 5 that hold due words, then the saved ones due. `due` and `dueCount` leave sounds out: a typed answer never rates a sound, so its sentence would stay due for ever. Sounds are still recorded and still drilled inside Say it.
+- With no part cards, nothing in a session knows the next due part, so the "Next" line names the proof or a new sentence.
+- Known limit: a right answer in other words rates only the words it used, so its sentence stays due until those words are said.
+- A day is finished only when a sentence was checked or marked. Starting a second round never unfinishes it.
+- 21 stored sample translations are corrected in `server/sampleFixes.ts`. A stored row that differs is replaced on its next request, with one speech call and no model call; `warm-examples.mjs` triggers all of them.
+- Desktop has its own layout from 900 px. `useWide` renders the Say it buttons in one place per width, so reading order matches what is seen.
+- Unverified: the effect of the new prompt rules on translation quality (`evals/translation/run.mjs` costs money), spoken answers with a real voice, and real phones. `docs/sample-quality.md` still lists the earlier text of the corrected samples until its next paid run.

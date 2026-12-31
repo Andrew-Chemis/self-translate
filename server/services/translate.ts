@@ -79,14 +79,18 @@ function buildSystemPrompt(lang: LangCode): string {
     `Return "gloss": one entry per word or particle of the natural translation, in order. "word" is the ${l.label} token, "meaning" is a short English meaning.`,
     `Where a verb is built differently from its English counterpart, such as one meaning "to be pleasing to" for "like", give its literal sense first and the English way of saying it in parentheses, for example "are pleasing (I like)".`,
     ...(l.registerNote ? [l.registerNote] : []),
+    PLAIN_MEANINGS_RULE,
     readingsRule(l.hasReadings),
     chunkRule(l.label, l.hasReadings),
   ].join('\n')
 }
 
+export const PLAIN_MEANINGS_RULE =
+  'Write each "meaning" and the "literal" in plain English a beginner understands. Never use grammar abbreviations such as ACC, SUBJ, OBJ, TOP or PROG; for a particle say what it does, for example "(object marker)". Do not add gloss entries for punctuation.'
+
 export const readingsRule = (hasReadings: boolean): string =>
   hasReadings
-    ? 'For each gloss entry give the kana reading in "reading" and the Hepburn romaji in "romaji".'
+    ? 'For each gloss entry give the kana reading in "reading" and the Hepburn romaji in "romaji". Give the reading the word has in this sentence, such as すいて for 空いて in お腹が空いて.'
     : 'Leave "reading" and "romaji" as empty strings.'
 
 export function chunkRule(label: string, bunsetsu: boolean): string {

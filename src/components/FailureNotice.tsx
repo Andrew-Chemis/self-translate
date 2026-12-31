@@ -15,7 +15,7 @@ export function FailureNotice({
 }: {
   failure: Failure | null
   anonymous: boolean
-  onSignUp: () => void
+  onSignUp?: (() => void) | undefined
   onRetry?: (() => void) | undefined
 }) {
   if (!failure) return null
@@ -24,7 +24,9 @@ export function FailureNotice({
       <Notice kind="error" onRetry={onRetry}>
         {failure.message}
       </Notice>
-      {anonymous && failure.code === 'cap_anonymous' && <SignUpPrompt onSignUp={onSignUp} />}
+      {anonymous && failure.code === 'cap_anonymous' && onSignUp && (
+        <SignUpPrompt onSignUp={onSignUp} />
+      )}
     </>
   )
 }

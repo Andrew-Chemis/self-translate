@@ -4,6 +4,7 @@ import { ApiError } from '../errors.ts'
 import type { Pipeline } from '../pipeline.ts'
 import { withQuota } from '../quota.ts'
 import { langFrom, readBody } from '../request.ts'
+import { matchesFix, sampleFix } from '../sampleFixes.ts'
 import { findPhrase } from '../../shared/phrases.ts'
 import type { LangCode } from '../../shared/languages.ts'
 import type { PhraseResult } from '../../shared/types.ts'
@@ -25,10 +26,13 @@ export function registerExamples(app: Hono, deps: AppDeps, pipeline: Pipeline): 
     english: string,
   ): Promise<PhraseResult> {
     const stored = await deps.examples.get(lang, phraseId)
-    if (stored) return stored
+    const fix = sampleFix(lang, phraseId)
+    if (stored && (!fix || matchesFix(stored, fix))) return stored
     const spec = { owner: null, caps: deps.config.exampleCaps, kind: 'example' } as const
     const result = await withQuota(deps.usage, spec, async (slot) => {
-      const fresh = await pipeline.runPipeline(english, lang)
+      const fresh = fix
+        ? await pipeline.withAudio(english, lang, fix)
+        : await pipeline.runPipeline(english, lang)
       if (fresh.audio_failed) await slot.refund()
       return fresh
     })
@@ -57,18 +61,18 @@ export function registerExamples(app: Hono, deps: AppDeps, pipeline: Pipeline): 
       // A store error is not a miss: nothing is remembered, so the next request asks again.
       return null
     }
-    const value: Preview | null =
-      stored && !stored.audio_failed
-        ? {
-            text: stored.natural,
-            ...(lang === 'ja'
-              ? {
-                  kana: buildSentence(stored.natural, stored.gloss, 'kana'),
-                  romaji: buildSentence(stored.natural, stored.gloss, 'romaji'),
-                }
-              : {}),
-          }
-        : null
+    const shown = stored && !stored.audio_failed ? (sampleFix(lang, id) ?? stored) : null
+    const value: Preview | null = shown
+      ? {
+          text: shown.natural,
+          ...(lang === 'ja'
+            ? {
+                kana: buildSentence(shown.natural, shown.gloss, 'kana'),
+                romaji: buildSentence(shown.natural, shown.gloss, 'romaji'),
+              }
+            : {}),
+        }
+      : null
     previews.set(key, { at: now, value })
     return value
   }

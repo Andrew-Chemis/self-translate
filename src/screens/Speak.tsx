@@ -18,7 +18,7 @@ import { ExampleRow } from '../components/ExampleRow.tsx'
 import { Notice } from '../components/Notice.tsx'
 import { BuildDemo, LandingBelow, LandingIntro } from '../components/Landing.tsx'
 import { LazyPhraseSession, preloadPhraseSession } from '../components/LazyPhraseSession.tsx'
-import { PracticePanel } from '../components/PracticePanel.tsx'
+import { PracticePanel, type Draft } from '../components/PracticePanel.tsx'
 import { Segmented } from '../components/Segmented.tsx'
 import { SignUpPrompt } from '../components/SignUpPrompt.tsx'
 import { Skeleton } from '../components/Skeleton.tsx'
@@ -201,6 +201,7 @@ function Samples({
  * button, the typed field and, under them, sample phrases that open a cached example.
  */
 export function Speak({
+  draftRef,
   targetLang,
   anonymous,
   onToday,
@@ -208,6 +209,8 @@ export function Speak({
   landing = false,
   onStarted,
 }: {
+  /** The composer's sentence, held by the app across tabs. */
+  draftRef: React.RefObject<Draft>
   targetLang: LangCode
   anonymous: boolean
   onToday: () => void
@@ -273,7 +276,7 @@ export function Speak({
 
   const visitorStatus = landing
     ? 'Free. No account, nothing to install.'
-    : `No account. Up to ${MAX_RECORD_SECONDS} seconds, or type below.`
+    : `No account. Up to ${MAX_RECORD_SECONDS} seconds of speech, or type.`
   const idleStatus = anonymous ? (
     visitorStatus
   ) : (
@@ -296,6 +299,7 @@ export function Speak({
       </Suspense>
     ) : (
       <PracticePanel
+        draftRef={draftRef}
         onOpen={opened}
         targetLang={targetLang}
         anonymous={anonymous}

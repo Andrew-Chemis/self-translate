@@ -4,67 +4,44 @@ import { reviewGradeFor, type SayItGrade } from '../../shared/grade.ts'
 import { ActionBar } from '../components/ActionBar.tsx'
 import { Notice } from '../components/Notice.tsx'
 import { PhraseSession } from '../components/PhraseSession.tsx'
+import { StepHeading } from '../components/StepHeading.tsx'
 import { fetchAudio, gradePhrase, rowTimings, rowTranslation } from '../lib/phrases.ts'
-import { describeDue, summarize, type Grade, type Review } from '../lib/review.ts'
+import { describeDue, type Grade } from '../lib/review.ts'
 
 /** Steps through the due phrases one at a time; each ends with Again or Got it. */
 export function PracticeSession({
   phrases,
-  onUpdated,
+  first,
+  total,
+  onAnswered,
   onClose,
-  closeLabel = 'Back to History',
-  counterLabel = 'Phrase',
 }: {
   phrases: PhraseRow[]
-  onUpdated: (next: PhraseRow) => void
+  /** Where these sentences start in the session's one counter, and its total. */
+  first: number
+  total: number
+  onAnswered: () => void
   onClose: () => void
-  closeLabel?: string
-  /** What the one counter calls a phrase of this session. */
-  counterLabel?: string
 }) {
   const [index, setIndex] = useState(0)
-  const [results, setResults] = useState<Review[]>([])
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [suggestion, setSuggestion] = useState<{ id: string; grade: Grade } | null>(null)
   const [lastNote, setLastNote] = useState('')
-  const [now] = useState(() => new Date())
   const row = phrases[index]
 
-  if (!row) {
-    const summary = summarize(results)
-    return (
-      <section className="card center">
-        <h2>Session done</h2>
-        {summary.practiced === 0 ? (
-          <p>You skipped every phrase. They stay due.</p>
-        ) : (
-          <>
-            <p>
-              Practiced {summary.practiced} {summary.practiced === 1 ? 'phrase' : 'phrases'}.
-            </p>
-            <p>
-              {summary.nowKnown} now {summary.nowKnown === 1 ? 'counts' : 'count'} as Known.
-            </p>
-            {summary.nextDue && <p>Next due {describeDue(summary.nextDue, now)}.</p>}
-          </>
-        )}
-        <button className="btn primary" onClick={onClose}>
-          {closeLabel}
-        </button>
-      </section>
-    )
-  }
+  if (!row) return null
+
+  const advance = () => (index + 1 < phrases.length ? setIndex(index + 1) : onClose())
 
   const grade = (g: Grade) => {
     setBusy(true)
     setError('')
     gradePhrase(row, g)
       .then((patch) => {
-        onUpdated({ ...row, ...patch })
-        setResults((r) => [...r, patch])
+        onAnswered()
         setLastNote(`Last phrase: back ${describeDue(patch.next_review_at, new Date())}.`)
-        setIndex(index + 1)
+        advance()
       })
       .catch((err: unknown) => setError((err as Error).message))
       .finally(() => setBusy(false))
@@ -74,20 +51,9 @@ export function PracticeSession({
 
   return (
     <div>
-      <section className="card">
-        <h2>Review</h2>
-        <output className="muted">
-          {counterLabel} {index + 1} of {phrases.length}
-        </output>
-        <div className="row">
-          <button className="btn" onClick={() => setIndex(index + 1)}>
-            Skip
-          </button>
-          <button className="btn" onClick={onClose}>
-            {closeLabel}
-          </button>
-        </div>
-      </section>
+      <StepHeading key={row.id}>
+        Sentence {first + index} of {total}
+      </StepHeading>
       <PhraseSession
         key={row.id}
         english={row.english}
@@ -98,8 +64,17 @@ export function PracticeSession({
         practiceId={row.id}
         initialMode="say"
         reviewMode
-        onSayItGraded={(g: SayItGrade) => setSuggestion({ id: row.id, grade: reviewGradeFor(g) })}
+        onSayItGraded={(g: SayItGrade) => {
+          onAnswered()
+          setSuggestion({ id: row.id, grade: reviewGradeFor(g) })
+        }}
+        onAnswerSeen={() =>
+          setSuggestion((s) => (s?.id === row.id ? s : { id: row.id, grade: 'again' }))
+        }
       />
+      <button className="btn wide" disabled={busy} onClick={advance}>
+        Skip
+      </button>
       {error && <Notice kind="error">{error}</Notice>}
       <ActionBar status={lastNote || (suggested ? '' : 'Say it, then mark it.')}>
         <button

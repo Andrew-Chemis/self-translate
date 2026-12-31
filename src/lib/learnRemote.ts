@@ -70,6 +70,7 @@ export function createRemoteStore(): LearnStore {
           .from('learner_parts')
           .select(STATE_COLUMNS)
           .eq('lang', lang)
+          .like('part_id', `${lang}:w:%`)
           .lte('due_at', now.toISOString())
           .order('lapses', { ascending: false })
           .order('due_at', { ascending: true })
@@ -82,6 +83,7 @@ export function createRemoteStore(): LearnStore {
         .from('held_parts')
         .select('part_id', { count: 'exact', head: true })
         .eq('lang', lang)
+        .like('part_id', `${lang}:w:%`)
         .lte('due_at', now.toISOString())
       if (res.error) throw new Error(`Could not load your progress. ${friendlyMessage(res.error)}`)
       return res.count ?? 0

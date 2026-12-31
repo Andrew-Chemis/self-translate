@@ -10,6 +10,8 @@ after(async () => {
   await browser?.close()
 })
 
+const again = (e) => e.page.getByRole('button', { name: 'Again', exact: true })
+
 describe('Review', () => {
   it('opens on Say it with Again and Got it docked inside the viewport', async () => {
     const e = await makeEnv({ browser, ...MOBILE, signedIn: true })
@@ -19,11 +21,7 @@ describe('Review', () => {
       const gotIt = e.page.locator('.actionbar button', { hasText: 'Got it' })
       await gotIt.waitFor({ state: 'attached' })
       assert.equal(await gotIt.evaluate((n) => getComputedStyle(n).visibility), 'hidden')
-      assert.equal(
-        await e.page.getByText(/^(Item|Saved sentence|Phrase) \d+ of \d+/).count(),
-        1,
-        'one counter',
-      )
+      assert.equal(await e.page.getByText(/^Sentence \d+ of \d+/).count(), 1, 'one counter')
       await e.page.locator('.phrase .sayit').waitFor()
       await settle(e.page)
       await shot(e, 'review-phrase-1')
@@ -83,12 +81,37 @@ describe('Review', () => {
       e.state.checkResult = { back_translation: 'Hello.', verdict: 'off', note: '' }
       await e.page.getByRole('button', { name: 'Check', exact: true }).click()
       await e.page.locator('.grade:not(:empty)').waitFor()
-      assert.equal(
-        await e.page.getByRole('button', { name: 'Again' }).getAttribute('aria-pressed'),
-        'true',
-      )
-      await e.page.getByRole('button', { name: 'Again' }).click()
+      assert.equal(await again(e).getAttribute('aria-pressed'), 'true')
+      await again(e).click()
       await e.page.getByText(/Last phrase: back in/).waitFor()
+      assert.match(
+        await e.page.evaluate(() => document.activeElement.innerText),
+        /^Sentence 2 of \d+$/,
+      )
+    } finally {
+      await e.close()
+    }
+  })
+
+  it('lets a sentence be marked once the answer was seen, and keeps an earlier suggestion', async () => {
+    const e = await makeEnv({ browser, ...MOBILE, signedIn: true })
+    const gotIt = () => e.page.getByRole('button', { name: 'Got it', exact: true })
+    try {
+      await e.go('/')
+      await e.page.getByRole('button', { name: "Start today's session" }).click()
+      await e.page.getByRole('button', { name: 'See the answer' }).click()
+      await gotIt().waitFor()
+      assert.equal(await again(e).getAttribute('aria-pressed'), 'true')
+      assert.equal(await e.page.getByText('Say it, then mark it.').count(), 0)
+      await again(e).click()
+      await e.page.getByText(/^Sentence 2 of/).waitFor()
+      await e.page.getByRole('button', { name: 'Type it instead' }).click()
+      e.state.checkResult = { back_translation: 'Yes.', verdict: 'correct', note: '' }
+      await e.page.getByLabel(/Type your answer/).fill('xyz')
+      await e.page.getByRole('button', { name: 'Check', exact: true }).click()
+      await gotIt().waitFor()
+      await e.page.getByRole('radio', { name: 'Learn' }).click()
+      assert.equal(await gotIt().getAttribute('aria-pressed'), 'true')
     } finally {
       await e.close()
     }

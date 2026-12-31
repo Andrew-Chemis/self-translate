@@ -8,6 +8,11 @@ import { Dock } from './Dock.tsx'
 import { Notice } from './Notice.tsx'
 import { StatusLine } from './StatusLine.tsx'
 
+const MIC_LINE: Record<string, string> = {
+  mic_missing: 'No microphone found. Choose Say it to type.',
+  mic_denied: 'Microphone blocked. Choose Say it to type.',
+}
+
 type State = 'idle' | 'recording' | 'recorded'
 
 function pickMimeType(): string | undefined {
@@ -85,6 +90,7 @@ export function AttemptRecorder({
   const [state, setState] = useState<State>('idle')
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState('')
+  const [micMessage, setMicMessage] = useState('')
   const [url, setUrl] = useState<string | null>(null)
   const recorderRef = useRef<MediaRecorder | null>(null)
   const streamRef = useRef<MediaStream | null>(null)
@@ -119,8 +125,9 @@ export function AttemptRecorder({
     if (comparing !== 'off') stopCompare()
     onRecord?.()
     setError('')
+    setMicMessage('')
     if (typeof MediaRecorder === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
-      setError('This browser cannot record your attempt.')
+      setMicMessage('Microphone not available. Choose Say it to type.')
       return
     }
     // The tap shows at once; the microphone can take a moment, and the recording starts when it is ready.
@@ -154,7 +161,9 @@ export function AttemptRecorder({
     } catch (err) {
       streamRef.current?.getTracks().forEach((t) => t.stop())
       if (!mounted.current) return
-      setError(micError(err).message)
+      setMicMessage(
+        MIC_LINE[micError(err).code] ?? 'Microphone not available. Choose Say it to type.',
+      )
       setStarting(false)
       setState('idle')
     }
@@ -256,7 +265,9 @@ export function AttemptRecorder({
             </>
           )}
         </div>
-        <StatusLine className="center">{status}</StatusLine>
+        <StatusLine className={micMessage ? 'center mic-line' : 'center'}>
+          {micMessage || status}
+        </StatusLine>
       </Dock>
       {error && <Notice kind="error">{error}</Notice>}
     </div>

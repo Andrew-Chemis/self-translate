@@ -101,7 +101,8 @@ export function wrappedButtons(page) {
         const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
         for (let n = walker.nextNode(); n; n = walker.nextNode()) {
           if (!n.textContent.trim()) continue
-          if (n.parentElement.closest('rt')) continue // furigana sits above its base on purpose
+          // Furigana sits above its base, and a tile's romaji below its text, on purpose.
+          if (n.parentElement.closest('rt, .tile-romaji')) continue
           const range = document.createRange()
           range.selectNodeContents(n)
           for (const r of range.getClientRects()) if (r.width > 0) tops.add(Math.round(r.top / 4))
@@ -192,17 +193,28 @@ const proofTurnOf = (used, total) => {
   }
 }
 
-/** A visitor's saved progress: one sample phrase in the deck and every one of its parts due, two of them failing often. */
-export async function seedDue(page, { proofs = [], started = proofs.length > 0 } = {}) {
-  const b = build('Nice to meet you.', 'ja')
+/** A visitor's saved progress: sentences in the deck and every one of their parts due, some failing often. */
+export async function seedDue(
+  page,
+  {
+    proofs = [],
+    started = proofs.length > 0,
+    finishedToday = false,
+    sentences = ['Nice to meet you.'],
+  } = {},
+) {
+  const phrases = sentences.map((english) => ({ english, ...build(english, 'ja') }))
   const past = new Date(Date.now() - 3_600_000).toISOString()
-  const day = localDay(new Date(Date.now() - 3 * 86_400_000))
+  const day = localDay(new Date(Date.now() - (finishedToday ? 0 : 3) * 86_400_000))
   const data = {
     parts: {},
     states: {},
     attempts: [],
     // The streak and the proof show only after a first session, here one a few days back.
-    sessions: started ? { [day]: { day, planned: 1, done: 1, seconds: 60, finished: true } } : {},
+    sessions:
+      started || finishedToday
+        ? { [day]: { day, planned: 1, done: 1, seconds: 60, finished: true } }
+        : {},
     // `used` of `total` words, as the proof keeps them.
     proofs: proofs.map(({ used, total, daysAgo }) => ({
       lang: 'ja',
@@ -213,32 +225,32 @@ export async function seedDue(page, { proofs = [], started = proofs.length > 0 }
       retest_at: new Date(Date.now() - (daysAgo - 7) * 86_400_000).toISOString(),
       created_at: new Date(Date.now() - daysAgo * 86_400_000).toISOString(),
     })),
-    deck: [
-      {
-        key: 'b-nice-to-meet-you',
-        lang: 'ja',
-        english: 'Nice to meet you.',
-        translation: { natural: b.natural, literal: b.literal, gloss: b.gloss },
-        timings: b.timings,
-      },
-    ],
+    deck: phrases.map((b) => ({
+      key: `own:${b.natural}`,
+      lang: 'ja',
+      english: b.english,
+      translation: { natural: b.natural, literal: b.literal, gloss: b.gloss },
+      timings: b.timings,
+    })),
   }
-  partsOfPhrase('ja', b).forEach((p, i) => {
-    const { position: _position, wordIndex: _wordIndex, ...part } = p
-    data.parts[p.id] = part
-    data.states[p.id] = {
-      part_id: p.id,
-      stability: 1,
-      difficulty: 5,
-      due_at: past,
-      reps: 3,
-      lapses: i % 3,
-      state: 2,
-      learning_steps: 0,
-      scheduled_days: 1,
-      last_review_at: past,
-    }
-  })
+  phrases
+    .flatMap((b) => partsOfPhrase('ja', b))
+    .forEach((p, i) => {
+      const { position: _position, wordIndex: _wordIndex, ...part } = p
+      data.parts[p.id] = part
+      data.states[p.id] = {
+        part_id: p.id,
+        stability: 1,
+        difficulty: 5,
+        due_at: past,
+        reps: 3,
+        lapses: i % 3,
+        state: 2,
+        learning_steps: 0,
+        scheduled_days: 1,
+        last_review_at: past,
+      }
+    })
   // The app reads the due count when the page comes back into view, as after progress made in another tab.
   await page.evaluate(
     `localStorage.setItem(${JSON.stringify(LEARN_KEY)}, ${JSON.stringify(JSON.stringify(data))});

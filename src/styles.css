@@ -212,10 +212,6 @@ h3,
   opacity: 0.5;
   cursor: not-allowed;
 }
-.btn[aria-pressed='true'] {
-  outline: 2px solid var(--brand);
-  outline-offset: 2px;
-}
 
 /* One tone per action. The border takes the fill colour so the boundary is as strong as the fill. */
 .tone-record {
@@ -1118,6 +1114,16 @@ table.costs td {
 .sayit-actions {
   margin-top: 4px;
 }
+/* Wide enough for "Try again", so the field beside it keeps its width. */
+.check-btn {
+  min-width: 104px;
+}
+.next-sentence {
+  margin: 4px 0 12px;
+}
+.check-tip {
+  margin: 0 0 4px;
+}
 
 /* The docked grading bar sits above the tab bar. */
 .actionbar {
@@ -1192,90 +1198,6 @@ table.costs thead th {
 table.costs tr.total th,
 table.costs tr.total td {
   font-weight: 700;
-}
-
-@media (min-width: 900px) {
-  .shell {
-    max-width: 1120px;
-    display: grid;
-    grid-template-columns: auto 1fr auto;
-    column-gap: 32px;
-    align-items: center;
-    align-content: start;
-    padding-bottom: 32px;
-    --nav-h: 0px;
-  }
-  /* The top bar is the header and the nav on one row; the DOM order is unchanged. */
-  .top {
-    display: contents;
-  }
-  .shell > h1,
-  .top h1 {
-    grid-row: 1;
-    grid-column: 1;
-  }
-  .lang-toggle {
-    grid-row: 1;
-    grid-column: 3;
-  }
-  .tabbar {
-    position: static;
-    grid-row: 1;
-    grid-column: 2;
-    justify-self: start;
-    z-index: auto;
-    padding: 0;
-    background: none;
-    border: 0;
-    box-shadow: none;
-  }
-  .nav {
-    flex: none;
-    min-height: 60px;
-    padding: 0 14px;
-    border-top: 0;
-    border-bottom: 3px solid transparent;
-  }
-  .nav.active {
-    border-bottom-color: var(--brand);
-  }
-  .offline-banner,
-  main,
-  .foot {
-    grid-column: 1 / -1;
-  }
-  .foot {
-    justify-self: start;
-    text-align: left;
-  }
-  .practice .hero {
-    font-size: 48px;
-    line-height: 1.06;
-  }
-  .result {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-    column-gap: 32px;
-    align-items: start;
-  }
-  .result-side .buildup {
-    margin-top: 0;
-  }
-  .actionbar-inner {
-    max-width: 1120px;
-  }
-  .dock,
-  .dock-off {
-    position: static;
-    display: block;
-    background: none;
-    border: 0;
-    box-shadow: none;
-  }
-  .dock-inner {
-    max-width: none;
-    padding: 0;
-  }
 }
 
 /* 2.3.3: with reduced motion asked for, nothing animates or scrolls smoothly. */
@@ -1482,8 +1404,7 @@ table.costs tr.total td {
   min-height: 1.5em;
 }
 .proof-card,
-.proof,
-.today-item {
+.proof {
   margin-top: 12px;
 }
 .missed-sounds p {
@@ -1510,8 +1431,19 @@ table.costs tr.total td {
   background: var(--surface-2);
 }
 .btn.tile {
-  padding: 0 12px;
   min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  line-height: 1.3;
+}
+.btn.tile:has(.tile-romaji) {
+  min-height: 56px;
+}
+.tile-romaji {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--muted);
 }
 
 .grade-row {
@@ -1630,6 +1562,9 @@ table.costs tr.total td {
 .status-line.start {
   text-align: left;
 }
+.status-line.mic-line {
+  color: var(--danger);
+}
 .status-line.tall {
   min-height: 44px;
   line-height: 24px;
@@ -1697,6 +1632,10 @@ table.costs tr.total td {
 }
 .today-streak {
   margin: 12px 0 8px;
+}
+.step {
+  margin: 12px 0 4px;
+  font-size: 1rem;
 }
 .today-plan {
   margin: 12px 0;
@@ -1920,4 +1859,339 @@ table.costs tr.total td {
 .missing-line {
   margin: 12px 0 0;
   min-height: 1.5em;
+}
+
+/* Keyboard focus and scrolling stop short of the fixed bars. */
+html {
+  scroll-padding-bottom: calc(var(--nav-h) + var(--dock-h, 0px) + 8px);
+}
+/* On a very short screen, such as a laptop at 400% zoom, fixed bars would cover most of the page. */
+@media (max-width: 899px) and (max-height: 500px) {
+  :root {
+    --nav-h: 0px;
+  }
+  .tabbar,
+  .actionbar,
+  .dock {
+    position: static;
+  }
+}
+
+/* Hover changes colour only, and only where the pointer can hover, so no touch leaves it stuck. */
+@media (hover: hover) {
+  .btn:not(.primary, .tone):hover:enabled,
+  .seg:not(.active):hover,
+  .chip:hover:enabled,
+  .example-btn:hover {
+    background: var(--surface-2);
+  }
+  .btn.primary:hover:enabled {
+    background: color-mix(in srgb, var(--brand) 86%, var(--text));
+  }
+  .nav:hover,
+  .back-chevron:hover {
+    color: var(--brand);
+  }
+}
+
+/* Desktop: a page of at most 960 px, two columns where there are two things to show, and controls as
+   wide as they need. The landing page has its own layout in landing.css. */
+@media (min-width: 900px) {
+  .shell {
+    --control: 260px;
+    --nav-h: 0px;
+    max-width: 1000px;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    column-gap: 32px;
+    align-items: center;
+    align-content: start;
+    padding-bottom: 32px;
+  }
+  /* The top bar is the header and the nav on one row; the DOM order is unchanged. */
+  .top {
+    display: contents;
+  }
+  .shell:not(.landing) .top::after {
+    content: '';
+    grid-row: 1;
+    grid-column: 1 / -1;
+    align-self: end;
+    border-bottom: 1px solid var(--border);
+  }
+  .top h1 {
+    grid-row: 1;
+    grid-column: 1;
+  }
+  .lang-toggle {
+    grid-row: 1;
+    grid-column: 3;
+  }
+  .tabbar {
+    position: static;
+    grid-row: 1;
+    grid-column: 2;
+    justify-self: start;
+    z-index: auto;
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+  }
+  .nav {
+    flex: none;
+    min-height: 60px;
+    padding: 0 14px;
+    border-top: 0;
+    border-bottom: 3px solid transparent;
+  }
+  .nav.active {
+    border-bottom-color: var(--brand);
+  }
+  .offline-banner,
+  main,
+  .foot {
+    grid-column: 1 / -1;
+  }
+  .shell:not(.landing) > main {
+    padding-top: 28px;
+  }
+  .shell:not(.landing) main > .card:first-child,
+  .shell:not(.landing) main > div > .card:first-child,
+  .card.phrase {
+    margin-top: 0;
+  }
+  .foot {
+    justify-self: start;
+    margin-top: 40px;
+    text-align: left;
+  }
+  .shell:not(.landing) .btn.wide {
+    width: auto;
+    min-width: 220px;
+  }
+
+  /* Speak: write on the left, samples on the right. */
+  .direction {
+    display: inline-flex;
+    width: auto;
+    margin: 0 0 24px;
+  }
+  .direction .seg {
+    flex: none;
+  }
+  .compose,
+  .today-home {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 56px;
+    align-items: start;
+  }
+  .compose > .card {
+    margin: 0;
+  }
+  .compose .hero {
+    font-size: 38px;
+    line-height: 1.12;
+  }
+  .compose .composer {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 10px;
+  }
+  .compose .recorder {
+    display: contents;
+  }
+  .compose .composer > *,
+  .compose .recorder > * {
+    grid-column: 1 / -1;
+  }
+  .compose .recorder .slot-field {
+    height: 7rem;
+  }
+  .compose .recorder > .recorder-row,
+  .shell .compose .composer > .btn.translate {
+    grid-row: 2;
+    min-width: 0;
+    margin-top: 8px;
+  }
+  .compose .recorder > .recorder-row {
+    grid-column: 1;
+  }
+  .compose .composer > .btn.translate {
+    grid-column: 2;
+  }
+  .compose .samples .row {
+    margin-top: 12px;
+  }
+
+  /* A phrase: Learn and Say it share their two columns, so switching moves nothing. */
+  .phrase-english {
+    margin: 12px 0 16px;
+    font-size: 24px;
+    line-height: 32px;
+    letter-spacing: -0.01em;
+  }
+  .result,
+  .sayit {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 40px;
+    align-items: start;
+  }
+  .result .stage {
+    margin-top: 0;
+    padding: 24px;
+  }
+  .result-side .buildup {
+    margin-top: 0;
+  }
+  .compose .record,
+  .sayit .record,
+  .sayit .recorder-row .btn {
+    height: 48px;
+    border-radius: var(--radius-m);
+    font-size: 16px;
+  }
+  .sayit .record {
+    flex: 0 0 var(--control);
+  }
+  .sayit-instruction {
+    margin-top: 0;
+  }
+  .sayit-actions {
+    margin-top: 12px;
+  }
+  .sayit .status-line,
+  .attempt .status-line {
+    text-align: left;
+  }
+  .sayit-result {
+    padding: 12px 24px 16px;
+    border-radius: var(--radius-l);
+    background: var(--surface-2);
+  }
+  .sayit-result .bank-tray {
+    background: var(--surface);
+  }
+  /* A 44 px target that takes one line's height, so the sentence around it stays even. */
+  .sayit-result .small .foot-link {
+    padding-block: 12px;
+    margin-block: -12px;
+    line-height: 20px;
+  }
+  /* The panel is empty above the pieces until there is a grade to show. */
+  .grade-row:not(:has(.gi.on)) {
+    position: absolute;
+  }
+  .attempt-actions .btn {
+    min-height: 48px;
+  }
+  .attempt-actions .span-all {
+    justify-self: start;
+    min-width: var(--control);
+  }
+  .dock,
+  .dock-off {
+    position: static;
+    display: block;
+    background: none;
+    border: 0;
+    box-shadow: none;
+  }
+  .dock-inner {
+    max-width: none;
+    padding: 0;
+  }
+
+  /* Review: the bar spans the window, its buttons do not. */
+  .actionbar-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    max-width: 1000px;
+    padding-block: 10px;
+  }
+  .actionbar-buttons .btn {
+    flex: 0 0 160px;
+  }
+
+  /* Today, History, Account, sign in and the one-column pages. */
+  .today-home > .proof-card {
+    margin: 0;
+    padding: 20px;
+  }
+  .today-home > .kept-note {
+    grid-column: 1 / -1;
+  }
+  .today-plan:empty {
+    min-height: 0;
+    margin: 0;
+  }
+  .filters {
+    display: flex;
+    align-items: end;
+    gap: 24px;
+  }
+  .filters .field {
+    flex: 0 1 400px;
+  }
+  .filters .row {
+    margin: 0 0 12px;
+  }
+  .row-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 32px;
+  }
+  .row-card > * {
+    grid-column: 1 / -1;
+  }
+  .row-card > p {
+    grid-column: 1;
+  }
+  .row-card > .row {
+    grid-area: 2 / 2 / span 3;
+    align-self: center;
+    margin: 0;
+  }
+  .narrow,
+  .proof,
+  .prose {
+    max-width: 640px;
+  }
+  .settings form {
+    max-width: 400px;
+  }
+  .settings + .settings {
+    margin-top: 32px;
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+  }
+  .settings h2 {
+    font-size: 20px;
+  }
+  .shell:not(.landing) main > .card.auth:first-child {
+    max-width: 400px;
+    margin: 32px auto 0;
+  }
+  .shell:not(.landing) .auth .btn.wide {
+    width: 100%;
+  }
+}
+
+/* High contrast mode drops background colours, so selection takes the system's own pair. */
+@media (forced-colors: active) {
+  .seg.active,
+  .btn[aria-pressed='true'] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+  }
+  .nav {
+    border-color: Canvas;
+  }
+  .nav.active {
+    border-color: Highlight;
+  }
 }
