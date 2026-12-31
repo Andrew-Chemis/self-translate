@@ -23,6 +23,8 @@ export const LANGUAGES: Record<LangCode, LanguageConfig> = {
     pollyLanguageCode: 'ja-JP',
     pollyVoiceId: 'Kazuha',
     hasReadings: true,
+    registerNote:
+      "Use です and ます. Leave out 私 and あなた when the sentence is clear without them. Use plain words for the speaker's own family (息子, 母) and honorific ones (息子さん, お母さん) only for someone else's. Use the verb Japanese people use for the event, not a word-for-word one.",
   },
   es: {
     code: 'es',
@@ -32,6 +34,8 @@ export const LANGUAGES: Record<LangCode, LanguageConfig> = {
     pollyLanguageCode: 'es-US',
     pollyVoiceId: 'Lupe',
     hasReadings: false,
+    registerNote:
+      'Use usted with strangers, staff and in shops, and tú with friends and family. Prefer the everyday word over a bookish one.',
   },
   it: {
     code: 'it',

@@ -9,7 +9,13 @@ import {
 import { hasJapanese } from '../../shared/sounds.ts'
 import type { Meaning, Translation } from '../../shared/types.ts'
 import { callModel, modelRequest, parseJsonObject, type MessagesClient } from './model.ts'
-import { TRANSLATION_SCHEMA, chunkRule, readingsRule, translationFrom } from './translate.ts'
+import {
+  PLAIN_MEANINGS_RULE,
+  TRANSLATION_SCHEMA,
+  chunkRule,
+  readingsRule,
+  translationFrom,
+} from './translate.ts'
 
 export const MEANING_SCHEMA = {
   type: 'object',
@@ -36,6 +42,7 @@ function buildMeaningSystemPrompt(lang: LangCode): string {
     ...(registerNote ? [`For "corrected" only: ${registerNote}`] : []),
     `Return "literal": a word-for-word rendering in English, keeping the ${label} word order.`,
     `Return "gloss": one entry per word or particle of "natural", in order. "word" is the ${label} token, "meaning" is a short English meaning.`,
+    PLAIN_MEANINGS_RULE,
     readingsRule(hasReadings),
     chunkRule(label, hasReadings),
     'The rules for "literal" and "gloss" hold for "corrected" too.',

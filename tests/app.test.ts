@@ -5,6 +5,7 @@ import { createApp, type AppDeps } from '../server/app.ts'
 import { loadConfig } from '../server/config.ts'
 import { ApiError } from '../server/errors.ts'
 import { InMemoryExampleStore, type UserSession } from '../server/services/db.ts'
+import { sampleFix } from '../server/sampleFixes.ts'
 import { InMemoryUsageStore } from '../server/services/usage.ts'
 
 const [A, B, C] = ['b-nice-to-meet-you', 'b-this-is-an-apple', 'b-cats-and-dogs'] as const
@@ -476,6 +477,43 @@ describe('POST /api/examples', () => {
     const { app } = setup({ translate })
     expect((await post(app, '/api/examples', { phraseId: A, targetLang: 'ja' })).status).toBe(502)
     expect((await post(app, '/api/examples', { phraseId: A, targetLang: 'ja' })).status).toBe(200)
+  })
+})
+
+describe('a corrected sample', () => {
+  const FIXED = 'b-water-please'
+  const fix = sampleFix('ja', FIXED)
+  if (!fix) throw new Error('the fixture phrase has no fix')
+  const payload = { phraseId: FIXED, targetLang: 'ja' }
+  const stored = async (row: typeof translation) => {
+    const result = setup()
+    // The first request stores the fix; the row is then set to what the test needs.
+    const seed = await (await post(result.app, '/api/examples', payload)).json()
+    await result.deps.examples.put('ja', FIXED, { ...seed, ...row })
+    return setup({ examples: result.deps.examples })
+  }
+
+  it('replaces a stored row that differs, without calling the model', async () => {
+    const { app, deps } = await stored(translation)
+    expect(await (await post(app, '/api/examples', payload)).json()).toMatchObject(fix)
+    expect(deps.translate).not.toHaveBeenCalled()
+    expect(deps.speak).toHaveBeenCalledOnce()
+    expect(await deps.examples.get('ja', FIXED)).toMatchObject(fix)
+  })
+
+  it('serves a stored row that equals it, whatever the order of its keys', async () => {
+    const flipped = fix.gloss.map(
+      (g) => Object.fromEntries(Object.entries(g).toReversed()) as unknown as typeof g,
+    )
+    const { app, deps } = await stored({ ...fix, gloss: flipped })
+    expect((await post(app, '/api/examples', payload)).status).toBe(200)
+    expect(deps.speak).not.toHaveBeenCalled()
+  })
+
+  it('shows in the preview before the stored row is repaired', async () => {
+    const { app } = await stored(translation)
+    const res = await post(app, '/api/example-previews', { ids: [FIXED], targetLang: 'ja' })
+    expect((await res.json()).previews).toEqual({ [FIXED]: fix.natural })
   })
 })
 
