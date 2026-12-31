@@ -278,6 +278,7 @@ export function SayIt({
               }}
               onSubmit={outcome ? tryAgain : submitTyped}
               graded={outcome !== null}
+              placeholder={hint ? hintText : `Type it in ${lang.label}`}
             />
           ) : (
             <SpokenAnswer
@@ -558,6 +559,7 @@ function TypedField({
   value,
   disabled,
   graded,
+  placeholder,
   onChange,
   onSubmit,
 }: {
@@ -567,6 +569,7 @@ function TypedField({
   value: string
   disabled: boolean
   graded: boolean
+  placeholder: string
   onChange: (text: string) => void
   onSubmit: () => void
 }) {
@@ -580,12 +583,13 @@ function TypedField({
           lang={bcp47}
           value={value}
           maxLength={MAX_ENGLISH_CHARS}
-          placeholder={`Type it in ${label}`}
+          placeholder={placeholder}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault()
-              onSubmit()
+              // A second press must not wipe the result it brought.
+              if (!graded) onSubmit()
             }
           }}
         />

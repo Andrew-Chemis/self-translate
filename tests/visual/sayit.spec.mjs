@@ -313,8 +313,14 @@ describe('After a check', () => {
     const next = await another().boundingBox()
     const nav = await e.rect('.tabbar')
     assert.ok(next.y >= 0 && next.y + next.height <= nav.y, `the next step is at ${next.y}`)
+    await box(e).press('Enter')
+    assert.equal(await e.page.locator('.heard').count(), 1, 'a second Enter keeps the result')
     await another().click()
     assert.equal(await e.page.locator('.practice textarea').inputValue(), '')
+    assert.deepEqual(
+      await e.page.evaluate(() => [document.activeElement.classList.contains('record'), scrollY]),
+      [true, 0],
+    )
   })
 
   it('says nothing about the meaning when it could not be checked', async () => {
@@ -367,6 +373,28 @@ describe('Pieces and hint for a beginner', () => {
         await e.page.getByRole('button', { name: 'Say it aloud' }).click()
         await e.page.getByRole('button', { name: 'Hint' }).click()
         assert.match(await e.page.locator('.slot').innerText(), /mizu o/)
+      } finally {
+        await e.close()
+      }
+    })
+  }
+})
+
+describe('Spanish and Italian pieces', () => {
+  for (const name of ['Spanish', 'Italian']) {
+    it(`${name}: shows each once, all the same height`, async () => {
+      const e = await makeEnv({ browser, ...MOBILE })
+      try {
+        await e.go('/')
+        await e.page.getByRole('radio', { name }).click()
+        await openExample(e)
+        await e.page.getByRole('radio', { name: /^Say it in/ }).click()
+        await e.page.getByRole('button', { name: 'Type it instead' }).click()
+        assert.equal(await e.page.locator('.tile-romaji').count(), 0)
+        const heights = await e.page
+          .locator('.bank-pieces .tile')
+          .evaluateAll((els) => els.map((b) => b.getBoundingClientRect().height))
+        assert.equal(new Set(heights).size, 1)
       } finally {
         await e.close()
       }

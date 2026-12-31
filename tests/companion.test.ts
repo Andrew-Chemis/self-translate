@@ -61,6 +61,7 @@ describe('sessionFeedback', () => {
   })
 
   it('sends the learner to the proof when it is still to do', () => {
+    expect(feedback([], true).practiced).toBe('')
     expect(feedback([], true).next).toBe("this week's proof is waiting.")
   })
 })

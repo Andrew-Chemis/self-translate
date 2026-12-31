@@ -18,6 +18,7 @@ import {
 } from '../lib/translateGate.ts'
 import { errorCodeOf, errorMessage, speechErrorMessage } from '../lib/errors.ts'
 import { ownPhraseKey } from '../lib/learnKey.ts'
+import { useAlive } from '../lib/useAlive.ts'
 import { useWide } from '../lib/useWide.ts'
 import { useLatest } from '../lib/useLatest.ts'
 import { PHASE_LABEL, useTranscribe, type TranscribePhase } from '../lib/useTranscribe.ts'
@@ -306,6 +307,7 @@ export function PracticePanel({
   const [announce, setAnnounce] = useState('')
   const translateButton = useRef<HTMLButtonElement | null>(null)
   const requestId = useRef(0)
+  const alive = useAlive()
   const previousLang = useRef(targetLang)
 
   useEffect(() => {
@@ -318,6 +320,15 @@ export function PracticePanel({
   useEffect(() => {
     if (transcriptTick > 0) translateButton.current?.focus()
   }, [transcriptTick])
+
+  // Focus goes to Speak, not the box, so a phone does not open its keyboard over it.
+  const [startedOver, setStartedOver] = useState(0)
+  const composerRef = useRef<HTMLElement | null>(null)
+  useEffect(() => {
+    if (startedOver === 0) return
+    window.scrollTo?.(0, 0)
+    composerRef.current?.querySelector<HTMLElement>('.record')?.focus({ preventScroll: true })
+  }, [startedOver])
 
   const submit = useCallback(
     async (english: string) => {
@@ -332,7 +343,13 @@ export function PracticePanel({
       const id = ++requestId.current
       try {
         const created = await createPhrase(trimmed, targetLang, { anonymous })
-        if (id === requestId.current) setTranslated((t) => withResult(t, trimmed, created))
+        if (alive.current) {
+          if (id === requestId.current) setTranslated((t) => withResult(t, trimmed, created))
+        } else if (draftRef.current.text.trim() === trimmed) {
+          // The learner is on another tab: the paid result waits for them there.
+          const { text: kept, translated: before } = draftRef.current
+          draftRef.current = { text: kept, translated: withResult(before, trimmed, created) }
+        }
       } catch (err) {
         if (id === requestId.current) {
           setFailure({ message: errorMessage(err), code: errorCodeOf(err) })
@@ -340,7 +357,7 @@ export function PracticePanel({
       }
       if (id === requestId.current) setPhase('idle')
     },
-    [targetLang, anonymous, setPhase, setTranslated],
+    [targetLang, anonymous, setPhase, setTranslated, alive, draftRef],
   )
 
   const latest = useLatest({ phase, text, translated, submit, setPhase })
@@ -406,7 +423,7 @@ export function PracticePanel({
   useEffect(() => onMicBusy?.(micBusy), [micBusy, onMicBusy])
 
   const composer = (
-    <section className="card practice">
+    <section className="card practice" ref={composerRef}>
       {intro}
       <div className="composer">
         <Recorder
@@ -468,6 +485,7 @@ export function PracticePanel({
           onNext={() => {
             setTranslated(null)
             setText('')
+            setStartedOver((n) => n + 1)
           }}
         />
       )}

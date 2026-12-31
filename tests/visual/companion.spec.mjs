@@ -240,6 +240,7 @@ describe('miss, drill, review and proof', () => {
     for (const n of [1, 2]) {
       await e.page.getByText(`Sentence ${n} of 2`).waitFor()
       assert.equal(await onStep(e.page), `Sentence ${n} of 2`)
+      assert.ok((await e.page.locator('.step').boundingBox()).y >= 0, 'the counter is in view')
       assert.equal(await e.page.getByRole('heading', { name: /^Drill/ }).count(), 0)
       if (n === 1) await shot(e, 'companion-today-session')
       const skip = await e.page.getByRole('button', { name: 'Skip' }).boundingBox()
@@ -286,7 +287,7 @@ describe('miss, drill, review and proof', () => {
       await begin(f.page).click()
       await f.page.getByRole('button', { name: 'Skip' }).click()
       await f.page.getByText('You skipped every sentence. They are still here').waitFor()
-      await begin(f.page).waitFor()
+      assert.ok(await begin(f.page).evaluate((el) => el === document.activeElement))
       assert.equal(await f.page.getByText('Done for today').count(), 0)
       const data = await learned(f.page)
       assert.equal(Object.values(data.sessions).filter((s) => s.finished).length, 0)
@@ -305,7 +306,8 @@ describe('miss, drill, review and proof', () => {
       await f.page.getByRole('heading', { name: 'Ready to try again' }).waitFor()
       await f.page.getByRole('button', { name: 'Practice again' }).click()
       await f.page.getByText('Sentence 1 of 1').waitFor()
-      await f.page.getByRole('button', { name: 'Speak', exact: true }).click()
+      await f.page.getByRole('button', { name: 'Skip' }).click()
+      await f.page.getByText('You skipped every sentence.').waitFor()
       const data = await learned(f.page)
       assert.equal(Object.values(data.sessions).filter((s) => s.finished).length, 1)
     } finally {

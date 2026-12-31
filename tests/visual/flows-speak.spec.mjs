@@ -316,6 +316,23 @@ describe('Leaving Speak and coming back', () => {
     }
   })
 
+  it('keeps a translation that arrives while another tab is open', async () => {
+    const e = await makeEnv({ browser, ...MOBILE })
+    try {
+      await e.go('/')
+      await field(e).fill(ENGLISH)
+      e.state.phrasesDelay = 600
+      await e.page.getByRole('button', { name: 'Translate to Japanese' }).click()
+      await tab(e, 'Today')
+      await e.page.waitForTimeout(1000)
+      await tab(e, 'Speak')
+      await e.page.waitForSelector('.phrase .result')
+      assert.deepEqual(e.state.phrasesCalls, ['ja'])
+    } finally {
+      await e.close()
+    }
+  })
+
   it('forgets the sentence when the account changes', async () => {
     const e = await makeEnv({ browser, ...MOBILE, signedIn: true })
     try {

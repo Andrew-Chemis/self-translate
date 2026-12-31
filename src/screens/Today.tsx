@@ -33,6 +33,16 @@ const PROOFS_LOADED = 16
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`
 
+/** The line under the session button; empty while a session runs. */
+function planNote(stage: Stage, steps: number, skipped: boolean): string {
+  if (stage === 'loading') return 'Loading your session'
+  if (skipped && stage !== 'running')
+    return 'You skipped every sentence. They are still here when you want them.'
+  if (stage !== 'ready') return ''
+  if (steps === 0) return 'Nothing is due yet. Say a sentence and what you miss comes back here.'
+  return `${plural(steps, 'sentence')} to say, about ${plural(steps * 2, 'minute')}.`
+}
+
 function PlanStep({
   phrase,
   anonymous,
@@ -75,9 +85,11 @@ function Summary({ feedback, due }: { feedback: Feedback | null; due: boolean })
       {!due && <p>Come back tomorrow to keep the streak.</p>}
       {feedback && (
         <ul className="feedback">
-          <li>
-            <strong>Practiced today:</strong> {feedback.practiced}
-          </li>
+          {feedback.practiced && (
+            <li>
+              <strong>Practiced today:</strong> {feedback.practiced}
+            </li>
+          )}
           {feedback.learn && (
             <li>
               <strong>Still to learn:</strong> {feedback.learn}
@@ -152,6 +164,11 @@ export function Today({
   const done = useRef(0)
   const answered = useRef(false)
   const [skipped, setSkipped] = useState(false)
+  // Skipping to the end removes the button that had focus.
+  const startButton = useRef<HTMLButtonElement | null>(null)
+  useEffect(() => {
+    if (skipped) startButton.current?.focus()
+  }, [skipped])
   const steps = plan.length + loaded.saved.length
 
   const summarise = useCallback(
@@ -281,14 +298,7 @@ export function Today({
   }
   const running = stage === 'running'
   const nothingDue = stage === 'ready' && steps === 0
-  let note = ''
-  if (stage === 'loading') note = 'Loading your session'
-  else if (stage === 'ready') {
-    if (skipped) note = 'You skipped every sentence. They are still here when you want them.'
-    else if (steps > 0)
-      note = `${plural(steps, 'sentence')} to say, about ${plural(steps * 2, 'minute')}.`
-    else note = 'Nothing is due yet. Say a sentence and what you miss comes back here.'
-  }
+  const note = planNote(stage, steps, skipped)
 
   return (
     <div className={running ? undefined : 'today-home'}>
@@ -297,7 +307,11 @@ export function Today({
         <Streak loaded={loaded} streak={streak} today={pageDate} />
         {stage === 'loading' && <Skeleton lines={3} />}
         {stage === 'ready' && (
-          <button className="btn primary wide" onClick={nothingDue ? onSpeak : () => void start()}>
+          <button
+            ref={startButton}
+            className="btn primary wide"
+            onClick={nothingDue ? onSpeak : () => void start()}
+          >
             {nothingDue ? 'Say a sentence' : "Start today's session"}
           </button>
         )}
@@ -337,7 +351,7 @@ export function Today({
         {stage === 'finished' && <Summary feedback={feedback} due={steps > 0} />}
         {stage === 'finished' && steps > 0 && (
           <p>
-            <button className="btn primary wide" onClick={() => void start()}>
+            <button ref={startButton} className="btn primary wide" onClick={() => void start()}>
               Practice again
             </button>
           </p>

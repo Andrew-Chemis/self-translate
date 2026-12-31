@@ -153,7 +153,7 @@ function chunkTokens(lang: LangCode, gloss: readonly GlossEntry[]): BankToken[] 
       tile(
         `c${index}`,
         entries.map((e) => e.word).join(glue),
-        entries.map((e) => e.romaji || e.reading || e.word).join(' '),
+        lang === 'ja' ? entries.map((e) => e.romaji || e.reading || e.word).join(' ') : '',
       ),
     )
     .filter((t) => /[\p{L}\p{N}]/u.test(t.text))

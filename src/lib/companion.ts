@@ -33,6 +33,7 @@ export interface FeedbackInput {
 }
 
 export interface Feedback {
+  /** Empty when no sentence was checked, as when each was only marked. */
   practiced: string
   /** Empty when nothing was missed. */
   learn: string
@@ -78,7 +79,10 @@ export function sessionFeedback(input: FeedbackInput): Feedback {
   const missing = stillFailing(practice).map(([id]) => name(id))
   const more = missing.length > 3 ? ` and ${missing.length - 3} more` : ''
   return {
-    practiced: `${last.length} ${last.length === 1 ? 'sentence' : 'sentences'}, ${right} right.`,
+    practiced:
+      last.length > 0
+        ? `${last.length} ${last.length === 1 ? 'sentence' : 'sentences'}, ${right} right.`
+        : '',
     learn: missing.length > 0 ? `${missing.slice(0, 3).join(', ')}${more}.` : '',
     next: proofToDo ? "this week's proof is waiting." : 'say a new sentence on Speak.',
   }
