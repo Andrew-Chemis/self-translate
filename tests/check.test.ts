@@ -123,14 +123,14 @@ describe('combineGrade', () => {
     expect(combineGrade('close', 100)).toBe('correct')
     expect(combineGrade('close', 90)).toBe('close')
     // "I do not eat meat" with the negation missing matches most words.
-    expect(combineGrade('off', 90)).toBe('close')
+    expect(combineGrade('off', 90)).toBe('try-again')
     expect(combineGrade('off', 100)).toBe('correct')
   })
 
   it('follows the verdict below that', () => {
     expect(combineGrade('close', 10)).toBe('close')
     expect(combineGrade('off', 10)).toBe('try-again')
-    expect(combineGrade('off', 60)).toBe('close')
+    expect(combineGrade('off', 60)).toBe('try-again')
   })
 
   it('falls back to the word match alone when the meaning check failed', () => {
@@ -147,10 +147,15 @@ describe('combineGrade', () => {
 })
 
 describe('firstChunkHint', () => {
-  const entries = [gloss('トイレ', 0), gloss('は', 0), gloss('どこ', 1)]
+  const entries = [
+    gloss('水', 0, { reading: 'みず', romaji: 'mizu' }),
+    gloss('を', 0, { reading: 'を', romaji: 'o' }),
+    gloss('ください', 1, { reading: 'ください', romaji: 'kudasai' }),
+  ]
 
-  it('joins the first chunk without spaces for Japanese', () => {
-    expect(firstChunkHint('ja', 'トイレはどこ', entries)).toBe('トイレは')
+  it('gives the first chunk with its other forms for Japanese', () => {
+    expect(firstChunkHint('ja', '水をください', entries)).toBe('水を (みずを, mizu o)')
+    expect(firstChunkHint('ja', '水をください', entries, 'romaji')).toMatch(/^mizu o \(/)
   })
 
   it('joins with spaces for Spanish and falls back to the first word', () => {

@@ -184,7 +184,7 @@ describe('speaking the target language', () => {
       assert.deepEqual(data.attempt.missed_part_ids, ['ja:w:氷', 'ja:w:なし', 'ja:w:で'])
       assert.ok(data.deck.includes('own:氷なしで水をください。'))
       await e.page.getByRole('button', { name: 'Today', exact: true }).click()
-      await e.page.getByRole('heading', { name: 'Today' }).waitFor()
+      await e.page.getByRole('heading', { name: 'Today', exact: true }).waitFor()
     } finally {
       await e.close()
     }
@@ -267,7 +267,7 @@ describe('speaking the target language', () => {
       await e.page.getByRole('button', { name: 'Show the meaning' }).click()
       await e.page.getByRole('button', { name: 'Today', exact: true }).click()
       await e.page.waitForTimeout(1200)
-      await e.page.getByRole('heading', { name: 'Today' }).waitFor()
+      await e.page.getByRole('heading', { name: 'Today', exact: true }).waitFor()
       assert.equal(await e.page.getByText('Is that what you meant to say?').count(), 0)
       assert.deepEqual(e.state.unhandled, [])
     } finally {

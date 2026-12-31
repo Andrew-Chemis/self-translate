@@ -13,7 +13,7 @@ import type { Timings } from '../../shared/types.ts'
 import { audioErrorMessage, type PhraseAudio } from '../lib/audio.ts'
 import { useOpenToday } from '../lib/nav.tsx'
 import { usePrefs } from '../lib/prefs.tsx'
-import { chunkForms } from '../../shared/script.ts'
+import { chunkForms, wordLabel } from '../../shared/script.ts'
 import { playInMode } from '../lib/speed.ts'
 import { useBrowserBack } from '../lib/useBrowserBack.ts'
 import type { LearnTracking } from '../lib/useLearnTracking.ts'
@@ -65,7 +65,7 @@ function Headline({
   if (accepted) return <p className="not-heard">Right, said another way.</p>
   return (
     <p className="not-heard">
-      Not {verb}: <strong lang={bcp47}>{words.join(' ')}</strong>
+      Not {verb}: <strong lang={bcp47}>{words.join(', ')}</strong>
     </p>
   )
 }
@@ -84,7 +84,6 @@ export function NotHeard({
   onBuildFrom,
   verb = 'heard',
   accepted = false,
-  onDrillEnd,
   children,
 }: {
   lang: LangCode
@@ -104,7 +103,6 @@ export function NotHeard({
   verb?: 'heard' | 'typed' | 'placed'
   /** The meaning was right, so words the answer did without are not misses. */
   accepted?: boolean
-  onDrillEnd: () => void
   /** Goes directly under the words not heard. */
   children?: React.ReactNode
 }) {
@@ -112,12 +110,14 @@ export function NotHeard({
   const { script } = usePrefs()
   const [drill, setDrill] = useState<Drill | null>(null)
   const [error, setError] = useState('')
-  const endDrill = () => {
-    setDrill(null)
-    onDrillEnd()
-  }
+  const endDrill = () => setDrill(null)
   useBrowserBack(endDrill, drill !== null)
 
+  const named = words.flatMap((w, i) => {
+    if (w.matched !== false) return []
+    const entry = target.gloss[glossIndexOf(words, i, target.gloss)]
+    return [entry ? wordLabel(entry, script, l.hasReadings) : w.text]
+  })
   const notHeard = notHeardWords(words)
   const firstWord = glossIndexOf(
     words,
@@ -141,12 +141,12 @@ export function NotHeard({
     const sound = firstMiss(misses)
     if (sound) {
       action = {
-        label: 'Drill the first sound not heard',
+        label: 'Drill the first missed sound',
         run: () => setDrill({ kind: 'sound', miss: sound }),
       }
     } else if (firstWord >= 0) {
       action = {
-        label: 'Drill the first word not heard',
+        label: 'Drill the first missed word',
         run: () => setDrill({ kind: 'word', wordIndex: firstWord }),
       }
     }
@@ -171,7 +171,7 @@ export function NotHeard({
 
   return (
     <>
-      <Headline words={notHeard} verb={verb} accepted={accepted} bcp47={l.bcp47} />
+      <Headline words={named} verb={verb} accepted={accepted} bcp47={l.bcp47} />
       {children}
       <TodayNote show={notHeard.length > 0 && tracked && !accepted} />
       {action && (

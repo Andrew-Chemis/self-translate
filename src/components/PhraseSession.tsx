@@ -43,8 +43,12 @@ interface PhraseSessionProps {
   /** In Review the docked bar grades the phrase, so Say it only suggests a grade. */
   reviewMode?: boolean
   onSayItGraded?: (grade: SayItGrade) => void
+  /** In Review, the learner looked at the answer. */
+  onAnswerSeen?: () => void
   /** Shows the card's back chevron, which returns to the composer or the sample list. */
   onBack?: () => void
+  /** Leaves for a new sentence once this one is right; `onBack` where absent. */
+  onNext?: () => void
 }
 
 /** One phrase: the result card plus the repeat-and-compare recorder, sharing one audio player. */
@@ -59,9 +63,11 @@ export function PhraseSession(props: PhraseSessionProps) {
     initialMode = 'learn',
     reviewMode = false,
     onSayItGraded,
+    onAnswerSeen,
     english,
     focusOnMount,
     onBack,
+    onNext = onBack,
     ...card
   } = props
   const { speed, script, setSpeed, setScript } = usePrefs()
@@ -214,6 +220,7 @@ export function PhraseSession(props: PhraseSessionProps) {
   const changeMode = (next: PhraseMode) => {
     endBuild()
     quiet()
+    if (next === 'learn') onAnswerSeen?.()
     setMode(next)
   }
 
@@ -249,7 +256,8 @@ export function PhraseSession(props: PhraseSessionProps) {
                 },
               }
             : {})}
-          onSeeAnswer={() => setMode('learn')}
+          onSeeAnswer={() => changeMode('learn')}
+          onNext={onNext}
           onGraded={onSayItGraded}
           onRecord={quiet}
         />

@@ -6,6 +6,7 @@ import {
   makeEnv,
   openExample,
   recordCount,
+  settle,
   shot,
   wrappedButtons,
 } from './helpers.mjs'
@@ -94,8 +95,9 @@ describe('Say it', () => {
     )
     await stopAndGrade(e)
     await shot(e, 'sayit-correct')
+    // The next step stands between the heading and the actions once the answer is right.
     assert.deepEqual(
-      { mode: await mode(), rec: await rec(), slot: await slot(), actions: await actions() },
+      { mode: await mode(), rec: await rec(), slot: await slot(), actions: idle.actions },
       idle,
       'graded',
     )
@@ -107,11 +109,12 @@ describe('Say it', () => {
     assert.equal(await e.page.locator('.record').count(), 1)
   })
 
-  it('shows the meaning heading with no red words and a Words heard row, without a Meaning row that repeats the grade', async () => {
+  it('shows the meaning heading with no red words, no word count and no Meaning row that repeats the grade', async () => {
     assert.equal(await e.page.locator('.grade').innerText(), 'Meaning: matches')
     assert.equal(await e.page.locator('.word-miss').count(), 0)
     assert.equal(await e.page.getByText('Meaning', { exact: true }).count(), 0)
-    assert.ok(await e.page.getByText(/\d+ of \d+ words heard\./).isVisible())
+    assert.equal(await e.page.getByText(/\d+ of \d+ words heard\./).count(), 0)
+    assert.equal(await e.page.locator('.legend').count(), 0)
     assert.match(await e.page.locator('.slot').innerText(), /Heard as/)
   })
 
@@ -195,11 +198,9 @@ describe('Say it', () => {
       verdict: 'correct',
       note: '',
     }
-    await sayItRadio(e.page).click()
-    const typeIt = e.page.getByRole('button', { name: 'Type it instead' })
-    if (await typeIt.count()) await typeIt.click()
+    await e.page.getByRole('button', { name: 'Try again' }).click()
     for (const piece of ['私は', '猫と犬', 'が好きです']) {
-      await e.page.getByRole('button', { name: `Add: ${piece}` }).click()
+      await e.page.getByRole('button', { name: `Add: ${piece},` }).click()
     }
     assert.equal(
       await e.page.getByLabel('Type your answer in Japanese').inputValue(),
@@ -221,6 +222,7 @@ describe('Say it', () => {
   })
 
   it('returns to Learn with See the answer', async () => {
+    await e.page.getByRole('button', { name: 'Try again' }).click()
     await e.page.getByRole('button', { name: 'See the answer' }).click()
     await e.page.locator('.sentence').waitFor()
     assert.match(await e.page.locator('.sentence').innerText(), /猫/)
@@ -230,6 +232,174 @@ describe('Say it', () => {
     await sayItRadio(e.page).click()
     assert.deepEqual(await wrappedButtons(e.page), [])
   })
+})
+
+/** Your own sentence, open on Say it with the typed box showing. */
+async function openTyped(e, english = 'Where is the bathroom?') {
+  await e.go('/')
+  await e.page.locator('.practice textarea').fill(english)
+  await e.page.getByRole('button', { name: 'Translate to Japanese' }).click()
+  await sayItRadio(e.page).click()
+  await e.page.getByRole('button', { name: 'Type it instead' }).click()
+}
+
+const box = (e) => e.page.getByLabel('Type your answer in Japanese')
+
+async function check(e, text, result) {
+  e.state.checkResult = result
+  await box(e).fill(text)
+  await e.page.getByRole('button', { name: 'Check', exact: true }).click()
+  await e.page.locator('.grade:not(:empty)').waitFor()
+  await settle(e.page)
+}
+
+describe('After a check', () => {
+  const OFF = {
+    back_translation: 'Where is the station?',
+    verdict: 'off',
+    note: 'You said station.',
+  }
+  const OK = { back_translation: 'Where is the bathroom?', verdict: 'correct', note: 'Natural.' }
+  let e
+  before(async () => {
+    e = await makeEnv({ browser, ...MOBILE })
+  })
+  after(async () => e.close())
+
+  const another = () => e.page.getByRole('button', { name: 'Say another sentence' })
+
+  it('gives the reason before the missed word, and never calls a wrong meaning close', async () => {
+    await openTyped(e)
+    const check0 = await e.rect('.check-btn')
+    await check(e, '駅はどこですか', OFF)
+    assert.equal(await e.page.locator('.grade').innerText(), 'Meaning: not yet')
+    assert.doesNotMatch(await e.page.locator('.sayit').innerText(), /\bclose\b/i)
+    const order = await e.page.evaluate(() =>
+      ['.check-tip', '.kv', '.not-heard', '.word-miss'].map(
+        (q) => document.querySelector(q).getBoundingClientRect().top,
+      ),
+    )
+    assert.deepEqual(
+      order,
+      order.toSorted((a, b) => a - b),
+      'note, meaning, missed words, marks',
+    )
+    assert.match(await e.page.locator('.not-heard').innerText(), /トイレ \(といれ, toire\)/)
+    assert.equal(await e.page.locator('.bank, .legend').count(), 0)
+    assert.equal(await another().count(), 0)
+    assert.deepEqual(await e.rect('.check-btn'), check0, 'Try again takes the box of Check')
+  })
+
+  it('drops the result as soon as the answer is edited', async () => {
+    await box(e).press('End')
+    await box(e).pressSequentially('x')
+    assert.equal(await e.page.locator('.heard').count(), 0)
+    assert.equal(await e.page.locator('.grade').innerText(), '')
+    assert.equal(await e.page.locator('.bank').count(), 1)
+  })
+
+  it('clears and focuses the box with Try again', async () => {
+    await check(e, '駅はどこですか', OFF)
+    await e.page.getByRole('button', { name: 'Try again' }).click()
+    assert.equal(await box(e).inputValue(), '')
+    assert.ok(await box(e).evaluate((el) => el === document.activeElement))
+    assert.equal(await e.page.locator('.heard').count(), 0)
+  })
+
+  it('offers one next step in view after a right answer, which opens an empty composer', async () => {
+    await check(e, 'トイレはどこですか', OK)
+    assert.equal(await e.page.locator('.bank, .legend').count(), 0)
+    assert.equal(await e.page.getByRole('button', { name: 'See the answer' }).count(), 0)
+    const next = await another().boundingBox()
+    const nav = await e.rect('.tabbar')
+    assert.ok(next.y >= 0 && next.y + next.height <= nav.y, `the next step is at ${next.y}`)
+    await box(e).press('Enter')
+    assert.equal(await e.page.locator('.heard').count(), 1, 'a second Enter keeps the result')
+    await another().click()
+    assert.equal(await e.page.locator('.practice textarea').inputValue(), '')
+    assert.deepEqual(
+      await e.page.evaluate(() => [document.activeElement.classList.contains('record'), scrollY]),
+      [true, 0],
+    )
+  })
+
+  it('says nothing about the meaning when it could not be checked', async () => {
+    await openTyped(e)
+    e.state.checkError = [500, 'internal', 'down']
+    await check(e, '駅はどこですか', undefined)
+    assert.equal(await e.page.locator('.grade').innerText(), 'Words: some matched')
+    assert.equal(await e.page.getByText(/^Meaning/).count(), 0)
+    e.state.checkError = null
+  })
+
+  it('ignores the Enter that confirms a keyboard conversion', async () => {
+    await openTyped(e)
+    const calls = e.state.checkCalls
+    await box(e).fill('えき')
+    await box(e).evaluate((el) =>
+      el.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, isComposing: true }),
+      ),
+    )
+    await e.page.waitForTimeout(200)
+    assert.equal(e.state.checkCalls, calls)
+  })
+})
+
+describe('Pieces and hint for a beginner', () => {
+  for (const script of [null, 'romaji']) {
+    it(`shows Latin letters with ${script ?? 'no'} writing chosen`, async () => {
+      const e = await makeEnv({ browser, ...MOBILE, w: 320 })
+      try {
+        if (script) {
+          await e.go('/')
+          await e.page.evaluate((s) => localStorage.setItem('self-translate.script', s), script)
+        }
+        await openTyped(e, 'Water, please.')
+        const pieces = await e.page
+          .locator('.bank-pieces .tile')
+          .evaluateAll((els) =>
+            els.map((b) => ({ text: b.textContent, h: b.getBoundingClientRect().height })),
+          )
+        assert.ok(pieces.length >= 2)
+        for (const p of pieces) {
+          assert.match(p.text, /[a-z]/)
+          assert.ok(p.h >= 56, `${p.text} is ${p.h} px high`)
+        }
+        assert.ok(await e.page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+        for (const name of ['Add: 水を,', 'Add: ください,'])
+          await e.page.getByRole('button', { name }).click()
+        assert.equal(await box(e).inputValue(), '水をください')
+        await e.page.getByRole('button', { name: 'Say it aloud' }).click()
+        await e.page.getByRole('button', { name: 'Hint' }).click()
+        assert.match(await e.page.locator('.slot').innerText(), /mizu o/)
+      } finally {
+        await e.close()
+      }
+    })
+  }
+})
+
+describe('Spanish and Italian pieces', () => {
+  for (const name of ['Spanish', 'Italian']) {
+    it(`${name}: shows each once, all the same height`, async () => {
+      const e = await makeEnv({ browser, ...MOBILE })
+      try {
+        await e.go('/')
+        await e.page.getByRole('radio', { name }).click()
+        await openExample(e)
+        await e.page.getByRole('radio', { name: /^Say it in/ }).click()
+        await e.page.getByRole('button', { name: 'Type it instead' }).click()
+        assert.equal(await e.page.locator('.tile-romaji').count(), 0)
+        const heights = await e.page
+          .locator('.bank-pieces .tile')
+          .evaluateAll((els) => els.map((b) => b.getBoundingClientRect().height))
+        assert.equal(new Set(heights).size, 1)
+      } finally {
+        await e.close()
+      }
+    })
+  }
 })
 
 describe('Say it without a microphone path', () => {
@@ -339,7 +509,7 @@ describe('The record dock at 390x844', () => {
     assert.equal(await e.page.locator('.dock').isVisible(), false)
     const field = e.page.getByLabel('Type your answer in Japanese')
     await field.focus()
-    const box = await field.boundingBox()
-    assert.ok(box.y + box.height <= 844 - (await e.rect('.tabbar')).h)
+    const dims = await field.boundingBox()
+    assert.ok(dims.y + dims.height <= 844 - (await e.rect('.tabbar')).h)
   })
 })

@@ -34,7 +34,7 @@ function ChangePassword() {
   }
 
   return (
-    <section className="card">
+    <section className="card settings">
       <h2>Change password</h2>
       <form onSubmit={(e) => void submit(e)}>
         <label className="field">
@@ -97,7 +97,7 @@ function DeleteAccount({ onDeleted }: { onDeleted: () => void }) {
   }
 
   return (
-    <section className="card">
+    <section className="card settings">
       <h2>Delete account</h2>
       <p className="muted">
         This deletes your account and every saved sentence, with its audio, right away. It cannot be
@@ -157,7 +157,7 @@ export function Account({
 
   return (
     <>
-      <section className="card">
+      <section className="card settings">
         <h2>Account</h2>
         <p>
           Signed in as <strong>{email}</strong>

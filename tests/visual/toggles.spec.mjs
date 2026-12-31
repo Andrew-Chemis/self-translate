@@ -131,6 +131,29 @@ function matrix(name, { open, calls, extra }) {
   })
 }
 
+describe('arrow keys on a switch', () => {
+  it('move focus without a request; Enter then makes one', async () => {
+    const e = await makeEnv({ browser, ...MOBILE })
+    try {
+      await e.go('/')
+      await e.page.locator('.practice textarea').fill('A window seat, please.')
+      await e.page.getByRole('button', { name: 'Translate to Japanese' }).click()
+      await e.page.waitForSelector('.phrase .result')
+      await radio(e.page, LANGUAGES.ja.label).focus()
+      await e.page.keyboard.press('ArrowRight')
+      const focused = () => e.page.evaluate(() => document.activeElement.textContent)
+      assert.equal(await focused(), 'Español')
+      await e.page.waitForTimeout(300)
+      assert.deepEqual(e.state.phrasesCalls, ['ja'])
+      await e.page.keyboard.press('Enter')
+      await e.page.locator('.sentence.target[lang^="es"]').waitFor()
+      assert.deepEqual(e.state.phrasesCalls, ['ja', 'es'])
+    } finally {
+      await e.close()
+    }
+  })
+})
+
 describe('toggle matrix', { concurrency: true }, () => {
   matrix('toggles on an open example', {
     open: async (e) => {

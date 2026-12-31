@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { firstChunkHint, reviewGradeFor, type SayItGrade } from '../../shared/grade.ts'
 import { LANGUAGES, MAX_ENGLISH_CHARS, type LangCode } from '../../shared/languages.ts'
 import { missedSounds } from '../../shared/sounds.ts'
-import type { CheckVerdict, Timings, Translation } from '../../shared/types.ts'
+import type { Timings, Translation } from '../../shared/types.ts'
 import { chunkBank } from '../../shared/wordBank.ts'
 import { ApiRequestError, checkMeaning } from '../lib/api.ts'
 import {
@@ -19,6 +19,7 @@ import { usePrefs } from '../lib/prefs.tsx'
 import { gradeAttempt, gradeText, type AnswerSource, type SayItOutcome } from '../lib/sayIt.ts'
 import { useLearnTracking, type LearnTracking } from '../lib/useLearnTracking.ts'
 import { scrollToView } from '../lib/scroll.ts'
+import { useWide } from '../lib/useWide.ts'
 import { CheckNote } from './CheckNote.tsx'
 import { NotHeard } from './NotHeard.tsx'
 import { WordBank } from './WordBank.tsx'
@@ -28,18 +29,6 @@ import { Recorder, TranscriptSlot } from './Recorder.tsx'
 import { WordMarks } from './WordMarks.tsx'
 
 const LABEL = { ...PHASE_LABEL, working: 'Checking' }
-
-const MEANING_TEXT: Record<CheckVerdict, string> = {
-  correct: 'matches',
-  close: 'close',
-  off: 'does not match',
-}
-
-const VERDICT_GRADE: Record<CheckVerdict, SayItGrade> = {
-  correct: 'correct',
-  close: 'close',
-  off: 'try-again',
-}
 
 const SOURCE_LABEL: Record<AnswerSource, string> = {
   typed: 'You typed',
@@ -84,6 +73,9 @@ function trackResult(tracking: LearnTracking, result: SayItOutcome, from: Answer
   })
 }
 
+const recorderLabel = (phase: TranscribePhase, graded: boolean): string =>
+  LABEL[phase] ?? (graded ? 'Try again' : 'Record')
+
 function recorderStatus(phase: TranscribePhase, secondsLeft: number): string {
   if (phase === 'recording') return `Listening · ${secondsLeft}s left`
   return phase === 'idle' ? '' : (LABEL[phase] ?? '')
@@ -106,6 +98,7 @@ export function SayIt({
   learnKey,
   onBuildFrom,
   onSeeAnswer,
+  onNext,
   onGraded,
   onRecord,
 }: {
@@ -125,11 +118,15 @@ export function SayIt({
   /** Starts Build up at a chunk, offered when the answer stopped before the end. */
   onBuildFrom?: ((chunk: number) => void) | undefined
   onSeeAnswer: () => void
+  /** Leaves for a new sentence, offered once this one is right. */
+  onNext?: (() => void) | undefined
   onGraded?: ((grade: SayItGrade) => void) | undefined
   /** Stops the app's own audio, so the microphone does not hear it. */
   onRecord?: (() => void) | undefined
 }) {
   const lang = LANGUAGES[targetLang]
+  const { script } = usePrefs()
+  const wide = useWide()
   const [hint, setHint] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -203,6 +200,18 @@ export function SayIt({
     })
   }
 
+  const clearResult = () => {
+    setOutcome(null)
+    setNotice('')
+    setSaved('')
+  }
+  const tryAgain = () => {
+    clearResult()
+    setTyped('')
+    setFromBank(false)
+    answer.current?.focus()
+  }
+
   const submitTyped = () => {
     const text = typed.trim()
     if (!text || busy) return
@@ -213,6 +222,7 @@ export function SayIt({
   }
 
   // The grade opens in view: the words not heard sit below it and would otherwise be past the docked bar.
+  const answer = useRef<HTMLTextAreaElement | null>(null)
   const gradeRow = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
     if (!outcome) return
@@ -222,99 +232,182 @@ export function SayIt({
   const busy = phase !== 'idle' && phase !== 'recording'
   const status = recorderStatus(phase, secondsLeft)
   const mark = shownGrade(outcome, source)
-  const hintText = `Starts with: ${firstChunkHint(targetLang, translation.natural, translation.gloss)}`
+  const hintText = `Starts with: ${firstChunkHint(targetLang, translation.natural, translation.gloss, script)}`
+
+  const actions = (
+    <Actions
+      typing={typing}
+      disabled={busy || phase === 'recording'}
+      onToggle={() => setTyping((t) => !t)}
+      onSeeAnswer={mark === 'correct' ? undefined : onSeeAnswer}
+    />
+  )
 
   return (
     <div className="sayit">
-      <p className="sayit-instruction">Say it in {lang.label}.</p>
-      <Recorder
-        recording={phase === 'recording'}
-        disabled={busy}
-        onClick={phase === 'recording' ? stop : start}
-        ariaLabel={phase === 'recording' ? 'Stop recording' : `Record your answer in ${lang.label}`}
-        label={LABEL[phase] ?? (outcome ? 'Try again' : 'Record')}
-        status={status}
-        dock={!reviewMode}
-        dockOff={typing}
-        aside={
-          <button className="btn small" onClick={() => setHint(true)} disabled={hint || busy}>
-            Hint
-          </button>
-        }
-      >
-        {typing ? (
-          <TypedField
-            label={lang.label}
-            bcp47={lang.bcp47}
-            value={typed}
-            disabled={busy}
-            onChange={(text) => {
-              setFromBank(false)
-              setTyped(text)
-            }}
-            onSubmit={submitTyped}
-          />
-        ) : (
-          <TranscriptSlot
-            lang={lang.bcp47}
-            label={outcome ? SOURCE_LABEL[source] : undefined}
-            text={phase === 'recording' || phase === 'finishing' ? partial : (outcome?.heard ?? '')}
-            placeholder={hint ? hintText : 'Your answer appears here.'}
-          />
-        )}
-      </Recorder>
-
-      <div className="grade-row" ref={gradeRow}>
-        <GradeIcon grade={mark} />
-        <p className={`grade ${mark ? `grade-${mark}` : ''}`} aria-live="polite">
-          {outcome ? gradeText(outcome.grade, source) : ''}
-        </p>
+      <div className="sayit-ask">
+        <p className="sayit-instruction">Say it in {lang.label}.</p>
+        <Recorder
+          recording={phase === 'recording'}
+          disabled={busy}
+          onClick={phase === 'recording' ? stop : start}
+          ariaLabel={
+            phase === 'recording' ? 'Stop recording' : `Record your answer in ${lang.label}`
+          }
+          label={recorderLabel(phase, outcome !== null)}
+          status={status}
+          dock={!reviewMode}
+          dockOff={typing}
+          aside={
+            <button className="btn small" onClick={() => setHint(true)} disabled={hint || busy}>
+              Hint
+            </button>
+          }
+        >
+          {typing ? (
+            <TypedField
+              ref={answer}
+              label={lang.label}
+              bcp47={lang.bcp47}
+              value={typed}
+              disabled={busy}
+              onChange={(text) => {
+                setFromBank(false)
+                setTyped(text)
+                clearResult()
+              }}
+              onSubmit={outcome ? tryAgain : submitTyped}
+              graded={outcome !== null}
+              placeholder={hint ? hintText : `Type it in ${lang.label}`}
+            />
+          ) : (
+            <SpokenAnswer
+              bcp47={lang.bcp47}
+              live={phase === 'recording' || phase === 'finishing' ? partial : null}
+              outcome={outcome}
+              source={source}
+              placeholder={hint ? hintText : 'Your answer appears here.'}
+            />
+          )}
+        </Recorder>
+        {wide && actions}
       </div>
 
-      <div className="row sayit-actions">
-        <button
-          className="btn small"
-          aria-pressed={typing}
-          disabled={busy || phase === 'recording'}
-          onClick={() => setTyping((t) => !t)}
-        >
-          {typing ? 'Say it aloud' : 'Type it instead'}
-        </button>
+      <div className="sayit-result">
+        <GradeRow ref={gradeRow} mark={mark} outcome={outcome} source={source} />
+
+        {mark === 'correct' && onNext && (
+          <button className="btn primary wide next-sentence" onClick={onNext}>
+            Say another sentence
+          </button>
+        )}
+
+        {!wide && actions}
+
+        {error && <Notice kind="error">{error}</Notice>}
+        {notice && <Notice>{notice}</Notice>}
+        {typing && !outcome && (
+          <AnswerBank
+            lang={targetLang}
+            translation={translation}
+            seed={english}
+            disabled={busy}
+            typedAbove={holdsTyped(typed, fromBank)}
+            onChange={(text) => {
+              setFromBank(true)
+              setTyped(text)
+            }}
+          />
+        )}
+        {outcome && (
+          <Graded
+            outcome={outcome}
+            lang={targetLang}
+            source={source}
+            translation={translation}
+            timings={timings}
+            anonymous={anonymous}
+            getTarget={getTarget}
+            tracking={tracking}
+            saved={saved}
+            onBuildFrom={onBuildFrom}
+          />
+        )}
+        {!outcome && <MeaningNote />}
+      </div>
+    </div>
+  )
+}
+
+/** One place per width, so the reading order is the order on the screen. */
+function Actions({
+  typing,
+  disabled,
+  onToggle,
+  onSeeAnswer,
+}: {
+  typing: boolean
+  disabled: boolean
+  onToggle: () => void
+  onSeeAnswer: (() => void) | undefined
+}) {
+  return (
+    <div className="row sayit-actions">
+      <button className="btn small" disabled={disabled} onClick={onToggle}>
+        {typing ? 'Say it aloud' : 'Type it instead'}
+      </button>
+      {onSeeAnswer && (
         <button className="btn small" onClick={onSeeAnswer}>
           See the answer
         </button>
-      </div>
+      )}
+    </div>
+  )
+}
 
-      {error && <Notice kind="error">{error}</Notice>}
-      {notice && <Notice>{notice}</Notice>}
-      {typing && (
-        <AnswerBank
-          lang={targetLang}
-          translation={translation}
-          seed={english}
-          disabled={busy}
-          typedAbove={holdsTyped(typed, fromBank)}
-          onChange={(text) => {
-            setFromBank(true)
-            setTyped(text)
-          }}
-        />
-      )}
-      {outcome && (
-        <Graded
-          outcome={outcome}
-          lang={targetLang}
-          source={source}
-          translation={translation}
-          timings={timings}
-          anonymous={anonymous}
-          getTarget={getTarget}
-          tracking={tracking}
-          saved={saved}
-          onBuildFrom={onBuildFrom}
-        />
-      )}
-      {!outcome && <MeaningNote />}
+function SpokenAnswer({
+  bcp47,
+  live,
+  outcome,
+  source,
+  placeholder,
+}: {
+  bcp47: string
+  /** The words so far, while the microphone is in use. */
+  live: string | null
+  outcome: SayItOutcome | null
+  source: AnswerSource
+  placeholder: string
+}) {
+  return (
+    <TranscriptSlot
+      lang={bcp47}
+      label={outcome ? SOURCE_LABEL[source] : undefined}
+      text={live ?? outcome?.heard ?? ''}
+      placeholder={placeholder}
+    />
+  )
+}
+
+function GradeRow({
+  ref,
+  mark,
+  outcome,
+  source,
+}: {
+  ref: React.Ref<HTMLDivElement>
+  mark: SayItGrade | undefined
+  outcome: SayItOutcome | null
+  source: AnswerSource
+}) {
+  return (
+    <div className="grade-row" ref={ref}>
+      <GradeIcon grade={mark} />
+      <p className={`grade ${mark ? `grade-${mark}` : ''}`} aria-live="polite">
+        {outcome
+          ? gradeText(outcome.grade, source, outcome.check !== null, outcome.match.percent)
+          : ''}
+      </p>
     </div>
   )
 }
@@ -361,10 +454,18 @@ function Graded({
   )
   const totalCount = match.words.filter((w) => w.matched !== null).length
   const heardCount = match.words.filter((w) => w.matched).length
-  // The heading already states the meaning when the check agrees with it.
-  const meaningRepeatsGrade = check !== null && VERDICT_GRADE[check.verdict] === grade
+  const right = grade === 'correct'
+  // Every word matched, so a check that disagrees is wrong and stays unsaid.
+  const shownCheck = check && !(match.percent === 100 && check.verdict !== 'correct') ? check : null
   return (
     <div className="heard">
+      {shownCheck?.note && <p className="check-tip">{shownCheck.note}</p>}
+      {shownCheck && (
+        <dl className="kv">
+          <dt>{source === 'voice' ? 'Meaning we heard' : 'Meaning we read'}</dt>
+          <dd lang="en">{shownCheck.back_translation}</dd>
+        </dl>
+      )}
       <NotHeard
         key={outcome.heard}
         lang={lang}
@@ -379,43 +480,14 @@ function Graded({
         onBuildFrom={onBuildFrom}
         verb={SOURCE_VERB[source]}
         accepted={check?.verdict === 'correct'}
-        onDrillEnd={() => {}}
-      >
-        <CheckNote
-          source={source}
-          count={`${heardCount} of ${totalCount} words ${SOURCE_VERB[source]}.`}
-        />
-      </NotHeard>
-      <dl className="kv">
-        {!meaningRepeatsGrade && (
-          <>
-            <dt>Meaning</dt>
-            <dd>{check ? MEANING_TEXT[check.verdict] : 'not checked'}</dd>
-          </>
-        )}
-        {check && (
-          <>
-            <dt>{source === 'voice' ? 'Meaning we heard' : 'Meaning we read'}</dt>
-            <dd lang="en">{check.back_translation}</dd>
-          </>
-        )}
-      </dl>
-      {check?.note && <p className="muted small">{check.note}</p>}
-      <WordMarks
-        words={match.words}
-        lang={LANGUAGES[lang].bcp47}
-        showMisses={grade !== 'correct'}
       />
-      <p className="legend muted small">
-        <span>
-          <CheckIcon />
-          Solid line: recognised
-        </span>
-        <span>
-          <CrossIcon />
-          Wavy line: missed
-        </span>
-      </p>
+      <WordMarks words={match.words} lang={LANGUAGES[lang].bcp47} showMisses={!right} />
+      <CheckNote
+        source={source}
+        {...(right
+          ? {}
+          : { count: `${heardCount} of ${totalCount} words ${SOURCE_VERB[source]}.` })}
+      />
       <p className="muted small saved-note">{saved}</p>
     </div>
   )
@@ -458,7 +530,6 @@ function AnswerBank({
   typedAbove: boolean
   onChange: (text: string) => void
 }) {
-  const { script } = usePrefs()
   const l = LANGUAGES[lang]
   const tokens = useMemo(
     () => chunkBank(lang, translation.gloss, seed),
@@ -467,16 +538,14 @@ function AnswerBank({
   return (
     <WordBank
       tokens={tokens}
-      script={script}
-      hasReadings={l.hasReadings}
       lang={l.bcp47}
       glue={lang === 'ja' ? '' : ' '}
       label="Build your answer from pieces"
       disabled={disabled}
       emptyText={
         typedAbove
-          ? 'You typed your answer above. Tapping a piece replaces it.'
-          : 'Tap the pieces in order. They fill the box above.'
+          ? 'You typed an answer. Tapping a piece replaces it.'
+          : 'Tap the pieces in order. They fill the answer box.'
       }
       onChange={onChange}
     />
@@ -484,17 +553,23 @@ function AnswerBank({
 }
 
 function TypedField({
+  ref,
   label,
   bcp47,
   value,
   disabled,
+  graded,
+  placeholder,
   onChange,
   onSubmit,
 }: {
+  ref: React.Ref<HTMLTextAreaElement>
   label: string
   bcp47: string
   value: string
   disabled: boolean
+  graded: boolean
+  placeholder: string
   onChange: (text: string) => void
   onSubmit: () => void
 }) {
@@ -502,26 +577,29 @@ function TypedField({
     <div className="slot-row">
       <TranscriptSlot text="" placeholder="">
         <textarea
+          ref={ref}
+          readOnly={disabled}
           aria-label={`Type your answer in ${label}`}
           lang={bcp47}
           value={value}
           maxLength={MAX_ENGLISH_CHARS}
-          placeholder={`Type it in ${label}`}
+          placeholder={placeholder}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault()
-              onSubmit()
+              // A second press must not wipe the result it brought.
+              if (!graded) onSubmit()
             }
           }}
         />
       </TranscriptSlot>
       <button
-        className="btn tone tone-check"
+        className={graded ? 'btn check-btn' : 'btn tone tone-check check-btn'}
         disabled={disabled || !value.trim()}
         onClick={onSubmit}
       >
-        Check
+        {graded ? 'Try again' : 'Check'}
       </button>
     </div>
   )

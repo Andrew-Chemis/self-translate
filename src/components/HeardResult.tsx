@@ -174,7 +174,7 @@ export function HeardResult({
   }
 
   return (
-    <div>
+    <div className="narrow">
       <div className="mode-row">
         <BackChevron onBack={onBack} />
       </div>
@@ -330,7 +330,7 @@ function Meant({
   }
 
   return (
-    <div className="meant">
+    <div className="meant narrow">
       <div className="mode-row">
         <BackChevron onBack={onBack} />
       </div>

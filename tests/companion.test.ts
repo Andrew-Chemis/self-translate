@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { localDay } from '../shared/dates.ts'
-import { sessionFeedback, soundsTally, streakOf } from '../src/lib/companion.ts'
+import { describePartId, sessionFeedback, streakOf } from '../src/lib/companion.ts'
 import type { AttemptRecord } from '../src/lib/learnTypes.ts'
 
 const at = (y: number, m: number, d: number) => new Date(y, m - 1, d, 12)
@@ -30,74 +30,38 @@ const attempt = (mode: AttemptRecord['mode'], missed: string[], key = 'p1'): Att
   missed_part_ids: missed,
   created_at: '2026-12-19T10:00:00.000Z',
 })
-const names: Record<string, string> = {
-  'ja:s:つ': 'the sound つ',
-  'ja:s:ず': 'the sound ず',
-}
-const name = (id: string) => names[id] ?? id
-const now = new Date('2026-12-19T10:05:00.000Z')
+const feedback = (attempts: AttemptRecord[], proofToDo = false) =>
+  sessionFeedback({ attempts, name: describePartId, proofToDo })
 
 describe('sessionFeedback', () => {
-  it('says what was fixed after a miss and a passing drill', () => {
-    const f = sessionFeedback({
-      attempts: [attempt('full', ['ja:s:つ']), attempt('drill', [])],
-      name,
-      nextDue: { partId: 'ja:s:つ', at: '2026-12-19T10:15:00.000Z' },
-      proofToDo: false,
-      now,
-    })
-    expect(f.improved).toBe('The check now hears the sound つ.')
-    expect(f.fails).toBe('nothing.')
-    expect(f.next).toBe('The sound つ comes back in 10 minutes.')
-  })
-
-  it('names the sound that was not heard and sends the learner to the proof when it is due', () => {
-    const f = sessionFeedback({
-      attempts: [attempt('full', ['ja:s:ず']), attempt('full', ['ja:s:ず', 'ja:s:つ'])],
-      name,
-      nextDue: null,
-      proofToDo: true,
-      now,
-    })
-    expect(f.improved).toBe('no sound moved up today, so the same ones stay in review.')
-    expect(f.fails).toBe('The sound ず was not heard 2 times in this session.')
-    expect(f.next).toBe("this week's proof is waiting.")
-    expect(f.proofNext).toBe(true)
-  })
-
-  it('sets a baseline in a first session', () => {
-    const f = sessionFeedback({
-      attempts: [attempt('full', ['ja:s:ず'])],
-      name,
-      nextDue: null,
-      proofToDo: false,
-      firstSession: true,
-      soundCount: 6,
-      now,
-    })
-    expect([f.improvedLabel, f.improved]).toEqual(['Practiced today', '6 sounds'])
-  })
-
-  it('falls back to a new phrase when nothing is scheduled', () => {
-    const f = sessionFeedback({ attempts: [], name, nextDue: null, proofToDo: false, now })
-    expect(f.next).toBe('say a new sentence on Speak.')
-  })
-})
-
-describe('soundsTally', () => {
-  const rec = (kind: string, state: number, lapses: number) => ({
-    part: { kind },
-    state: { state, lapses, stability: 1 } as never,
-  })
-  it('counts sounds only, by FSRS state and lapses', () => {
-    const t = soundsTally([
-      rec('sound', 2, 0),
-      rec('sound', 2, 1),
-      rec('sound', 1, 0),
-      rec('sound', 3, 1),
-      rec('sound', 1, 2),
-      rec('word', 2, 0),
+  it('counts each sentence once, by its latest whole try, typed or spoken', () => {
+    const f = feedback([
+      attempt('full', ['ja:w:水'], 'p1'),
+      attempt('drill', [], 'p1'),
+      attempt('full', [], 'p1'),
+      attempt('full', [], 'p2'),
+      attempt('full', ['ja:w:トイレ'], 'p3'),
     ])
-    expect(t).toEqual({ total: 5, steady: 1, learning: 1, notHeard: 3 })
+    expect(f.practiced).toBe('3 sentences, 2 right.')
+    expect(f.learn).toBe('the word トイレ.')
+  })
+
+  it('writes one sentence in the singular and leaves out what is not there', () => {
+    const f = feedback([attempt('full', [])])
+    expect(f).toEqual({
+      practiced: '1 sentence, 1 right.',
+      learn: '',
+      next: 'say a new sentence on Speak.',
+    })
+  })
+
+  it('names three words at most, then how many more', () => {
+    const f = feedback([attempt('full', ['ja:w:a', 'ja:w:b', 'ja:w:c', 'ja:w:d', 'ja:w:e'])])
+    expect(f.learn).toBe('the word a, the word b, the word c and 2 more.')
+  })
+
+  it('sends the learner to the proof when it is still to do', () => {
+    expect(feedback([], true).practiced).toBe('')
+    expect(feedback([], true).next).toBe("this week's proof is waiting.")
   })
 })

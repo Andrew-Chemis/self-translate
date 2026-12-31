@@ -72,4 +72,51 @@ describe('accessibility (criteria checked by hand, see docs/accessibility.md)', 
       }
     })
   }
+
+  it('keeps every keyboard stop clear of the fixed bars at 320x256', async () => {
+    const e = await makeEnv({ browser, scheme: 'light', w: 320, h: 256 })
+    try {
+      await openExample(e)
+      const hidden = []
+      let stops = 0
+      for (let i = 0; i < 40; i++) {
+        await e.page.keyboard.press('Tab')
+        const at = await e.page.evaluate(() => {
+          const el = document.activeElement
+          if (!el || el === document.body) return null
+          const r = el.getBoundingClientRect()
+          const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+          return {
+            name: el.textContent.trim().slice(0, 30),
+            clear: hit !== null && (el.contains(hit) || hit.contains(el)),
+          }
+        })
+        if (!at) break
+        stops++
+        if (!at.clear) hidden.push(at.name)
+      }
+      assert.ok(stops >= 12, `${stops} stops`)
+      assert.deepEqual(hidden, [])
+    } finally {
+      await e.close()
+    }
+  })
+
+  it('shows what is selected in high contrast mode', async () => {
+    const e = await makeEnv({ browser, scheme: 'light', w: 390, h: 844 })
+    try {
+      await openExample(e)
+      await e.page.emulateMedia({ forcedColors: 'active' })
+      const [on, off, tab, other] = await e.page.evaluate(() => [
+        getComputedStyle(document.querySelector('.seg.active')).backgroundColor,
+        getComputedStyle(document.querySelector('.seg:not(.active)')).backgroundColor,
+        getComputedStyle(document.querySelector('.nav.active')).borderTopColor,
+        getComputedStyle(document.querySelector('.nav:not(.active)')).borderTopColor,
+      ])
+      assert.notEqual(on, off)
+      assert.notEqual(tab, other)
+    } finally {
+      await e.close()
+    }
+  })
 })

@@ -1,32 +1,32 @@
 import type { LangCode } from './languages.ts'
 import { latinWords } from './match.ts'
+import { moraRomaji } from './romaji.ts'
 import { soundsOfWord } from './sounds.ts'
 import type { GlossEntry } from './types.ts'
 
-/** One tile of a word bank. `text` is what is assembled; the other fields are only for showing it. */
+/** One tile of a word bank. `text` is what is assembled. */
 export interface BankToken {
   id: string
   text: string
-  reading: string
+  /** Shown small under Japanese text; empty for the other languages. */
   romaji: string
 }
 
-const tile = (id: string, text: string, reading = '', romaji = ''): BankToken => ({
-  id,
-  text,
-  reading,
-  romaji,
-})
+const tile = (id: string, text: string, romaji = ''): BankToken => ({ id, text, romaji })
+
+/** One sound as a tile. */
+const soundTile = (lang: LangCode, id: string, unit: string): BankToken =>
+  tile(id, unit, lang === 'ja' ? moraRomaji(unit) : '')
 
 /** Common chunks that are not in the phrase, to be tapped by mistake. */
 const CHUNK_DECOYS: Record<LangCode, readonly BankToken[]> = {
   ja: [
-    tile('d1', 'ありがとう', 'ありがとう', 'arigatou'),
-    tile('d2', 'お願いします', 'おねがいします', 'onegaishimasu'),
-    tile('d3', 'どこですか', 'どこですか', 'doko desu ka'),
-    tile('d4', 'すみません', 'すみません', 'sumimasen'),
-    tile('d5', '今日', 'きょう', 'kyou'),
-    tile('d6', 'ください', 'ください', 'kudasai'),
+    tile('d1', 'ありがとう', 'arigatou'),
+    tile('d2', 'お願いします', 'onegaishimasu'),
+    tile('d3', 'どこですか', 'doko desu ka'),
+    tile('d4', 'すみません', 'sumimasen'),
+    tile('d5', '今日', 'kyou'),
+    tile('d6', 'ください', 'kudasai'),
   ],
   es: [
     tile('d1', 'gracias'),
@@ -153,8 +153,7 @@ function chunkTokens(lang: LangCode, gloss: readonly GlossEntry[]): BankToken[] 
       tile(
         `c${index}`,
         entries.map((e) => e.word).join(glue),
-        entries.map((e) => e.reading || e.word).join(glue),
-        entries.map((e) => e.romaji || e.reading || e.word).join(' '),
+        lang === 'ja' ? entries.map((e) => e.romaji || e.reading || e.word).join(' ') : '',
       ),
     )
     .filter((t) => /[\p{L}\p{N}]/u.test(t.text))
@@ -162,7 +161,7 @@ function chunkTokens(lang: LangCode, gloss: readonly GlossEntry[]): BankToken[] 
 
 /** The sounds of one word as tiles, in order. */
 function soundTokens(lang: LangCode, entry: GlossEntry): BankToken[] {
-  return soundsOfWord(lang, entry).map((unit, i) => tile(`s${i}`, unit, unit))
+  return soundsOfWord(lang, entry).map((unit, i) => soundTile(lang, `s${i}`, unit))
 }
 
 /** A small number from a string, so the same phrase always gets the same tiles in the same order. */
@@ -187,7 +186,7 @@ function shuffled(
   const picked = [extra[n % extra.length], extra[(n + 3) % extra.length]]
     .filter((t): t is BankToken => t !== undefined)
     .filter((t, i, all) => all.findIndex((o) => o.id === t.id) === i)
-    .map((t) => tile(`x${t.id}`, t.text, t.reading, t.romaji))
+    .map((t) => tile(`x${t.id}`, t.text, t.romaji))
   const all = [...correct, ...picked]
   const turn = (n % Math.max(1, all.length - 1)) + 1
   let out = [...all.slice(turn), ...all.slice(0, turn)]
@@ -206,7 +205,7 @@ export function soundBank(lang: LangCode, entry: GlossEntry): BankToken[] {
   const decoys = [...new Set([...near, ...SOUND_DECOYS[lang]])]
     .filter((u) => !own.includes(u))
     .slice(0, 2)
-    .map((u, i) => tile(`d${i}`, u, u))
+    .map((u, i) => soundTile(lang, `d${i}`, u))
   return shuffled(lang, soundTokens(lang, entry), decoys, entry.word)
 }
 
@@ -225,7 +224,7 @@ export function phraseBank(
   const seen = new Set<string>()
   const tiles = glosses
     .flatMap((gloss, i) =>
-      chunkTokens(lang, gloss).map((t) => tile(`p${i}${t.id}`, t.text, t.reading, t.romaji)),
+      chunkTokens(lang, gloss).map((t) => tile(`p${i}${t.id}`, t.text, t.romaji)),
     )
     .filter((t) => !seen.has(t.text) && seen.add(t.text))
     .slice(0, max)

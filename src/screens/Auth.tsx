@@ -98,7 +98,7 @@ export function Auth({
   }
 
   return (
-    <section className="card">
+    <section className="card auth">
       <h2>{COPY[mode].title}</h2>
       <p className="muted">{COPY[mode].intro}</p>
       <form onSubmit={(e) => void submit(e)}>

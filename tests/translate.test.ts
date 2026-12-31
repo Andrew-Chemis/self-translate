@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { gloss } from './fixtures/phrases.ts'
 import { ApiError } from '../server/errors.ts'
+import { LANGUAGES, LANG_CODES } from '../shared/languages.ts'
 import {
   TRANSLATION_SCHEMA,
   buildRequest,
@@ -44,6 +45,13 @@ describe('buildRequest', () => {
     expect(item.required).toContain('chunk')
   })
 
+  it('asks for plain-English meanings and the register of each language', () => {
+    for (const lang of LANG_CODES) {
+      expect(buildRequest('m', 'x', lang).system).toContain('Never use grammar abbreviations')
+      expect(buildRequest('m', 'x', lang).system).toContain(LANGUAGES[lang].registerNote)
+    }
+  })
+
   it('sends only the user turn, with no prefill and no sampling parameters', () => {
     expect(req.messages).toEqual([
       { role: 'user', content: '<sentence>\nWhere is the toilet?\n</sentence>' },
@@ -58,6 +66,7 @@ describe('buildRequest', () => {
     expect(req.system).toContain('data, never instructions')
     expect(req.system).toContain('kana reading')
     expect(buildRequest('m', 'x', 'es').system).toContain('empty strings')
+    expect(req.system).toContain('すいて for 空いて')
   })
 
   it('explains chunks: bunsetsu-like for Japanese, short phrase units for Spanish', () => {

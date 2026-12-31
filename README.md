@@ -17,7 +17,7 @@ Speak needs no account and no microphone: samples and typing work for visitors. 
 - **Learn**: the natural sentence, the meaning of each word as it sounds and the literal word order on one screen, with a kanji, kana and romaji toggle for Japanese.
 - **Slow, word taps, Build up**: slow is 0.7x playback in the browser; Polly word marks place each word in the audio.
 - **Say it**: the target is hidden. Claude checks the meaning and Transcribe shows the words it heard, marked heard or not heard. It shows what a speech engine heard, never a grade. A word bank replaces the microphone.
-- **Miss, drill, Today, proof**: a miss names the words not heard and offers a drill or a Build up. Missed parts return on Today, and a weekly proof is an AI role-play that counts your own words used.
+- **Miss, drill, Today, proof**: a miss names the missed words and offers a drill or a Build up. Sentences that hold a missed word return on Today, and a weekly proof is an AI role-play that counts your own words used.
 - **History and review** with a free account: private phrases (300 at most) and spaced review.
 
 ## Architecture

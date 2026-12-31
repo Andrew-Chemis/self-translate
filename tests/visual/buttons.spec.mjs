@@ -88,14 +88,21 @@ describe('every control keeps its box through its own state changes', { concurre
       await openExample(e)
       await e.page.getByRole('radio', { name: 'Say it in Japanese' }).click()
       await e.page.waitForSelector('.sayit .record')
-      await still(e, 'Say it', async () => {
-        e.state.ws.final = '私は猫と犬が好きです。'
-        await e.page.locator('.sayit .record').click()
-        await e.page.getByText('Listening ·').waitFor()
-        await e.page.getByRole('button', { name: 'Stop recording' }).click()
-        await e.page.locator('.grade:not(:empty)').waitFor({ timeout: 8000 })
-        await idle(e)
-      })
+      await still(
+        e,
+        'Say it',
+        async () => {
+          e.state.ws.final = 'こんにちは'
+          e.state.checkResult = { back_translation: 'Hello.', verdict: 'off', note: '' }
+          await e.page.locator('.sayit .record').click()
+          await e.page.getByText('Listening ·').waitFor()
+          await e.page.getByRole('button', { name: 'Stop recording' }).click()
+          await e.page.locator('.grade:not(:empty)').waitFor({ timeout: 8000 })
+          await idle(e)
+          // What answers the check is new content below the controls.
+        },
+        { skip: 'footer *, .heard *' },
+      )
     } finally {
       await e.close()
     }
@@ -219,7 +226,7 @@ describe('every control keeps its box through its own state changes', { concurre
       await e.page.getByLabel(/Type your answer/).fill('xyz')
       e.state.checkDelay = 800
       e.state.checkResult = { back_translation: 'Hello.', verdict: 'off', note: '' }
-      // The result block is new content below the controls; its own buttons are watched in companion.spec.mjs.
+      // The result takes the pieces' place below the controls; its own buttons are watched in companion.spec.mjs.
       await still(
         e,
         'Review check',
@@ -229,7 +236,7 @@ describe('every control keeps its box through its own state changes', { concurre
           await e.page.locator('.grade:not(:empty)').waitFor()
           await idle(e)
         },
-        { skip: 'footer *, .heard *' },
+        { skip: 'footer *, .heard *, .bank *, .phrase ~ .btn' },
       )
     } finally {
       await e.close()

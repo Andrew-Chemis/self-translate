@@ -156,7 +156,22 @@ describe('recording attempts', () => {
 })
 
 describe('planSession', () => {
-  it('leads with due parts, then their phrases, and nothing for a new learner', async () => {
+  const later = new Date(t0.getTime() + 3_600_000)
+  const practise = async (store: LearnStore, word: string) => {
+    const translation = { natural: word, literal: word, gloss: [gloss(word, 0)] }
+    await store.remember({ ...phrase, key: word, translation, getAudio: async () => '' })
+    await recordFullAttempt(store, {
+      lang: 'ja',
+      phraseKey: word,
+      translation,
+      transcript: 'x',
+      matchPercent: 0,
+      typed: true,
+      now: t0,
+    })
+  }
+
+  it('is empty for a new learner, and one sentence for one practised sentence', async () => {
     const store = createLocalStore(memory())
     expect(await planSession(store, 'ja', t0)).toEqual([])
     await store.remember({ ...phrase, getAudio: async () => '' })
@@ -168,11 +183,30 @@ describe('planSession', () => {
       matchPercent: 40,
       now: t0,
     })
-    const later = new Date(t0.getTime() + 3_600_000)
+    expect((await planSession(store, 'ja', later)).map((p) => p.key)).toEqual(['b-when'])
+  })
+
+  it('holds five sentences at most', async () => {
+    const store = createLocalStore(memory())
+    for (const word of ['水', '駅', '本', '犬', '雨', '傘']) await practise(store, word)
     const plan = await planSession(store, 'ja', later)
-    expect(plan.length).toBeGreaterThan(1)
-    expect(plan[0]?.kind).toBe('part')
-    expect(plan.at(-1)).toMatchObject({ kind: 'phrase', phrase: { key: 'b-when' } })
+    expect(new Set(plan.map((p) => p.key)).size).toBe(5)
+  })
+
+  it('leaves out sounds, which a typed answer never rates', async () => {
+    const store = createLocalStore(memory())
+    await store.remember({ ...phrase, getAudio: async () => '' })
+    const part = {
+      id: 'ja:s:つ',
+      lang: 'ja' as const,
+      kind: 'sound' as const,
+      surface: 'つ',
+      reading: 'つ',
+      meaning: '',
+    }
+    await store.saveReviews([part], [reviewPart(part.id, null, 'again', t0)], null)
+    expect(await planSession(store, 'ja', later)).toEqual([])
+    expect(await store.dueCount('ja', later)).toBe(0)
   })
 })
 
@@ -210,9 +244,9 @@ describe('the urgency order of due parts', () => {
   it('ranks before it cuts, so the part that keeps failing is never dropped', async () => {
     const store = createLocalStore(memory())
     const part = (surface: string) => ({
-      id: `ja:s:${surface}`,
+      id: `ja:w:${surface}`,
       lang: 'ja' as const,
-      kind: 'sound' as const,
+      kind: 'word' as const,
       surface,
       reading: surface,
       meaning: '',
@@ -227,7 +261,11 @@ describe('the urgency order of due parts', () => {
       ReturnType<typeof part>,
       ReturnType<typeof part>,
     ]
-    const translation = { natural: 'あいう', literal: '', gloss: [gloss('あいう', 0)] }
+    const translation = {
+      natural: 'あいう',
+      literal: '',
+      gloss: [gloss('あ', 0), gloss('い', 0), gloss('う', 0)],
+    }
     await store.remember({ ...phrase, translation, getAudio: async () => '' })
     await store.saveReviews([a, b, c], [state(a.id, 0), state(b.id, 5), state(c.id, 2)], null)
     const due = await store.due('ja', t0, 2)
@@ -315,35 +353,6 @@ describe('the due count', () => {
     await store.remember({ ...phrase, getAudio: async () => '' })
     expect(await store.dueCount('ja', later)).toBeGreaterThan(0)
     expect(await store.dueCount('es', later)).toBe(0)
-  })
-})
-
-describe('a typed drill', () => {
-  it('is rated Hard in review, never Good', async () => {
-    const part = {
-      id: 'ja:s:つ',
-      lang: 'ja' as const,
-      kind: 'sound' as const,
-      surface: 'つ',
-      reading: 'つ',
-      meaning: '',
-    }
-    const rate = async (typed: boolean) => {
-      const store = createLocalStore(memory())
-      await recordDrill(store, {
-        lang: 'ja',
-        phraseKey: null,
-        part,
-        heard: true,
-        mode: 'review',
-        typed,
-        now: t0,
-      })
-      return (await store.states([part.id])).get(part.id)
-    }
-    const spoken = await rate(false)
-    const typed = await rate(true)
-    expect(typed && spoken && typed.stability < spoken.stability).toBe(true)
   })
 })
 

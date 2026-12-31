@@ -1,4 +1,5 @@
-import type { LangCode } from './languages.ts'
+import { LANGUAGES, type LangCode } from './languages.ts'
+import { chunkForms, type Script } from './script.ts'
 import type { CheckVerdict, GlossEntry } from './types.ts'
 
 export type SayItGrade = 'correct' | 'close' | 'try-again'
@@ -22,8 +23,7 @@ export const GRADE_LABEL: Record<SayItGrade, string> = {
  */
 export function combineGrade(verdict: CheckVerdict | null, matchPercent: number): SayItGrade {
   if (verdict === 'correct' || matchPercent === 100) return 'correct'
-  // One missing word, such as a negation, can leave most words matched and the meaning reversed.
-  if (verdict === 'off') return matchPercent >= 60 ? 'close' : 'try-again'
+  if (verdict === 'off') return 'try-again'
   if (verdict === 'close') return 'close'
   if (matchPercent >= LENIENT_MATCH_PERCENT) return 'correct'
   return matchPercent >= CLOSE_MATCH_PERCENT ? 'close' : 'try-again'
@@ -39,9 +39,14 @@ export function firstChunkHint(
   lang: LangCode,
   natural: string,
   gloss: readonly GlossEntry[],
+  script: Script = 'kanji',
 ): string {
   const first = gloss[0]
   if (!first) return natural.split(/\s+/)[0] ?? ''
-  const words = gloss.filter((g) => g.chunk === first.chunk).map((g) => g.word)
-  return words.join(lang === 'ja' ? '' : ' ')
+  const { headline, others } = chunkForms(
+    gloss.filter((g) => g.chunk === first.chunk),
+    script,
+    LANGUAGES[lang].hasReadings,
+  )
+  return others.length > 0 ? `${headline} (${others.join(', ')})` : headline
 }

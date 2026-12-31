@@ -18,15 +18,23 @@ import {
 } from '../lib/translateGate.ts'
 import { errorCodeOf, errorMessage, speechErrorMessage } from '../lib/errors.ts'
 import { ownPhraseKey } from '../lib/learnKey.ts'
+import { useAlive } from '../lib/useAlive.ts'
+import { useWide } from '../lib/useWide.ts'
 import { useLatest } from '../lib/useLatest.ts'
 import { PHASE_LABEL, useTranscribe, type TranscribePhase } from '../lib/useTranscribe.ts'
+import { FailureNotice, type Failure } from './FailureNotice.tsx'
 import { SENTENCE_FIELD_ID } from './Landing.tsx'
 import { LazyPhraseSession } from './LazyPhraseSession.tsx'
 import { PracticeControls } from './PracticeControls.tsx'
 import { Notice } from './Notice.tsx'
 import { Recorder } from './Recorder.tsx'
 import { Skeleton } from './Skeleton.tsx'
-import { SignUpPrompt } from './SignUpPrompt.tsx'
+
+/** The sentence on Speak: the app holds it, so it outlives a visit to another tab. */
+export interface Draft {
+  text: string
+  translated: Translated | null
+}
 
 /** What a visitor typed into the prerendered page before the app loaded and replaced it. */
 function typedEarly(): { text: string; focused: boolean } {
@@ -68,12 +76,15 @@ export function ResultView({
   anonymous,
   onResult,
   onBack,
+  onNext,
   focus = true,
 }: {
   result: PhraseResult
   anonymous: boolean
   onResult: (next: PhraseResult) => void
   onBack?: (() => void) | undefined
+  /** Leaves for a new sentence once this one is right; `onBack` where absent. */
+  onNext?: (() => void) | undefined
   /** Scroll to the card and focus its sentence when it appears. */
   focus?: boolean
 }) {
@@ -108,6 +119,7 @@ export function ResultView({
         getAudio={() => Promise.resolve(result.audio_mp3)}
         focusOnMount={focus}
         {...(onBack ? { onBack } : {})}
+        {...(onNext ? { onNext } : {})}
         learnKey={anonymous ? ownPhraseKey(result.natural) : undefined}
         anonymous={anonymous}
         practiceId={result.saved && result.id ? result.id : undefined}
@@ -146,6 +158,7 @@ function SentenceField({
   announce,
   onLanding,
   onChange,
+  onSubmit,
 }: {
   ref: React.Ref<HTMLTextAreaElement>
   text: string
@@ -153,6 +166,7 @@ function SentenceField({
   announce: string
   onLanding: boolean
   onChange: (text: string) => void
+  onSubmit: () => void
 }) {
   return (
     <label className="field">
@@ -171,6 +185,11 @@ function SentenceField({
             : 'Your words appear here as you speak, or type a sentence'
         }
         onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return
+          e.preventDefault()
+          onSubmit()
+        }}
       />
       <output className="sr-only" aria-live="polite">
         {announce}
@@ -180,6 +199,25 @@ function SentenceField({
       </span>
     </label>
   )
+}
+
+/** The sentence and its results, written back to the app so they outlive this screen. */
+function useDraft(draftRef: React.RefObject<Draft>, targetLang: LangCode) {
+  const [early] = useState(typedEarly)
+  // oxlint-disable-next-line react/refs -- read once, as the first state
+  const [held] = useState(() => draftRef.current)
+  const [text, setText] = useState(early.text || held.text)
+  // One sentence's results, a language each, so switching back needs no new call.
+  const [translated, setTranslated] = useState(held.translated)
+  useEffect(() => {
+    draftRef.current = { text, translated }
+  }, [draftRef, text, translated])
+  const result = resultFor(translated, targetLang)
+  // Translate stays off until the text changes or the language has no result yet.
+  const last: LastTranslation | null = result
+    ? { text: translated?.text ?? '', lang: targetLang }
+    : null
+  return { early, text, setText, translated, setTranslated, result, last }
 }
 
 /** On the landing page it is never greyed out: with nothing typed, a tap leads to the field. */
@@ -215,6 +253,7 @@ function TranslateButton({
 }
 
 export function PracticePanel({
+  draftRef,
   targetLang,
   anonymous,
   onSignUp,
@@ -227,6 +266,8 @@ export function PracticePanel({
   onMicBusy,
   landing,
 }: {
+  /** Where the app holds the sentence across tabs. */
+  draftRef: React.RefObject<Draft>
   targetLang: LangCode
   anonymous: boolean
   onSignUp?: () => void
@@ -247,9 +288,12 @@ export function PracticePanel({
   landing?: React.ReactNode
 }) {
   const onLanding = landing !== undefined
+  const wide = useWide()
   const field = useRef<HTMLTextAreaElement | null>(null)
-  const [early] = useState(typedEarly)
-  const [text, setText] = useState(early.text)
+  const { early, text, setText, translated, setTranslated, result, last } = useDraft(
+    draftRef,
+    targetLang,
+  )
   const {
     phase,
     setPhase,
@@ -257,19 +301,13 @@ export function PracticePanel({
     start: record,
     stop: stopRecording,
   } = useTranscribe({ anonymous, forSentence: true })
-  const [failure, setFailure] = useState<{ message: string; code: string } | null>(null)
+  const [failure, setFailure] = useState<Failure | null>(null)
   const [transcriptTick, setTranscriptTick] = useState(0)
   // The finished transcript, announced once; partial text is not read out as it changes.
   const [announce, setAnnounce] = useState('')
   const translateButton = useRef<HTMLButtonElement | null>(null)
-  // One sentence's results, a language each, so switching back needs no new call.
-  const [translated, setTranslated] = useState<Translated | null>(null)
-  const result = resultFor(translated, targetLang)
-  // Translate stays off until the text changes or the language has no result yet.
-  const last: LastTranslation | null = result
-    ? { text: translated?.text ?? '', lang: targetLang }
-    : null
   const requestId = useRef(0)
+  const alive = useAlive()
   const previousLang = useRef(targetLang)
 
   useEffect(() => {
@@ -282,6 +320,15 @@ export function PracticePanel({
   useEffect(() => {
     if (transcriptTick > 0) translateButton.current?.focus()
   }, [transcriptTick])
+
+  // Focus goes to Speak, not the box, so a phone does not open its keyboard over it.
+  const [startedOver, setStartedOver] = useState(0)
+  const composerRef = useRef<HTMLElement | null>(null)
+  useEffect(() => {
+    if (startedOver === 0) return
+    window.scrollTo?.(0, 0)
+    composerRef.current?.querySelector<HTMLElement>('.record')?.focus({ preventScroll: true })
+  }, [startedOver])
 
   const submit = useCallback(
     async (english: string) => {
@@ -296,7 +343,13 @@ export function PracticePanel({
       const id = ++requestId.current
       try {
         const created = await createPhrase(trimmed, targetLang, { anonymous })
-        if (id === requestId.current) setTranslated((t) => withResult(t, trimmed, created))
+        if (alive.current) {
+          if (id === requestId.current) setTranslated((t) => withResult(t, trimmed, created))
+        } else if (draftRef.current.text.trim() === trimmed) {
+          // The learner is on another tab: the paid result waits for them there.
+          const { text: kept, translated: before } = draftRef.current
+          draftRef.current = { text: kept, translated: withResult(before, trimmed, created) }
+        }
       } catch (err) {
         if (id === requestId.current) {
           setFailure({ message: errorMessage(err), code: errorCodeOf(err) })
@@ -304,7 +357,7 @@ export function PracticePanel({
       }
       if (id === requestId.current) setPhase('idle')
     },
-    [targetLang, anonymous, setPhase],
+    [targetLang, anonymous, setPhase, setTranslated, alive, draftRef],
   )
 
   const latest = useLatest({ phase, text, translated, submit, setPhase })
@@ -363,17 +416,18 @@ export function PracticePanel({
 
   // A finished translation replaces the composer; the back chevron on its card brings it back.
   const collapsed = result !== null && !busy
+  const composing = !onLanding && !collapsed
 
   useEffect(() => onOpen?.(collapsed), [collapsed, onOpen])
   const micBusy = micInUse(phase)
   useEffect(() => onMicBusy?.(micBusy), [micBusy, onMicBusy])
 
   const composer = (
-    <section className="card practice">
+    <section className="card practice" ref={composerRef}>
       {intro}
       <div className="composer">
         <Recorder
-          fieldFirst={onLanding}
+          fieldFirst={onLanding || wide}
           recording={phase === 'recording'}
           disabled={phase !== 'idle' && phase !== 'recording'}
           onClick={phase === 'recording' ? stopRecording : startRecording}
@@ -389,6 +443,9 @@ export function PracticePanel({
             announce={announce}
             onLanding={onLanding}
             onChange={setText}
+            onSubmit={() => {
+              if (canTranslate(text, targetLang, last, busy)) void submit(text)
+            }}
           />
         </Recorder>
         <TranslateButton
@@ -402,22 +459,19 @@ export function PracticePanel({
         {!busy && isRepeat(text, targetLang, last) && (
           <output className="muted small">{SAME_TEXT_HINT}</output>
         )}
-        {failure && (
-          <Notice
-            kind="error"
-            onRetry={retryable(failure.code, text, busy) ? () => void submit(text) : undefined}
-          >
-            {failure.message}
-          </Notice>
-        )}
-        {capped && onSignUp && <SignUpPrompt onSignUp={onSignUp} />}
+        <FailureNotice
+          failure={failure}
+          anonymous={anonymous}
+          onSignUp={onSignUp}
+          onRetry={retryable(failure?.code ?? '', text, busy) ? () => void submit(text) : undefined}
+        />
       </div>
       {landing}
     </section>
   )
 
   return (
-    <div>
+    <div className={composing ? 'compose' : undefined}>
       {collapsed ? null : composer}
       {collapsed || waiting ? null : below?.({ capped })}
       {waiting && <Skeleton lines={4} reserve="22rem" />}
@@ -428,6 +482,11 @@ export function PracticePanel({
           anonymous={anonymous}
           onResult={(next) => setTranslated((t) => replaceResult(t, next))}
           onBack={() => setTranslated(null)}
+          onNext={() => {
+            setTranslated(null)
+            setText('')
+            setStartedOver((n) => n + 1)
+          }}
         />
       )}
     </div>
