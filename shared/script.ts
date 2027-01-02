@@ -1,6 +1,6 @@
 import { locateWords } from './align.ts'
 import { LANGUAGES, type LangCode } from './languages.ts'
-import { moraRomaji } from './romaji.ts'
+import { moraRomaji, spokenRomaji } from './romaji.ts'
 import { hasJapanese } from './sounds.ts'
 import type { GlossEntry } from './types.ts'
 
@@ -24,7 +24,7 @@ type Readable = Pick<GlossEntry, 'word' | 'reading' | 'romaji'>
 /** One word in the chosen script, falling back to the next form that exists. */
 export function displayWord(entry: Readable, script: Script): string {
   if (script === 'kana') return entry.reading || entry.word
-  if (script === 'romaji') return entry.romaji || entry.reading || entry.word
+  if (script === 'romaji') return spokenRomaji(entry.romaji) || entry.reading || entry.word
   return entry.word
 }
 

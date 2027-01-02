@@ -40,6 +40,11 @@ export function moraRomaji(mora: string): string {
   return v === undefined ? base : `${base.slice(0, -1)}${v}`
 }
 
+/** Romaji with the particle を as it is said, "o", whichever way the model or a stored row spells it. */
+export function spokenRomaji(text: string): string {
+  return text.replace(/(?<![\p{L}-])wo(?![\p{L}-])/giu, 'o')
+}
+
 /** Whether typed text is Latin letters only (romaji), with at least one letter. */
 export function isRomajiInput(text: string): boolean {
   return /^[\p{Script=Latin}\s'’\-.,!?]+$/u.test(text) && /\p{Script=Latin}/u.test(text)

@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildSentence,
+  chunkForms,
   displayWord,
   naturalParts,
   otherForms,
   scriptLang,
   sentenceParts,
 } from '../shared/script.ts'
+import { spokenRomaji } from '../shared/romaji.ts'
 import type { GlossEntry } from '../shared/types.ts'
 import { gloss } from './fixtures/phrases.ts'
 
@@ -33,6 +35,23 @@ describe('displayWord', () => {
     expect(otherForms(entries[0] as GlossEntry, 'kanji')).toEqual(['えき', 'eki'])
     expect(otherForms(entries[1] as GlossEntry, 'kanji')).toEqual(['wa'])
     expect(otherForms(entries[4] as GlossEntry, 'kana')).toEqual([])
+  })
+})
+
+describe('the particle を in romaji', () => {
+  const wo = gloss('を', 0, { reading: 'を', romaji: 'wo' })
+
+  it('reads "o", as it is said, in the word, the sentence and the hint', () => {
+    expect(displayWord(wo, 'romaji')).toBe('o')
+    expect(otherForms(wo, 'kanji')).toEqual(['o'])
+    const mizu = gloss('水', 0, { reading: 'みず', romaji: 'mizu' })
+    expect(buildSentence('水を', [mizu, wo], 'romaji')).toBe('mizu o')
+    expect(chunkForms([mizu, wo], 'kanji', true).others).toContain('mizu o')
+  })
+
+  it('changes only the particle', () => {
+    expect(spokenRomaji('mizu wo, kudasai')).toBe('mizu o, kudasai')
+    for (const word of ['wo-kingu', 'wōtā', 'two', 'woku']) expect(spokenRomaji(word)).toBe(word)
   })
 })
 
