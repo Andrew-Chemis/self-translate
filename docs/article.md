@@ -10,7 +10,9 @@ I built it for the AWS Amplify Your Ideas Competition, in the daily life enhance
 
 ## The problem it solves
 
-A course picks its sentences for everyone. A translation app gives you the right words once, at full speed, and leaves you holding the phone up to the taxi driver. Neither one gets your own sentence into your mouth.
+I've been learning Japanese for a long time, and this is the problem I have. I wanted to record a sentence of my own, in English or in Japanese, have it turned into the other language, and learn it. I couldn't find an app that does that.
+
+Translation apps come close, but they stop at the answer. They give you the right words once, at full speed, and don't help you learn or remember them. Most courses help you remember, but they pick the sentences. Neither one gets your own sentence into your mouth.
 
 It's for someone who has started a language, has things to say today, and has nobody patient enough to repeat one sentence ten times.
 

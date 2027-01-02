@@ -1,151 +1,183 @@
 1
-00:00:01,000 --> 00:00:07,242
-By the end of this video, you'll be able to say this in Japanese:
+00:00:00,150 --> 00:00:02,358
+[Japanese] Takushī ni keitai o wasuremashita.
 
 2
-00:00:07,242 --> 00:00:09,931
-I left my phone in the taxi.
+00:00:02,700 --> 00:00:03,799
+That means:
 
 3
-00:00:11,131 --> 00:00:16,209
-This is Self-translate, my entry for the AWS Amplify Your Ideas Competition.
+00:00:03,799 --> 00:00:06,598
+I left my phone in the taxi.
 
 4
-00:00:16,609 --> 00:00:20,565
-Language courses choose your sentences for you.
+00:00:06,598 --> 00:00:10,995
+By the end of this video, you'll say it too.
 
 5
-00:00:20,565 --> 00:00:22,669
-Here, you bring your own.
+00:00:11,795 --> 00:00:16,873
+This is Self-translate, my entry for the AWS Amplify Your Ideas Competition.
 
 6
-00:00:22,669 --> 00:00:24,268
-Say it, or type it.
+00:00:17,273 --> 00:00:20,810
+I've been learning Japanese for a long time.
 
 7
-00:00:28,308 --> 00:00:30,620
-[Japanese] Takushī ni keitai o wasuremashita.
+00:00:20,810 --> 00:00:25,713
+Translation apps gave me answers, but I didn't remember them.
 
 8
-00:00:31,204 --> 00:00:34,469
-That's polite enough to tell the taxi company.
+00:00:25,713 --> 00:00:26,999
+So I built this:
 
 9
-00:00:34,769 --> 00:00:35,678
-Too fast?
+00:00:26,999 --> 00:00:31,822
+say your own sentence, in English or Japanese, and learn it.
 
 10
-00:00:35,678 --> 00:00:36,716
-Slow it down.
+00:00:35,575 --> 00:00:37,838
+[Japanese] Takushī ni keitai o wasuremashita.
 
 11
-00:00:36,716 --> 00:00:39,886
-[Japanese] Takushī ni keitai o wasuremashita.
+00:00:38,352 --> 00:00:41,618
+That's polite enough to tell the taxi company.
 
 12
-00:00:40,528 --> 00:00:42,161
-Or tap a word.
+00:00:41,818 --> 00:00:42,726
+Too fast?
 
 13
-00:00:43,538 --> 00:00:44,138
-Taxi.
+00:00:42,726 --> 00:00:43,769
+Slow it down.
 
 14
-00:00:45,720 --> 00:00:46,320
-Phone.
+00:00:43,769 --> 00:00:46,940
+[Japanese] Takushī ni keitai o wasuremashita.
 
 15
-00:00:46,820 --> 00:00:49,668
-Now build it up from the end.
+00:00:47,472 --> 00:00:49,104
+Or tap a word.
 
 16
-00:00:49,668 --> 00:00:53,303
-When it's your turn, say it out loud.
+00:00:50,573 --> 00:00:51,173
+Taxi.
 
 17
-00:01:00,769 --> 00:01:02,926
-[Japanese] Takushī ni keitai o wasuremashita.
+00:00:52,739 --> 00:00:53,339
+Phone.
 
 18
-00:01:07,946 --> 00:01:10,067
-Now the Japanese disappears.
+00:00:55,309 --> 00:00:57,122
+Forgot, or left behind.
 
 19
-00:01:10,067 --> 00:01:12,795
-You get the English, and you answer.
+00:00:57,422 --> 00:01:00,913
+Now build it up from the last word.
 
 20
-00:01:13,095 --> 00:01:15,953
-I'll get one word wrong on purpose.
+00:01:00,913 --> 00:01:03,905
+On your turn, say it out loud.
 
 21
-00:01:18,214 --> 00:01:20,916
-It tells me what I really said:
-
-22
-00:01:20,916 --> 00:01:23,618
-I forgot my phone on the train.
-
-23
-00:01:23,618 --> 00:01:30,591
-Taxi is marked as missed, and the whole sentence comes back in my next practice.
-
-24
-00:01:30,991 --> 00:01:33,596
-You can speak your answer, too.
-
-25
-00:01:33,596 --> 00:01:38,470
-It shows the words it heard, and never grades your accent.
-
-26
-00:01:39,270 --> 00:01:44,528
-Amplify's free plan runs the site, the API, the database and sign-in.
-
-27
-00:01:44,828 --> 00:01:50,086
-Amazon Transcribe listens, Claude on Amazon Bedrock translates, and Amazon Polly speaks.
-
-28
-00:01:50,686 --> 00:01:53,744
-Polly also says when each word starts.
-
-29
-00:01:53,744 --> 00:01:58,573
-So one recording gives you slow, single words, and build up.
-
-30
-00:01:58,973 --> 00:02:03,054
-A spoken sentence costs about two thirds of a cent.
-
-31
-00:02:03,854 --> 00:02:09,194
-I built the backend twice, the second time with AWS's Amplify skill.
-
-32
-00:02:09,194 --> 00:02:17,047
-It told me to test real sign-ups locally, and I found out my delete account button had never worked.
-
-33
-00:02:18,047 --> 00:02:19,467
-Now, your turn.
-
-34
-00:02:19,467 --> 00:02:21,265
-Say it in Japanese.
-
-35
-00:02:26,115 --> 00:02:28,323
+00:01:13,456 --> 00:01:15,605
 [Japanese] Takushī ni keitai o wasuremashita.
 
+22
+00:01:20,032 --> 00:01:22,293
+Now the Japanese disappears.
+
+23
+00:01:22,293 --> 00:01:23,908
+You get the English.
+
+24
+00:01:23,908 --> 00:01:24,473
+Try it.
+
+25
+00:01:28,473 --> 00:01:31,330
+Now watch me get one word wrong.
+
+26
+00:01:33,970 --> 00:01:36,840
+It tells me what my answer means:
+
+27
+00:01:36,840 --> 00:01:39,362
+I left my phone on the train.
+
+28
+00:01:39,362 --> 00:01:42,493
+The whole sentence comes back later.
+
+29
+00:01:42,893 --> 00:01:45,386
+You can answer out loud, too.
+
+30
+00:01:45,386 --> 00:01:50,372
+It shows the words it heard, and never grades your accent.
+
+31
+00:01:51,072 --> 00:01:56,330
+Amplify's free plan runs the site, the API, the database and sign-in.
+
+32
+00:01:56,530 --> 00:01:58,190
+Amazon Transcribe listens.
+
+33
+00:01:58,190 --> 00:02:00,616
+Claude, on Amazon Bedrock, translates.
+
+34
+00:02:00,616 --> 00:02:02,148
+And Amazon Polly speaks.
+
+35
+00:02:02,948 --> 00:02:06,300
+Polly also marks where each word starts.
+
 36
-00:02:28,665 --> 00:02:31,544
-You just learned your first sentence.
+00:02:06,300 --> 00:02:08,731
+So one recording does it all:
 
 37
-00:02:31,544 --> 00:02:33,334
-What did you say today?
+00:02:08,731 --> 00:02:11,831
+slow, word by word, and the build-up.
 
 38
-00:02:34,234 --> 00:02:39,084
+00:02:12,481 --> 00:02:14,689
+[Japanese] Takushī ni keitai o wasuremashita.
+
+39
+00:02:16,731 --> 00:02:21,998
+I built the backend twice, the second time with AWS's Amplify skill.
+
+40
+00:02:21,998 --> 00:02:27,884
+It had me test real sign-ups, and my delete account button had never worked.
+
+41
+00:02:28,784 --> 00:02:30,203
+Now, your turn.
+
+42
+00:02:30,203 --> 00:02:32,001
+Say it in Japanese.
+
+43
+00:02:36,851 --> 00:02:39,059
+[Japanese] Takushī ni keitai o wasuremashita.
+
+44
+00:02:39,401 --> 00:02:42,250
+That's a whole sentence in Japanese.
+
+45
+00:02:42,250 --> 00:02:44,071
+What did you say today?
+
+46
+00:02:44,771 --> 00:02:49,620
 It's free, with no account, at self-translate dot amplify dot app.
