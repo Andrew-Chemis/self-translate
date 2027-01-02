@@ -26,7 +26,7 @@ function buildCheckSystemPrompt(lang: LangCode): string {
       ? [`Accept the polite, informal and dropped-pronoun forms a native ${label} speaker uses.`]
       : []),
     `Return "back_translation": the transcript translated into natural English.`,
-    `Return "verdict": "correct" when the transcript conveys the English sentence, including any valid alternative phrasing, a different word order or a polite or casual variant; "close" when it is mostly right with a small meaning error or a missing part; "off" when the meaning differs or it is not an attempt at the sentence.`,
+    `Return "verdict": "correct" when the transcript conveys the English sentence, including any valid alternative phrasing, a different word order or a polite or casual variant; "close" when what it says fits the English sentence but a detail is missing or vague, or the grammar is wrong and the meaning still comes through; "off" when any part says something different, even one word, such as "train" for "taxi" or yesterday for today, or when it is not an attempt at the sentence.`,
     `Return "note": one short tip in English, under 20 words. For a correct answer, a brief confirmation or a nuance is enough.`,
   ].join('\n')
 }
