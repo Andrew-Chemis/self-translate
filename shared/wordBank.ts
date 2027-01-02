@@ -1,6 +1,7 @@
 import type { LangCode } from './languages.ts'
 import { latinWords } from './match.ts'
 import { moraRomaji } from './romaji.ts'
+import { displayWord } from './script.ts'
 import { soundsOfWord } from './sounds.ts'
 import type { GlossEntry } from './types.ts'
 
@@ -153,7 +154,7 @@ function chunkTokens(lang: LangCode, gloss: readonly GlossEntry[]): BankToken[] 
       tile(
         `c${index}`,
         entries.map((e) => e.word).join(glue),
-        lang === 'ja' ? entries.map((e) => e.romaji || e.reading || e.word).join(' ') : '',
+        lang === 'ja' ? entries.map((e) => displayWord(e, 'romaji')).join(' ') : '',
       ),
     )
     .filter((t) => /[\p{L}\p{N}]/u.test(t.text))

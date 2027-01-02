@@ -126,6 +126,20 @@ describe('romaji spelled the other way in the translation', () => {
   })
 })
 
+describe('the particle を typed either way', () => {
+  it.each(['o', 'wo'])('matches when the translation spells it "%s"', (spelling) => {
+    const target = {
+      natural: '水を',
+      gloss: [
+        gloss('水', 0, { reading: 'みず', romaji: 'mizu' }),
+        gloss('を', 0, { reading: 'を', romaji: spelling }),
+      ],
+    }
+    expect(scoreTyped('ja', target, 'mizu o').percent).toBe(100)
+    expect(scoreTyped('ja', target, 'mizu wo').percent).toBe(100)
+  })
+})
+
 describe('sound bank decoys', () => {
   it('offers sounds that are easy to confuse with the word, not unrelated ones', () => {
     const to = gloss('と', 0, { reading: 'と' })

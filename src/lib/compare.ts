@@ -9,7 +9,7 @@ import {
 } from '../../shared/match.ts'
 import { hasJapanese } from '../../shared/sounds.ts'
 import type { GlossEntry } from '../../shared/types.ts'
-import { chunkForms, type Script } from '../../shared/script.ts'
+import { chunkForms, displayWord, type Script } from '../../shared/script.ts'
 
 /**
  * Where a piece stands against the other sentence: in it (`kept`), in it at another place
@@ -187,7 +187,7 @@ function kanaUnits(atoms: readonly KanaAtom[], script: Script): CompareUnit[] {
   }
   return runs.map((run) => {
     const entries = run.map((a) => a.entry)
-    const romaji = entries.map((e) => e.romaji || e.reading || e.word).join(' ')
+    const romaji = entries.map((e) => displayWord(e, 'romaji')).join(' ')
     const spelledOnly = entries.every((e) => e.chunk < 0)
     return {
       text: chunkForms(entries, script, true).headline,

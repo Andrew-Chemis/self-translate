@@ -1,4 +1,5 @@
 import { LANGUAGES } from '../../shared/languages.ts'
+import { spokenRomaji } from '../../shared/romaji.ts'
 import { PROOF_LEARNER_TURNS, type ProofTurnInput } from '../../shared/proof.ts'
 import type { MessagesClient } from './model.ts'
 import { callModel, modelRequest, parseJsonObject } from './model.ts'
@@ -93,7 +94,7 @@ export function parseProof(text: string, allowed: ReadonlySet<string>): ProofMod
   return {
     line: o.line.trim().slice(0, MAX_LINE_CHARS),
     reading: side(o.reading),
-    romaji: side(o.romaji),
+    romaji: spokenRomaji(side(o.romaji)),
     english: side(o.english),
     used,
     missed: ids(o.missed).filter((id) => !used.includes(id)),
