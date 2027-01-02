@@ -35,149 +35,149 @@ So I built this:
 say your own sentence, in English or Japanese, and learn it.
 
 10
-00:00:35,575 --> 00:00:37,838
+00:00:35,607 --> 00:00:37,871
 [Japanese] Takushī ni keitai o wasuremashita.
 
 11
-00:00:38,352 --> 00:00:41,618
+00:00:38,376 --> 00:00:41,642
 That's polite enough to tell the taxi company.
 
 12
-00:00:41,818 --> 00:00:42,726
+00:00:41,842 --> 00:00:42,750
 Too fast?
 
 13
-00:00:42,726 --> 00:00:43,769
+00:00:42,750 --> 00:00:43,792
 Slow it down.
 
 14
-00:00:43,769 --> 00:00:46,940
+00:00:43,792 --> 00:00:46,973
 [Japanese] Takushī ni keitai o wasuremashita.
 
 15
-00:00:47,472 --> 00:00:49,104
+00:00:47,497 --> 00:00:49,129
 Or tap a word.
 
 16
-00:00:50,573 --> 00:00:51,173
+00:00:50,597 --> 00:00:51,197
 Taxi.
 
 17
-00:00:52,739 --> 00:00:53,339
+00:00:52,764 --> 00:00:53,364
 Phone.
 
 18
-00:00:55,309 --> 00:00:57,122
+00:00:55,336 --> 00:00:57,149
 Forgot, or left behind.
 
 19
-00:00:57,422 --> 00:01:00,913
+00:00:57,449 --> 00:01:00,940
 Now build it up from the last word.
 
 20
-00:01:00,913 --> 00:01:03,905
+00:01:00,940 --> 00:01:03,932
 On your turn, say it out loud.
 
 21
-00:01:13,456 --> 00:01:15,605
+00:01:13,447 --> 00:01:15,605
 [Japanese] Takushī ni keitai o wasuremashita.
 
 22
-00:01:20,032 --> 00:01:22,293
+00:01:20,023 --> 00:01:22,284
 Now the Japanese disappears.
 
 23
-00:01:22,293 --> 00:01:23,908
+00:01:22,284 --> 00:01:23,899
 You get the English.
 
 24
-00:01:23,908 --> 00:01:24,473
+00:01:23,899 --> 00:01:24,464
 Try it.
 
 25
-00:01:28,473 --> 00:01:31,330
+00:01:28,464 --> 00:01:31,321
 Now watch me get one word wrong.
 
 26
-00:01:33,970 --> 00:01:36,840
+00:01:33,999 --> 00:01:36,869
 It tells me what my answer means:
 
 27
-00:01:36,840 --> 00:01:39,362
+00:01:36,869 --> 00:01:39,391
 I left my phone on the train.
 
 28
-00:01:39,362 --> 00:01:42,493
+00:01:39,391 --> 00:01:42,522
 The whole sentence comes back later.
 
 29
-00:01:42,893 --> 00:01:45,386
+00:01:42,922 --> 00:01:45,415
 You can answer out loud, too.
 
 30
-00:01:45,386 --> 00:01:50,372
+00:01:45,415 --> 00:01:50,401
 It shows the words it heard, and never grades your accent.
 
 31
-00:01:51,072 --> 00:01:56,330
+00:01:51,101 --> 00:01:56,359
 Amplify's free plan runs the site, the API, the database and sign-in.
 
 32
-00:01:56,530 --> 00:01:58,190
+00:01:56,559 --> 00:01:58,219
 Amazon Transcribe listens.
 
 33
-00:01:58,190 --> 00:02:00,616
+00:01:58,219 --> 00:02:00,645
 Claude, on Amazon Bedrock, translates.
 
 34
-00:02:00,616 --> 00:02:02,148
+00:02:00,645 --> 00:02:02,177
 And Amazon Polly speaks.
 
 35
-00:02:02,948 --> 00:02:06,300
+00:02:02,977 --> 00:02:06,329
 Polly also marks where each word starts.
 
 36
-00:02:06,300 --> 00:02:08,731
+00:02:06,329 --> 00:02:08,760
 So one recording does it all:
 
 37
-00:02:08,731 --> 00:02:11,831
+00:02:08,760 --> 00:02:11,860
 slow, word by word, and the build-up.
 
 38
-00:02:12,481 --> 00:02:14,689
+00:02:12,510 --> 00:02:14,718
 [Japanese] Takushī ni keitai o wasuremashita.
 
 39
-00:02:16,731 --> 00:02:21,998
+00:02:16,760 --> 00:02:22,027
 I built the backend twice, the second time with AWS's Amplify skill.
 
 40
-00:02:21,998 --> 00:02:27,884
+00:02:22,027 --> 00:02:27,913
 It had me test real sign-ups, and my delete account button had never worked.
 
 41
-00:02:28,784 --> 00:02:30,203
+00:02:28,813 --> 00:02:30,232
 Now, your turn.
 
 42
-00:02:30,203 --> 00:02:32,001
+00:02:30,232 --> 00:02:32,030
 Say it in Japanese.
 
 43
-00:02:36,851 --> 00:02:39,059
+00:02:36,880 --> 00:02:39,088
 [Japanese] Takushī ni keitai o wasuremashita.
 
 44
-00:02:39,401 --> 00:02:42,250
+00:02:39,430 --> 00:02:42,279
 That's a whole sentence in Japanese.
 
 45
-00:02:42,250 --> 00:02:44,071
+00:02:42,279 --> 00:02:44,100
 What did you say today?
 
 46
-00:02:44,771 --> 00:02:49,620
+00:02:44,800 --> 00:02:49,649
 It's free, with no account, at self-translate dot amplify dot app.
