@@ -105,14 +105,16 @@ describe('article, captions and description', () => {
   })
   const srt = read('docs/video/captions.srt')
   const description = read('docs/video/description.txt')
-  it('parses the cues and checks the first cue, the last cue and the hashtag', () => {
+  it('parses the cues and checks the opening, the last cue and the hashtag', () => {
     expect(parseSrt(srt).length).toBeGreaterThan(10)
     expect(status(checkVideoFiles({ srt, description }), 'F3')).toBe('PASS')
     expect(
       status(checkVideoFiles({ srt, description: 'Intro\n#AWSAmplifyCompetition' }), 'F3'),
     ).toBe('FAIL')
-    const late = srt.replace(/00:02:50,000/, '00:03:10,000')
+    const late = `${srt.trimEnd()}\n\n99\n00:03:00,000 --> 00:03:10,000\nLate.\n`
     expect(status(checkVideoFiles({ srt: late, description }), 'F3')).toBe('FAIL')
+    const unnamed = srt.replaceAll('Amplify Your Ideas', 'a')
+    expect(status(checkVideoFiles({ srt: unnamed, description }), 'F3')).toBe('FAIL')
   })
 })
 
